@@ -1,163 +1,168 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, Image } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useAuth } from '../../context/AuthContext';
 import { useTickets } from '../../context/TicketContext';
 import { useTheme } from '../../context/ThemeContext';
 import { getStatusColor, getStatusLabel } from '../../utils/ticketUtils';
-import { AnimatedCard, PressableScale, AnimatedCounter, FadeIn } from '../../components/Animated';
+import { AnimatedCard, PressableScale, FadeIn } from '../../components/Animated';
+import BrandLogo from '../../components/BrandLogo';
 import { getRoleConfig } from './roleConfig';
+
+// Field-service schedule buckets (shared across roles)
+const bucketOf = (s) => {
+  if (s === 'CLOSED') return 'done';
+  if (['ONSITE', 'SERVICE_PENDING', 'IN_ASSESSMENT', 'ESCALATED', 'ASSIGNED_FSE'].includes(s)) return 'active';
+  return 'upcoming'; // PENDING_ACCOUNTING, OPEN
+};
+const timeOf = (t) => {
+  const d = t.createdAt instanceof Date ? t.createdAt : new Date(t.createdAt);
+  return d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+};
+
+const ROLE_META = {
+  support: { role: 'Support Desk • Help Center', tag: 'SUPPORT' },
+  branch_manager: { role: 'Branch Manager • Operations', tag: 'MANAGER' },
+  fse: { role: 'Senior Field Tech • Dallas Zone B', tag: 'FIELD SERVICE' },
+};
 
 export default function HomeScreen({ navigation }) {
   const { colors, spacing, radius, shadow } = useTheme();
   const { user } = useAuth();
   const { tickets, getTicketsByFSE } = useTickets();
   const cfg = getRoleConfig(user?.role, colors);
+  const meta = ROLE_META[user?.role] || ROLE_META.support;
   const styles = React.useMemo(() => makeStyles(colors, spacing, radius, shadow, cfg.accent), [colors, cfg.accent]);
 
-  const [search, setSearch] = useState('');
-  const [expandedId, setExpandedId] = useState(null);
+  const [filter, setFilter] = useState('all');
 
   const myTickets = cfg.scope === 'mine' ? getTicketsByFSE(user?.uid) : tickets;
 
-  const stats = {
-    open: myTickets.filter(t => t.status !== 'CLOSED').length,
-    pending: myTickets.filter(t => ['PENDING_ACCOUNTING', 'SERVICE_PENDING'].includes(t.status)).length,
-    resolved: myTickets.filter(t => t.status === 'CLOSED').length,
+  const counts = {
+    all: myTickets.length,
+    active: myTickets.filter(t => bucketOf(t.status) === 'active').length,
+    upcoming: myTickets.filter(t => bucketOf(t.status) === 'upcoming').length,
+    done: myTickets.filter(t => bucketOf(t.status) === 'done').length,
   };
+  const filtered = filter === 'all' ? myTickets : myTickets.filter(t => bucketOf(t.status) === filter);
 
-  const recent = [...myTickets]
-    .sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt))
-    .slice(0, 5);
+  const badgeFor = (s) => {
+    const b = bucketOf(s);
+    if (b === 'done') return { text: 'Done', bg: colors.successBg, color: colors.success };
+    if (b === 'active') return { text: 'Active', bg: colors.infoBg, color: colors.info };
+    return { text: getStatusLabel(s), bg: colors.surfaceAlt, color: colors.textMuted };
+  };
 
   const hour = new Date().getHours();
-  const greet = hour < 12 ? 'Good morning,' : hour < 18 ? 'Good afternoon,' : 'Good evening,';
+  const greet = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
+  const firstName = (user?.name || 'User').split(' ')[0];
   const initials = (user?.name || 'U').split(' ').map(w => w[0]).slice(0, 2).join('').toUpperCase();
-
-  const goTab = (a) => {
-    if (a.route) navigation.navigate(a.route);
-    else if (a.tab) navigation.navigate(a.tab);
-  };
 
   const openTicket = (id) => navigation.navigate('Tickets', { screen: cfg.detailRoute, params: { ticketId: id } });
 
+  const FILTERS = [
+    { key: 'all', label: `All (${counts.all})` },
+    { key: 'active', label: `Active (${counts.active})` },
+    { key: 'upcoming', label: `Upcoming (${counts.upcoming})` },
+    { key: 'done', label: `Done (${counts.done})` },
+  ];
+
   return (
     <View style={styles.container}>
-      {/* Header */}
-      <LinearGradient colors={cfg.gradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.header}>
-        <FadeIn>
-          <View style={styles.headerTop}>
-            <View style={styles.brandChip}>
-              <Image source={require('../../../assets/brand-logo.png')} style={styles.brandLogo} resizeMode="contain" />
-            </View>
-            <View style={styles.avatar}><Text style={styles.avatarText}>{initials}</Text></View>
-          </View>
-          <Text style={styles.greeting}>{greet}</Text>
-          <Text style={styles.userName}>{user?.name}</Text>
-          <Text style={styles.portal}>{cfg.portal}</Text>
-        </FadeIn>
-      </LinearGradient>
+      {/* Brand top bar */}
+      <View style={styles.brandBar}>
+        <BrandLogo width={130} height={30} />
+        <View style={styles.avatar}><Text style={styles.avatarText}>{initials}</Text></View>
+      </View>
 
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-        {/* Search */}
-        <View style={styles.searchWrapper}>
-          <Ionicons name="search" size={18} color={colors.textLight} />
-          <TextInput
-            placeholder="Search for help..."
-            placeholderTextColor={colors.textLight}
-            value={search}
-            onChangeText={setSearch}
-            style={styles.searchInput}
-            onSubmitEditing={() => navigation.navigate('Tickets')}
-          />
-        </View>
-
-        {/* Need Help banner */}
-        <AnimatedCard index={0}>
-          <PressableScale onPress={() => navigation.navigate('Notifications')}>
-            <LinearGradient colors={cfg.gradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.helpBanner, shadow.glow(cfg.accent)]}>
-              <View style={styles.helpIcon}>
-                <Ionicons name="headset" size={24} color="#fff" />
-              </View>
+        {/* Tech/role header */}
+        <FadeIn>
+          <View style={styles.techHeader}>
+            <View style={styles.techInfo}>
+              <View style={styles.avatarLg}><Text style={styles.avatarLgText}>{initials}</Text></View>
               <View style={{ flex: 1 }}>
-                <Text style={styles.helpTitle}>Need Help?</Text>
-                <Text style={styles.helpSub}>Our tech support team is ready to assist you.</Text>
+                <Text style={styles.greeting}>{greet}, {firstName} 👋</Text>
+                <Text style={styles.role}>{meta.role}</Text>
               </View>
-              <Ionicons name="chevron-forward" size={20} color="rgba(255,255,255,0.9)" />
-            </LinearGradient>
-          </PressableScale>
-        </AnimatedCard>
-
-        {/* Stat summary */}
-        <View style={styles.statRow}>
-          <StatMini styles={styles} label="Open" value={stats.open} color={colors.info} icon="reload-circle" />
-          <StatMini styles={styles} label="Pending" value={stats.pending} color={colors.warning} icon="time" />
-          <StatMini styles={styles} label="Resolved" value={stats.resolved} color={colors.success} icon="checkmark-circle" />
-        </View>
-
-        {/* Quick Actions */}
-        <Text style={styles.sectionTitle}>Quick Actions</Text>
-        <View style={styles.quickGrid}>
-          {cfg.quickActions.map((a, i) => (
-            <AnimatedCard key={a.key} index={i} style={styles.quickWrap}>
-              <PressableScale style={styles.quickCard} onPress={() => goTab(a)}>
-                <View style={[styles.quickIcon, { backgroundColor: cfg.accent + '1A' }]}>
-                  <Ionicons name={a.icon} size={22} color={cfg.accent} />
-                </View>
-                <Text style={styles.quickLabel}>{a.label}</Text>
-                <Text style={styles.quickSub} numberOfLines={2}>{a.sub}</Text>
-              </PressableScale>
-            </AnimatedCard>
-          ))}
-        </View>
-
-        {/* Recent Activity — compact, tap icon to expand */}
-        <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>Recent Activity</Text>
-          <TouchableOpacity onPress={() => navigation.navigate('Tickets')}>
-            <Text style={styles.viewAll}>View All</Text>
-          </TouchableOpacity>
-        </View>
-
-        {recent.length === 0 ? (
-          <View style={styles.emptyMini}>
-            <Ionicons name="file-tray-outline" size={40} color={colors.textLight} />
-            <Text style={styles.emptyMiniText}>No recent activity</Text>
+            </View>
+            <View style={styles.serviceTag}>
+              <Text style={styles.serviceTagText}>{meta.tag}</Text>
+            </View>
           </View>
-        ) : recent.map((t, i) => {
-          const expanded = expandedId === t.id;
+        </FadeIn>
+
+        {/* Quick action: create (support) */}
+        {cfg.canCreate && (
+          <AnimatedCard index={0}>
+            <PressableScale style={styles.createBtn} onPress={() => navigation.navigate('CreateTicket')}>
+              <Ionicons name="add-circle" size={20} color="#fff" />
+              <Text style={styles.createBtnText}>Create New Ticket</Text>
+            </PressableScale>
+          </AnimatedCard>
+        )}
+
+        {/* Today's Schedule */}
+        <View style={styles.sectionRow}>
+          <Text style={styles.sectionTitle}>Today's Schedule</Text>
+          <View style={styles.countBadge}><Text style={styles.countBadgeText}>{counts.all} Orders</Text></View>
+        </View>
+
+        {/* Filter chips */}
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
+          {FILTERS.map(f => {
+            const active = filter === f.key;
+            return (
+              <TouchableOpacity key={f.key} onPress={() => setFilter(f.key)} style={[styles.chip, active && styles.chipActive]} activeOpacity={0.8}>
+                <Text style={[styles.chipText, active && styles.chipTextActive]}>{f.label}</Text>
+              </TouchableOpacity>
+            );
+          })}
+        </ScrollView>
+
+        {/* Job cards */}
+        {filtered.length === 0 ? (
+          <View style={styles.empty}>
+            <Ionicons name="clipboard-outline" size={44} color={colors.textLight} />
+            <Text style={styles.emptyText}>No tickets in this view</Text>
+          </View>
+        ) : filtered.map((t, i) => {
+          const bucket = bucketOf(t.status);
+          const badge = badgeFor(t.status);
+          const inProgress = bucket === 'active';
           return (
             <AnimatedCard key={t.id} index={i}>
-              <View style={styles.actRow}>
-                <View style={[styles.actIcon, { backgroundColor: getStatusColor(t.status) + '1A' }]}>
-                  <Ionicons name="document-text" size={18} color={getStatusColor(t.status)} />
+              <TouchableOpacity activeOpacity={0.85} onPress={() => openTicket(t.id)} style={[styles.jobCard, inProgress && styles.jobCardActive]}>
+                <View style={styles.jobRow}>
+                  <View style={styles.timeCol}>
+                    <Text style={styles.timeMain}>{timeOf(t)}</Text>
+                    <Text style={[styles.timeTag, inProgress && { color: colors.info }]}>
+                      {bucket === 'done' ? 'Completed' : bucket === 'active' ? 'In Progress' : 'Next Up'}
+                    </Text>
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <View style={styles.jobHeader}>
+                      <Text style={styles.jobTitle} numberOfLines={1}>{t.clientName}</Text>
+                      <View style={[styles.statusBadge, { backgroundColor: badge.bg }]}>
+                        <Text style={[styles.statusBadgeText, { color: badge.color }]}>{badge.text}</Text>
+                      </View>
+                    </View>
+                    <Text style={styles.jobSub} numberOfLines={1}>{t.concern}</Text>
+                    <View style={styles.jobFooter}>
+                      <Text style={styles.jobNo}>{t.ticketNo}</Text>
+                      {t.assignedFSEName ? (
+                        <Text style={styles.estText}>{t.assignedFSEName}</Text>
+                      ) : t.scheduledDate ? (
+                        <Text style={styles.estText}>{t.scheduledDate}</Text>
+                      ) : null}
+                    </View>
+                    <PressableScale style={styles.openBtn} onPress={() => openTicket(t.id)}>
+                      <Ionicons name="open-outline" size={15} color="#fff" />
+                      <Text style={styles.openBtnText}>Open Ticket</Text>
+                    </PressableScale>
+                  </View>
                 </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.actClient} numberOfLines={1}>{t.clientName}</Text>
-                  <Text style={styles.actNo}>{t.ticketNo}</Text>
-                </View>
-                <View style={[styles.miniPill, { backgroundColor: getStatusColor(t.status) + '1A' }]}>
-                  <Text style={[styles.miniPillText, { color: getStatusColor(t.status) }]}>{getStatusLabel(t.status)}</Text>
-                </View>
-                {/* tap this icon to reveal details */}
-                <TouchableOpacity
-                  onPress={() => setExpandedId(expanded ? null : t.id)}
-                  style={[styles.chevBtn, expanded && { backgroundColor: cfg.accent }]}
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                >
-                  <Ionicons name={expanded ? 'chevron-up' : 'chevron-down'} size={16} color={expanded ? '#fff' : cfg.accent} />
-                </TouchableOpacity>
-              </View>
-              {expanded && (
-                <View style={styles.actDetails}>
-                  <Text style={styles.actConcern}>{t.concern}</Text>
-                  <PressableScale style={styles.openBtn} onPress={() => openTicket(t.id)}>
-                    <Ionicons name="open-outline" size={16} color="#fff" />
-                    <Text style={styles.openBtnText}>Open Ticket</Text>
-                  </PressableScale>
-                </View>
-              )}
+              </TouchableOpacity>
             </AnimatedCard>
           );
         })}
@@ -168,69 +173,57 @@ export default function HomeScreen({ navigation }) {
   );
 }
 
-function StatMini({ styles, label, value, color, icon }) {
-  return (
-    <View style={styles.statMini}>
-      <Ionicons name={icon} size={18} color={color} />
-      <AnimatedCounter value={value} style={[styles.statMiniValue, { color }]} />
-      <Text style={styles.statMiniLabel}>{label}</Text>
-    </View>
-  );
-}
-
 const makeStyles = (colors, spacing, radius, shadow, accent) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
-  header: { paddingTop: 54, paddingHorizontal: spacing.xl, paddingBottom: spacing.xxl, borderBottomLeftRadius: radius.xxl, borderBottomRightRadius: radius.xxl },
-  headerTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: spacing.lg },
-  brandChip: { backgroundColor: '#fff', borderRadius: radius.md, paddingHorizontal: spacing.md, paddingVertical: 5 },
-  brandLogo: { width: 118, height: 26 },
-  avatar: { width: 44, height: 44, borderRadius: radius.full, backgroundColor: 'rgba(255,255,255,0.25)', justifyContent: 'center', alignItems: 'center', borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.5)' },
-  avatarText: { color: '#fff', fontWeight: '800', fontSize: 15 },
-  greeting: { fontSize: 14, color: 'rgba(255,255,255,0.8)', fontWeight: '500' },
-  userName: { fontSize: 24, fontWeight: '800', color: '#fff', marginTop: 2 },
-  portal: { fontSize: 13, color: 'rgba(255,255,255,0.7)', marginTop: 2 },
-  scroll: { padding: spacing.lg, paddingTop: spacing.md },
-
-  searchWrapper: {
-    flexDirection: 'row', alignItems: 'center', gap: spacing.sm,
-    backgroundColor: colors.surface, borderRadius: radius.md, paddingHorizontal: spacing.md,
-    borderWidth: 1, borderColor: colors.border, ...shadow.sm, marginTop: -spacing.xxxl - spacing.sm, marginBottom: spacing.lg,
+  brandBar: {
+    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
+    paddingTop: 54, paddingHorizontal: 20, paddingBottom: 14,
+    borderBottomWidth: 1, borderBottomColor: colors.border,
   },
-  searchInput: { flex: 1, paddingVertical: 12, fontSize: 14, color: colors.text },
+  avatar: { width: 40, height: 40, borderRadius: 20, backgroundColor: accent, justifyContent: 'center', alignItems: 'center' },
+  avatarText: { color: '#fff', fontWeight: '800', fontSize: 14 },
 
-  helpBanner: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, borderRadius: radius.xl, padding: spacing.lg, marginBottom: spacing.lg },
-  helpIcon: { width: 46, height: 46, borderRadius: radius.md, backgroundColor: 'rgba(255,255,255,0.22)', justifyContent: 'center', alignItems: 'center' },
-  helpTitle: { fontSize: 16, fontWeight: '800', color: '#fff' },
-  helpSub: { fontSize: 12, color: 'rgba(255,255,255,0.85)', marginTop: 2 },
+  scroll: { padding: 20 },
+  techHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 22 },
+  techInfo: { flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 },
+  avatarLg: { width: 44, height: 44, borderRadius: 22, backgroundColor: accent, justifyContent: 'center', alignItems: 'center' },
+  avatarLgText: { color: '#fff', fontWeight: '800', fontSize: 18 },
+  greeting: { fontSize: 16, fontWeight: '800', color: colors.text },
+  role: { fontSize: 12, color: colors.textMuted, marginTop: 2 },
+  serviceTag: { backgroundColor: colors.dangerBg, borderWidth: 1, borderColor: 'rgba(239,68,68,0.3)', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
+  serviceTagText: { color: colors.danger, fontSize: 10, fontWeight: '800', letterSpacing: 0.8 },
 
-  statRow: { flexDirection: 'row', gap: spacing.md, marginBottom: spacing.lg },
-  statMini: { flex: 1, backgroundColor: colors.surface, borderRadius: radius.lg, padding: spacing.md, alignItems: 'center', borderWidth: 1, borderColor: colors.border, ...shadow.sm },
-  statMiniValue: { fontSize: 22, fontWeight: '900', marginTop: 4 },
-  statMiniLabel: { fontSize: 11, color: colors.textMuted, fontWeight: '600' },
+  createBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: accent, borderRadius: radius.md, paddingVertical: 14, marginBottom: 20, ...shadow.glow(accent) },
+  createBtnText: { color: '#fff', fontSize: 15, fontWeight: '700' },
 
-  sectionTitle: { fontSize: 16, fontWeight: '800', color: colors.text, marginBottom: spacing.md },
-  sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: spacing.sm, marginBottom: spacing.md },
-  viewAll: { fontSize: 13, fontWeight: '700', color: accent },
+  sectionRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 },
+  sectionTitle: { fontSize: 17, fontWeight: '800', color: colors.text },
+  countBadge: { backgroundColor: colors.surfaceAlt, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 4 },
+  countBadgeText: { fontSize: 12, fontWeight: '600', color: colors.textMuted },
 
-  quickGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md, marginBottom: spacing.sm },
-  quickWrap: { width: '47%', flexGrow: 1 },
-  quickCard: { backgroundColor: colors.surface, borderRadius: radius.lg, padding: spacing.lg, borderWidth: 1, borderColor: colors.border, ...shadow.sm, minHeight: 120 },
-  quickIcon: { width: 44, height: 44, borderRadius: radius.md, justifyContent: 'center', alignItems: 'center', marginBottom: spacing.sm },
-  quickLabel: { fontSize: 15, fontWeight: '700', color: colors.text },
-  quickSub: { fontSize: 12, color: colors.textMuted, marginTop: 2, lineHeight: 16 },
+  chipRow: { gap: 8, paddingBottom: 16 },
+  chip: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 999, backgroundColor: colors.surface, marginRight: 8, borderWidth: 1, borderColor: colors.border },
+  chipActive: { backgroundColor: accent, borderColor: accent },
+  chipText: { fontSize: 13, color: colors.textMuted, fontWeight: '600' },
+  chipTextActive: { color: '#fff', fontWeight: '700' },
 
-  actRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, backgroundColor: colors.surface, borderRadius: radius.lg, padding: spacing.md, marginBottom: spacing.sm, borderWidth: 1, borderColor: colors.border, ...shadow.sm },
-  actIcon: { width: 38, height: 38, borderRadius: radius.md, justifyContent: 'center', alignItems: 'center' },
-  actClient: { fontSize: 14, fontWeight: '700', color: colors.text },
-  actNo: { fontSize: 11, color: colors.textMuted, marginTop: 1 },
-  miniPill: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: radius.full },
-  miniPillText: { fontSize: 10, fontWeight: '700' },
-  chevBtn: { width: 30, height: 30, borderRadius: radius.md, backgroundColor: colors.surfaceAlt, justifyContent: 'center', alignItems: 'center', borderWidth: 1, borderColor: colors.border },
-  actDetails: { backgroundColor: colors.surface, borderRadius: radius.lg, padding: spacing.md, marginTop: -spacing.sm + 2, marginBottom: spacing.sm, borderWidth: 1, borderColor: colors.border, gap: spacing.sm },
-  actConcern: { fontSize: 13, color: colors.textMuted, lineHeight: 19 },
-  openBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, backgroundColor: accent, borderRadius: radius.md, paddingVertical: 11 },
-  openBtnText: { color: '#fff', fontSize: 14, fontWeight: '700' },
+  jobCard: { backgroundColor: colors.surface, borderRadius: 16, padding: 16, marginBottom: 12, borderWidth: 1, borderColor: colors.border, ...shadow.sm },
+  jobCardActive: { borderColor: 'rgba(59,130,246,0.4)' },
+  jobRow: { flexDirection: 'row', gap: 14 },
+  timeCol: { width: 66 },
+  timeMain: { fontSize: 13, fontWeight: '800', color: colors.text },
+  timeTag: { fontSize: 11, color: colors.textMuted, marginTop: 2, fontWeight: '600' },
+  jobHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 },
+  jobTitle: { fontSize: 15, fontWeight: '700', color: colors.text, flex: 1, marginRight: 8 },
+  statusBadge: { paddingHorizontal: 9, paddingVertical: 3, borderRadius: 999 },
+  statusBadgeText: { fontSize: 10, fontWeight: '700' },
+  jobSub: { fontSize: 12, color: colors.textMuted, marginBottom: 8 },
+  jobFooter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 },
+  jobNo: { fontSize: 11, color: colors.textLight, fontWeight: '600' },
+  estText: { fontSize: 11, color: colors.textLight, fontWeight: '600' },
+  openBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, backgroundColor: accent, borderRadius: 10, paddingVertical: 10 },
+  openBtnText: { color: '#fff', fontSize: 13, fontWeight: '700' },
 
-  emptyMini: { alignItems: 'center', paddingVertical: spacing.xxl, gap: spacing.sm },
-  emptyMiniText: { fontSize: 14, color: colors.textLight },
+  empty: { alignItems: 'center', paddingVertical: 50, gap: 10 },
+  emptyText: { fontSize: 14, color: colors.textLight },
 });
