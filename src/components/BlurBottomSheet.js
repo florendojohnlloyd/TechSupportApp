@@ -1,52 +1,36 @@
 /**
- * BlurBottomSheet — reusable blurred backdrop bottom-sheet modal.
- * Matches the ES PRINT field-service design.
+ * BlurBottomSheet — reusable dimmed backdrop bottom-sheet modal.
+ * Matches the ES PRINT field-service design (dark scrim + slide-up sheet).
+ *
+ * Note: uses a semi-transparent scrim (no native blur module) for maximum
+ * compatibility and zero startup-crash risk.
  *
  * Props:
  *   visible (bool), onClose (fn), children, maxHeight (0-1 fraction, default 0.9)
  */
 import React, { useEffect, useRef } from 'react';
 import {
-  Modal, View, StyleSheet, TouchableOpacity, Animated,
-  Dimensions, Pressable, Platform,
+  Modal, View, StyleSheet, Animated, Dimensions, Pressable,
 } from 'react-native';
-import { BlurView } from 'expo-blur';
 import { useTheme } from '../context/ThemeContext';
 
 const { height: SCREEN_H } = Dimensions.get('window');
 
 export default function BlurBottomSheet({ visible, onClose, children, maxHeight = 0.9 }) {
-  const { colors, isDark } = useTheme();
+  const { isDark } = useTheme();
   const translateY = useRef(new Animated.Value(SCREEN_H)).current;
   const backdropOpacity = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
     if (visible) {
       Animated.parallel([
-        Animated.spring(translateY, {
-          toValue: 0,
-          damping: 22,
-          stiffness: 180,
-          useNativeDriver: true,
-        }),
-        Animated.timing(backdropOpacity, {
-          toValue: 1,
-          duration: 240,
-          useNativeDriver: true,
-        }),
+        Animated.spring(translateY, { toValue: 0, damping: 22, stiffness: 180, useNativeDriver: true }),
+        Animated.timing(backdropOpacity, { toValue: 1, duration: 240, useNativeDriver: true }),
       ]).start();
     } else {
       Animated.parallel([
-        Animated.timing(translateY, {
-          toValue: SCREEN_H,
-          duration: 220,
-          useNativeDriver: true,
-        }),
-        Animated.timing(backdropOpacity, {
-          toValue: 0,
-          duration: 200,
-          useNativeDriver: true,
-        }),
+        Animated.timing(translateY, { toValue: SCREEN_H, duration: 220, useNativeDriver: true }),
+        Animated.timing(backdropOpacity, { toValue: 0, duration: 200, useNativeDriver: true }),
       ]).start();
     }
   }, [visible]);
@@ -54,23 +38,14 @@ export default function BlurBottomSheet({ visible, onClose, children, maxHeight 
   if (!visible) return null;
 
   const sheetBg = isDark ? '#141F33' : '#F0F4FF';
-  const intensity = isDark ? 30 : 20;
+  const scrim = isDark ? 'rgba(3,7,18,0.82)' : 'rgba(15,23,42,0.45)';
 
   return (
     <Modal transparent animationType="none" visible statusBarTranslucent onRequestClose={onClose}>
-      {/* Blurred backdrop */}
-      <Animated.View style={[StyleSheet.absoluteFill, { opacity: backdropOpacity }]}>
-        <BlurView
-          intensity={intensity}
-          tint={isDark ? 'dark' : 'light'}
-          style={StyleSheet.absoluteFill}
-        />
-        {/* Extra dark overlay so content is properly dimmed */}
-        <View style={[StyleSheet.absoluteFill, { backgroundColor: isDark ? 'rgba(0,0,0,0.65)' : 'rgba(0,0,0,0.35)' }]} />
+      {/* Dimmed backdrop */}
+      <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: scrim, opacity: backdropOpacity }]}>
+        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
       </Animated.View>
-
-      {/* Tap backdrop to close */}
-      <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
 
       {/* Sheet */}
       <Animated.View
@@ -83,7 +58,6 @@ export default function BlurBottomSheet({ visible, onClose, children, maxHeight 
           },
         ]}
       >
-        {/* Handle */}
         <View style={styles.handle} />
         {children}
       </Animated.View>
