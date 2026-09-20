@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../context/AuthContext';
 import { useTickets } from '../../context/TicketContext';
 import { useTheme } from '../../context/ThemeContext';
 import { AnimatedCard, PressableScale, FadeIn } from '../../components/Animated';
 import BrandLogo from '../../components/BrandLogo';
+import JobDetailSheet from '../../components/JobDetailSheet';
 
 const DUTY = {
   on_duty: { label: 'On Duty', color: '#10B981' },
@@ -32,6 +33,7 @@ export default function FSEHomeScreen({ navigation }) {
   const styles = React.useMemo(() => makeStyles(colors, spacing, radius, shadow), [colors]);
 
   const [filter, setFilter] = useState('all');
+  const [detailJob, setDetailJob] = useState(null);
 
   const badgeFor = (s) => {
     const b = bucketOf(s);
@@ -63,16 +65,7 @@ export default function FSEHomeScreen({ navigation }) {
   const openTicket = (id) => navigation.navigate('FSETicketDetail', { ticketId: id });
 
   const acceptTicket = (job) => {
-    Alert.alert('Accept Ticket', `Accept ${job.ticketNo} and start onsite service?`, [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Accept',
-        onPress: () => updateTicket(job.id, { status: 'ONSITE' }, {
-          status: 'ONSITE', note: `${user.name} accepted the ticket. Dispatch notified.`,
-          by: user.name, at: new Date().toISOString(),
-        }),
-      },
-    ]);
+    setDetailJob(job);
   };
 
   const FILTERS = [
@@ -208,6 +201,14 @@ export default function FSEHomeScreen({ navigation }) {
 
         <View style={{ height: 30 }} />
       </ScrollView>
+
+      {/* Job Detail / Accept Ticket bottom sheet */}
+      <JobDetailSheet
+        visible={!!detailJob}
+        ticket={detailJob}
+        onClose={() => setDetailJob(null)}
+        onOpenFull={() => detailJob && openTicket(detailJob.id)}
+      />
     </View>
   );
 }

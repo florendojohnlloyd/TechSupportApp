@@ -1,17 +1,18 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity,
-  Alert, TextInput, Modal, FlatList, ActivityIndicator
+  Alert, TextInput, ActivityIndicator
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Location from 'expo-location';
 import { useAuth } from '../../context/AuthContext';
 import { useTickets } from '../../context/TicketContext';
-import { PARTS_CATALOG } from '../../context/TicketContext';
 import { useTheme } from '../../context/ThemeContext';
 import { getStatusColor, getStatusBg, getStatusLabel } from '../../utils/ticketUtils';
 import { AnimatedCard, PressableScale } from '../../components/Animated';
+import PartsRequestSheet from '../../components/PartsRequestSheet';
+import BudgetRequestSheet from '../../components/BudgetRequestSheet';
 
 export default function FSETicketDetailScreen({ route, navigation }) {
   const { colors, spacing, radius, shadow, isDark } = useTheme();
@@ -27,32 +28,11 @@ export default function FSETicketDetailScreen({ route, navigation }) {
   const [pendingReason, setPendingReason] = useState('');
   const [locating, setLocating] = useState(false);
 
-  // Parts Request state
+  // Parts & Budget sheet state
   const [showPartsModal, setShowPartsModal] = useState(false);
-  const [partsSearch, setPartsSearch] = useState('');
-  const [selectedParts, setSelectedParts] = useState([]);
-  const [partsReason, setPartsReason] = useState('');
-
-  // Budget Request state
   const [showBudgetModal, setShowBudgetModal] = useState(false);
-  const [budgetForm, setBudgetForm] = useState({
-    requestingOfficer: user?.name || '',
-    clientName: '',
-    purpose: '',
-    amount: '',
-  });
 
   const ticket = getTicket(ticketId);
-
-  useEffect(() => {
-    if (ticket) {
-      setBudgetForm(prev => ({
-        ...prev,
-        clientName: ticket.clientName || '',
-        requestingOfficer: user?.name || '',
-      }));
-    }
-  }, [ticket?.id]);
 
   if (!ticket) return <View style={styles.center}><Text style={{ color: colors.text }}>Ticket not found.</Text></View>;
 
@@ -153,75 +133,6 @@ export default function FSETicketDetailScreen({ route, navigation }) {
     }
     update('SERVICE_PENDING', `Service pending: ${pendingReason}`, { pendingReason });
     setPendingReason('');
-  };
-
-  // ─── Parts Request ───────────────────────────────────────────
-  const filteredParts = PARTS_CATALOG.filter(p =>
-    p.code.toLowerCase().includes(partsSearch.toLowerCase()) ||
-    p.name.toLowerCase().includes(partsSearch.toLowerCase()) ||
-    p.category.toLowerCase().includes(partsSearch.toLowerCase())
-  );
-
-  const togglePart = (part) => {
-    setSelectedParts(prev => {
-      const exists = prev.find(p => p.code === part.code);
-      if (exists) return prev.filter(p => p.code !== part.code);
-      return [...prev, { ...part, qty: 1 }];
-    });
-  };
-
-  const updateQty = (code, qty) => {
-    setSelectedParts(prev => prev.map(p =>
-      p.code === code ? { ...p, qty: Math.max(1, parseInt(qty) || 1) } : p
-    ));
-  };
-
-  const submitPartsRequest = () => {
-    if (selectedParts.length === 0) {
-      Alert.alert('Required', 'Please select at least one part.');
-      return;
-    }
-    const req = {
-      id: `pr_${Date.now()}`,
-      parts: selectedParts,
-      reason: partsReason.trim(),
-      requestedBy: user.name,
-      requestedAt: new Date().toISOString(),
-      status: 'PENDING',
-    };
-    addPartsRequest(ticketId, req);
-    setShowPartsModal(false);
-    setSelectedParts([]);
-    setPartsSearch('');
-    setPartsReason('');
-    Alert.alert('✅ Parts Request Submitted', 'Your parts request has been submitted for approval.');
-  };
-
-  // ─── Budget Request ──────────────────────────────────────────
-  const submitBudgetRequest = () => {
-    const { requestingOfficer, clientName, purpose, amount } = budgetForm;
-    if (!requestingOfficer.trim() || !clientName.trim() || !purpose.trim() || !amount.trim()) {
-      Alert.alert('Required', 'Please fill in all fields.');
-      return;
-    }
-    if (isNaN(parseFloat(amount))) {
-      Alert.alert('Invalid', 'Please enter a valid amount.');
-      return;
-    }
-    const req = {
-      id: `br_${Date.now()}`,
-      requestingOfficer: requestingOfficer.trim(),
-      clientName: clientName.trim(),
-      purpose: purpose.trim(),
-      amount: parseFloat(amount),
-      requestedBy: user.name,
-      requestedAt: new Date().toISOString(),
-      status: 'PENDING',
-    };
-    addBudgetRequest(ticketId, req);
-    setShowBudgetModal(false);
-    setBudgetForm({ requestingOfficer: user?.name || '', clientName: ticket.clientName || '', purpose: '', amount: '' });
-    Alert.alert('✅ Budget Request Submitted', 'Your budget request has been submitted for approval.');
   };
 
   const isAssigned = ticket.status === 'ASSIGNED_FSE';
@@ -568,138 +479,19 @@ export default function FSETicketDetailScreen({ route, navigation }) {
         <View style={{ height: 40 }} />
       </ScrollView>
 
-      {/* ─── Parts Request Modal ─── */}
-      <Modal visible={showPartsModal} transparent animationType="slide">
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalCard}>
-            <View style={styles.modalHandle} />
-            <View style={styles.modalHeaderRow}>
-              <Text style={styles.modalTitle}>Request Parts</Text>
-              <TouchableOpacity onPress={() => setShowPartsModal(false)}>
-                <Ionicons name="close" size={24} color={colors.text} />
-              </TouchableOpacity>
-            </View>
+      {/* ─── Parts Request Sheet ─── */}
+      <PartsRequestSheet
+        visible={showPartsModal}
+        ticket={ticket}
+        onClose={() => setShowPartsModal(false)}
+      />
 
-            <View style={styles.searchBox}>
-              <Ionicons name="search" size={16} color={colors.textLight} />
-              <TextInput
-                placeholder="Search by code or name..."
-                placeholderTextColor={colors.textLight}
-                value={partsSearch}
-                onChangeText={setPartsSearch}
-                style={styles.searchInput}
-              />
-            </View>
-
-            <FlatList
-              data={filteredParts}
-              keyExtractor={p => p.code}
-              style={styles.partsList}
-              renderItem={({ item }) => {
-                const selected = selectedParts.find(p => p.code === item.code);
-                return (
-                  <TouchableOpacity
-                    style={[styles.partRow, selected && styles.partRowSelected]}
-                    onPress={() => togglePart(item)}
-                    activeOpacity={0.75}
-                  >
-                    <View style={[styles.partCheck, selected && { backgroundColor: colors.warning, borderColor: colors.warning }]}>
-                      {selected && <Ionicons name="checkmark" size={14} color="#fff" />}
-                    </View>
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.partCode}>{item.code}</Text>
-                      <Text style={styles.partName}>{item.name}</Text>
-                      <Text style={styles.partCategory}>{item.category} · {item.unit}</Text>
-                    </View>
-                    {selected && (
-                      <View style={styles.qtyRow}>
-                        <TouchableOpacity onPress={() => updateQty(item.code, (selected.qty || 1) - 1)} style={styles.qtyBtn}>
-                          <Ionicons name="remove" size={16} color={colors.warning} />
-                        </TouchableOpacity>
-                        <Text style={styles.qtyText}>{selected.qty || 1}</Text>
-                        <TouchableOpacity onPress={() => updateQty(item.code, (selected.qty || 1) + 1)} style={styles.qtyBtn}>
-                          <Ionicons name="add" size={16} color={colors.warning} />
-                        </TouchableOpacity>
-                      </View>
-                    )}
-                  </TouchableOpacity>
-                );
-              }}
-            />
-
-            {selectedParts.length > 0 && (
-              <View style={styles.selectedSummary}>
-                <Text style={styles.selectedSummaryText}>
-                  {selectedParts.length} part{selectedParts.length !== 1 ? 's' : ''} selected
-                </Text>
-              </View>
-            )}
-
-            <TextInput
-              placeholder="Reason for parts request (optional)..."
-              placeholderTextColor={colors.textLight}
-              value={partsReason}
-              onChangeText={setPartsReason}
-              style={styles.reasonInput}
-            />
-
-            <View style={styles.modalActions}>
-              <TouchableOpacity style={styles.cancelBtn} onPress={() => setShowPartsModal(false)}>
-                <Text style={styles.cancelBtnText}>Cancel</Text>
-              </TouchableOpacity>
-              <TouchableOpacity style={[styles.submitBtn, { backgroundColor: colors.warning }]} onPress={submitPartsRequest}>
-                <Ionicons name="send" size={16} color="#fff" />
-                <Text style={styles.submitBtnText}>Submit Request</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        </View>
-      </Modal>
-
-      {/* ─── Budget Request Modal ─── */}
-      <Modal visible={showBudgetModal} transparent animationType="slide">
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalCard}>
-            <View style={styles.modalHandle} />
-            <View style={styles.modalHeaderRow}>
-              <Text style={styles.modalTitle}>Budget Request</Text>
-              <TouchableOpacity onPress={() => setShowBudgetModal(false)}>
-                <Ionicons name="close" size={24} color={colors.text} />
-              </TouchableOpacity>
-            </View>
-
-            <ScrollView showsVerticalScrollIndicator={false}>
-              <BudgetField styles={styles} colors={colors} label="Requesting Officer" icon="person-outline"
-                value={budgetForm.requestingOfficer}
-                onChangeText={v => setBudgetForm(p => ({ ...p, requestingOfficer: v }))}
-                placeholder="Your name" />
-              <BudgetField styles={styles} colors={colors} label="Client Name" icon="business-outline"
-                value={budgetForm.clientName}
-                onChangeText={v => setBudgetForm(p => ({ ...p, clientName: v }))}
-                placeholder="Client / Company name" />
-              <BudgetField styles={styles} colors={colors} label="Purpose" icon="clipboard-outline"
-                value={budgetForm.purpose}
-                onChangeText={v => setBudgetForm(p => ({ ...p, purpose: v }))}
-                placeholder="What is this budget for?" multiline />
-              <BudgetField styles={styles} colors={colors} label="Amount (₱)" icon="cash-outline"
-                value={budgetForm.amount}
-                onChangeText={v => setBudgetForm(p => ({ ...p, amount: v }))}
-                placeholder="0.00" keyboardType="numeric" />
-              <View style={{ height: 12 }} />
-            </ScrollView>
-
-            <View style={styles.modalActions}>
-              <TouchableOpacity style={styles.cancelBtn} onPress={() => setShowBudgetModal(false)}>
-                <Text style={styles.cancelBtnText}>Cancel</Text>
-              </TouchableOpacity>
-              <TouchableOpacity style={[styles.submitBtn, { backgroundColor: colors.info }]} onPress={submitBudgetRequest}>
-                <Ionicons name="send" size={16} color="#fff" />
-                <Text style={styles.submitBtnText}>Submit Request</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        </View>
-      </Modal>
+      {/* ─── Budget Request Sheet ─── */}
+      <BudgetRequestSheet
+        visible={showBudgetModal}
+        ticket={ticket}
+        onClose={() => setShowBudgetModal(false)}
+      />
     </View>
   );
 }
