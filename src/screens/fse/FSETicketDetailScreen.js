@@ -412,7 +412,12 @@ export default function FSETicketDetailScreen({ route, navigation }) {
               <Text style={styles.reqSectionTitle}>Field Requisitions</Text>
               <View style={styles.fastPill}><Text style={styles.fastPillText}>Fast Dispatch</Text></View>
             </View>
-            <View style={styles.reqCardsRow}>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.reqCardsRow}
+              style={{ marginBottom: spacing.md }}
+            >
               {/* Parts card */}
               <PressableScale style={[styles.reqCard, { borderColor: 'rgba(59,130,246,0.4)' }]} onPress={() => setShowPartsModal(true)}>
                 <View style={styles.reqCardTop}>
@@ -446,7 +451,7 @@ export default function FSETicketDetailScreen({ route, navigation }) {
                   </Text>
                 </View>
               </PressableScale>
-            </View>
+            </ScrollView>
           </>
         )}
 
@@ -808,8 +813,8 @@ const makeStyles = (colors, spacing, radius, shadow) => StyleSheet.create({
   reqSectionTitle: { fontSize: 15, fontWeight: '800', color: colors.text },
   fastPill: { backgroundColor: colors.surfaceAlt, borderRadius: radius.full, paddingHorizontal: 10, paddingVertical: 3 },
   fastPillText: { fontSize: 11, fontWeight: '600', color: colors.textMuted },
-  reqCardsRow: { flexDirection: 'row', gap: spacing.md, marginBottom: spacing.md },
-  reqCard: { flex: 1, backgroundColor: colors.surface, borderRadius: radius.lg, padding: spacing.md, borderWidth: 1 },
+  reqCardsRow: { flexDirection: 'row', gap: spacing.md, paddingHorizontal: 2, paddingBottom: 2 },
+  reqCard: { width: 200, backgroundColor: colors.surface, borderRadius: radius.lg, padding: spacing.md, borderWidth: 1 },
   reqCardTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: spacing.sm },
   reqCardIcon: { width: 38, height: 38, borderRadius: radius.md, justifyContent: 'center', alignItems: 'center' },
   reqTagText: { fontSize: 8.5, fontWeight: '800', letterSpacing: 0.4 },

@@ -5,11 +5,11 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "splash": {
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
-      "backgroundColor": "#2563EB"
+      "backgroundColor": "#0B1120"
     },
     "ios": {
       "supportsTablet": true,
@@ -19,7 +19,7 @@
       "package": "com.techsupport.app",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#2563EB"
+        "backgroundColor": "#0B1120"
       },
       "permissions": [
         "ACCESS_FINE_LOCATION",
@@ -48,7 +48,9 @@
       "policy": "appVersion"
     },
     "updates": {
-      "url": "https://u.expo.dev/436a1b72-8da7-4689-a8b6-8439bc684ad2"
+      "url": "https://u.expo.dev/436a1b72-8da7-4689-a8b6-8439bc684ad2",
+      "checkAutomatically": "ON_ERROR_RECOVERY",
+      "enabled": true
     }
   }
 }
