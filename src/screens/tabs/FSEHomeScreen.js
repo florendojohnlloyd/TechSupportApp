@@ -80,7 +80,7 @@ export default function FSEHomeScreen({ navigation }) {
       {/* Brand top bar */}
       <View style={styles.brandBar}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          <TouchableOpacity onPress={() => navigation.openDrawer()} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+          <TouchableOpacity onPress={() => navigation.openDrawer?.()} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
             <Ionicons name="menu" size={26} color={colors.text} />
           </TouchableOpacity>
           <BrandLogo width={116} height={28} />

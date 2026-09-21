@@ -44,31 +44,30 @@ const DETAIL_SCREENS = {
 };
 
 // ── Home stack (Home + role detail/create screens) ──────────────
-function makeHomeStack(role) {
-  const Home = role === 'fse' ? FSEHomeScreen : HomeScreen;
-  return function HomeStack() {
-    return (
-      <Stack.Navigator screenOptions={{ headerShown: false }}>
-        <Stack.Screen name="HomeMain" component={Home} />
-        {role === 'support' && <Stack.Screen name="CreateTicket" component={CreateTicketScreen} />}
-        {role === 'fse' && <Stack.Screen name="FSETicketDetail" component={FSETicketDetailScreen} />}
-      </Stack.Navigator>
-    );
-  };
+function HomeStack() {
+  const { userRole } = useAuth();
+  const Home = userRole === 'fse' ? FSEHomeScreen : HomeScreen;
+  return (
+    <Stack.Navigator screenOptions={{ headerShown: false }}>
+      <Stack.Screen name="HomeMain" component={Home} />
+      {userRole === 'support' && <Stack.Screen name="CreateTicket" component={CreateTicketScreen} />}
+      {userRole === 'fse' && <Stack.Screen name="FSETicketDetail" component={FSETicketDetailScreen} />}
+    </Stack.Navigator>
+  );
 }
 
 // ── Tickets stack (list + detail + create) ──────────────────────
-function makeTicketsStack(role) {
-  return function TicketsStack() {
-    return (
-      <Stack.Navigator screenOptions={{ headerShown: false }}>
-        <Stack.Screen name="TicketsList" component={TicketsScreen} />
-        {(DETAIL_SCREENS[role] || []).map(s => (
-          <Stack.Screen key={s.name} name={s.name} component={s.component} />
-        ))}
-      </Stack.Navigator>
-    );
-  };
+function TicketsStack() {
+  const { userRole } = useAuth();
+  const detailScreens = DETAIL_SCREENS[userRole] || [];
+  return (
+    <Stack.Navigator screenOptions={{ headerShown: false }}>
+      <Stack.Screen name="TicketsList" component={TicketsScreen} />
+      {detailScreens.map(s => (
+        <Stack.Screen key={s.name} name={s.name} component={s.component} />
+      ))}
+    </Stack.Navigator>
+  );
 }
 
 const DRAWER_ICONS = {
@@ -151,9 +150,6 @@ function RoleDrawer() {
   const { userRole } = useAuth();
   const { colors } = useTheme();
   const isFSE = userRole === 'fse';
-
-  const HomeStack = React.useMemo(() => makeHomeStack(userRole), [userRole]);
-  const TicketsStack = React.useMemo(() => makeTicketsStack(userRole), [userRole]);
 
   return (
     <Drawer.Navigator
