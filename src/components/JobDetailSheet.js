@@ -1,11 +1,11 @@
 /**
- * JobDetailSheet — ES PRINT field-service job detail bottom sheet.
- * Shows when FSE taps a ticket card from the Home schedule.
- * Matches the mock: SCHEDULED badge, site info, task checklist,
- * van inventory, Complete Work Order button.
+ * JobDetailSheet — ES PRINT accept-ticket bottom sheet.
+ * Shows when FSE taps "Accept Ticket" on the Home schedule.
+ * Simple accept flow: site info + optional note + Accept & Start.
+ * Completion (Mark as Service Done etc.) happens inside the ticket detail.
  */
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, Alert } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
@@ -14,60 +14,43 @@ import { getStatusLabel } from '../utils/ticketUtils';
 import BlurBottomSheet from './BlurBottomSheet';
 import { PressableScale } from './Animated';
 
-const TASK_DEFAULTS = [
-  'Lock-Out Tag-Out (LOTO) verification',
-  'Equipment diagnostic & inspection',
-  'Issue identification & resolution',
-  'Customer sign-off & work order closeout',
-];
-
 export default function JobDetailSheet({ visible, ticket, onClose, onOpenFull }) {
-  const { colors, isDark } = useTheme();
+  const { isDark } = useTheme();
   const { user } = useAuth();
   const { updateTicket } = useTickets();
-  const [checklist, setChecklist] = useState(
-    TASK_DEFAULTS.map((t, i) => ({ id: i, text: t, done: i < 1 }))
-  );
+  const [note, setNote] = useState('');
 
   if (!ticket) return null;
 
-  const toggleTask = (id) => {
-    setChecklist(prev => prev.map(t => t.id === id ? { ...t, done: !t.done } : t));
-  };
-
-  const completeWorkOrder = () => {
-    Alert.alert(
-      'Complete Work Order',
-      `Mark ${ticket.ticketNo} as completed?\n\nCustomer sign-off will be recorded.`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Complete',
-          onPress: () => {
-            updateTicket(ticket.id, { status: 'CLOSED' }, {
-              status: 'CLOSED',
-              note: `Work order completed. Customer verified sign-off.`,
-              by: user.name,
-              at: new Date().toISOString(),
-            });
-            onClose();
-          },
-        },
-      ]
-    );
+  const acceptAndStart = () => {
+    updateTicket(ticket.id, { status: 'ONSITE' }, {
+      status: 'ONSITE',
+      note: note.trim()
+        ? `${user.name} accepted the ticket. Note: ${note.trim()}`
+        : `${user.name} accepted the ticket. Dispatch notified.`,
+      by: user.name,
+      at: new Date().toISOString(),
+    });
+    setNote('');
+    onClose();
+    // Open the full ticket so the FSE can proceed with the service flow
+    if (onOpenFull) setTimeout(onOpenFull, 120);
   };
 
   const statusLabel = getStatusLabel(ticket.status).toUpperCase();
-  const sheetBg = isDark ? '#141F33' : '#F0F4FF';
-  const cardBg = isDark ? '#1A2640' : '#E8EEF8';
-  const borderColor = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)';
+
+  // colours
+  const cardBg   = isDark ? '#1A2640' : '#E8EEF8';
+  const inputBg  = isDark ? '#0D1829' : '#DDEAF8';
+  const border   = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)';
   const textMain = isDark ? '#F8FAFC' : '#0F172A';
-  const textMuted = isDark ? '#94A3B8' : '#64748B';
-  const accentBlue = '#60A5FA';
-  const accentBlueBg = isDark ? 'rgba(59,130,246,0.15)' : 'rgba(59,130,246,0.1)';
+  const textMuted= isDark ? '#94A3B8' : '#64748B';
+  const blue     = '#3B82F6';
+  const blueTxt  = '#60A5FA';
+  const blueBg   = isDark ? 'rgba(59,130,246,0.15)' : 'rgba(59,130,246,0.1)';
 
   return (
-    <BlurBottomSheet visible={visible} onClose={onClose} maxHeight={0.88}>
+    <BlurBottomSheet visible={visible} onClose={onClose} maxHeight={0.82}>
       <ScrollView
         contentContainerStyle={styles.scroll}
         showsVerticalScrollIndicator={false}
@@ -76,8 +59,8 @@ export default function JobDetailSheet({ visible, ticket, onClose, onOpenFull })
         {/* Header */}
         <View style={styles.header}>
           <View style={{ flex: 1, gap: 6 }}>
-            <View style={[styles.badge, { backgroundColor: accentBlueBg, borderColor: 'rgba(59,130,246,0.3)' }]}>
-              <Text style={[styles.badgeText, { color: accentBlue }]}>{statusLabel}</Text>
+            <View style={[styles.badge, { backgroundColor: blueBg, borderColor: 'rgba(59,130,246,0.3)' }]}>
+              <Text style={[styles.badgeText, { color: blueTxt }]}>{statusLabel}</Text>
             </View>
             <Text style={[styles.title, { color: textMain }]}>{ticket.clientName}</Text>
             <Text style={[styles.woId, { color: textMuted }]}>#{ticket.ticketNo}</Text>
@@ -88,64 +71,44 @@ export default function JobDetailSheet({ visible, ticket, onClose, onOpenFull })
         </View>
 
         {/* Site & Contact Information */}
-        <View style={[styles.card, { backgroundColor: cardBg, borderColor }]}>
-          <Text style={[styles.cardTitle, { color: accentBlue }]}>SITE & CONTACT INFORMATION</Text>
+        <View style={[styles.card, { backgroundColor: cardBg, borderColor: border }]}>
+          <Text style={[styles.cardTitle, { color: blueTxt }]}>SITE & CONTACT INFORMATION</Text>
           <InfoRow label="Facility" value={ticket.clientName} textMain={textMain} textMuted={textMuted} />
           <InfoRow label="Address" value={ticket.clientAddress || 'N/A'} textMain={textMain} textMuted={textMuted} />
-          <InfoRow label="Contact" value={ticket.clientContact || 'N/A'} textMain={textMain} textMuted={textMuted} last />
+          <InfoRow label="Contact" value={ticket.clientContact || 'N/A'} textMain={textMain} textMuted={textMuted} />
+          {ticket.scheduledDate ? (
+            <InfoRow label="Schedule" value={ticket.scheduledDate} textMain={textMain} textMuted={textMuted} last />
+          ) : null}
         </View>
 
-        {/* Concern */}
-        <View style={[styles.card, { backgroundColor: cardBg, borderColor }]}>
-          <Text style={[styles.cardTitle, { color: accentBlue }]}>CONCERN / WORK DESCRIPTION</Text>
+        {/* Concern (read-only summary) */}
+        <View style={[styles.card, { backgroundColor: cardBg, borderColor: border }]}>
+          <Text style={[styles.cardTitle, { color: blueTxt }]}>WORK DESCRIPTION</Text>
           <Text style={[styles.concernText, { color: textMuted }]}>{ticket.concern}</Text>
           <View style={styles.concernMeta}>
-            <View style={[styles.metaPill, { backgroundColor: accentBlueBg }]}>
-              <Text style={[styles.metaPillText, { color: accentBlue }]}>{ticket.concernType}</Text>
+            <View style={[styles.metaPill, { backgroundColor: blueBg }]}>
+              <Text style={[styles.metaPillText, { color: blueTxt }]}>{ticket.concernType}</Text>
             </View>
-            {ticket.productModel ? (
-              <View style={[styles.metaPill, { backgroundColor: isDark ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.05)' }]}>
-                <Text style={[styles.metaPillText, { color: textMuted }]}>{ticket.productModel}</Text>
-              </View>
-            ) : null}
           </View>
         </View>
 
-        {/* Required Task Checklist */}
-        <View style={[styles.card, { backgroundColor: cardBg, borderColor }]}>
-          <Text style={[styles.cardTitle, { color: accentBlue }]}>REQUIRED TASK CHECKLIST</Text>
-          {checklist.map(task => (
-            <TouchableOpacity key={task.id} style={styles.checkRow} onPress={() => toggleTask(task.id)} activeOpacity={0.75}>
-              <View style={[styles.checkbox, task.done && styles.checkboxDone]}>
-                {task.done && <Ionicons name="checkmark" size={13} color="#fff" />}
-              </View>
-              <Text style={[styles.checkText, { color: task.done ? textMuted : textMain }, task.done && styles.checkTextDone]}>
-                {task.text}
-              </Text>
-            </TouchableOpacity>
-          ))}
+        {/* Optional acceptance note */}
+        <Text style={[styles.fieldLabel, { color: textMain }]}>Acceptance Note (optional)</Text>
+        <View style={[styles.inputBox, { backgroundColor: inputBg, borderColor: border }]}>
+          <TextInput
+            value={note}
+            onChangeText={setNote}
+            placeholder="e.g. ETA 30 mins, bringing spare parts..."
+            placeholderTextColor={textMuted}
+            multiline
+            style={[styles.input, { color: textMain }]}
+          />
         </View>
 
-        {/* Allocated Van Inventory */}
-        <View style={[styles.card, { backgroundColor: cardBg, borderColor }]}>
-          <Text style={[styles.cardTitle, { color: accentBlue }]}>ALLOCATED VAN INVENTORY</Text>
-          <View style={styles.pillsRow}>
-            <PartPill text="1x Pressure Transducer #PT-90" dark={isDark} />
-            <PartPill text="2x O-Ring Seals #OR-22" dark={isDark} />
-            <PartPill text="1x Synthetic Lube (100ml)" dark={isDark} />
-          </View>
-        </View>
-
-        {/* View Full Details link */}
-        {onOpenFull && (
-          <TouchableOpacity style={styles.fullLink} onPress={() => { onClose(); setTimeout(onOpenFull, 100); }}>
-            <Text style={[styles.fullLinkText, { color: accentBlue }]}>View Full Ticket Details →</Text>
-          </TouchableOpacity>
-        )}
-
-        {/* Complete Work Order */}
-        <PressableScale style={styles.completeBtn} onPress={completeWorkOrder}>
-          <Text style={styles.completeBtnText}>Complete Work Order</Text>
+        {/* Accept & Start */}
+        <PressableScale style={[styles.acceptBtn, { backgroundColor: blue }]} onPress={acceptAndStart}>
+          <Ionicons name="flash" size={17} color="#fff" />
+          <Text style={styles.acceptBtnText}>Accept & Start Onsite</Text>
         </PressableScale>
 
         <View style={{ height: 32 }} />
@@ -159,14 +122,6 @@ function InfoRow({ label, value, textMain, textMuted, last }) {
     <View style={[styles.infoRow, !last && styles.infoRowBorder]}>
       <Text style={[styles.infoLabel, { color: textMuted }]}>{label}:</Text>
       <Text style={[styles.infoValue, { color: textMain }]}>{value}</Text>
-    </View>
-  );
-}
-
-function PartPill({ text, dark }) {
-  return (
-    <View style={[styles.partPill, { backgroundColor: dark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)', borderColor: dark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.08)' }]}>
-      <Text style={[styles.partPillText, { color: dark ? '#94A3B8' : '#64748B' }]}>{text}</Text>
     </View>
   );
 }
@@ -189,16 +144,9 @@ const styles = StyleSheet.create({
   concernMeta: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   metaPill: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 },
   metaPillText: { fontSize: 11, fontWeight: '700' },
-  checkRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 9, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.05)' },
-  checkbox: { width: 20, height: 20, borderRadius: 4, borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.25)', justifyContent: 'center', alignItems: 'center' },
-  checkboxDone: { backgroundColor: '#3B82F6', borderColor: '#3B82F6' },
-  checkText: { fontSize: 13, flex: 1, lineHeight: 18 },
-  checkTextDone: { textDecorationLine: 'line-through', opacity: 0.6 },
-  pillsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  partPill: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, borderWidth: 1 },
-  partPillText: { fontSize: 12, fontWeight: '600' },
-  fullLink: { alignItems: 'center', paddingVertical: 12 },
-  fullLinkText: { fontSize: 13, fontWeight: '700' },
-  completeBtn: { backgroundColor: '#3B82F6', borderRadius: 14, paddingVertical: 17, alignItems: 'center', marginTop: 8 },
-  completeBtnText: { color: '#fff', fontSize: 16, fontWeight: '800', letterSpacing: 0.3 },
+  fieldLabel: { fontSize: 14, fontWeight: '700', marginBottom: 8, marginTop: 4 },
+  inputBox: { borderRadius: 12, borderWidth: 1, paddingHorizontal: 14, paddingVertical: 4, marginBottom: 16 },
+  input: { fontSize: 15, paddingVertical: 10, minHeight: 60, textAlignVertical: 'top' },
+  acceptBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: 14, paddingVertical: 16 },
+  acceptBtnText: { color: '#fff', fontSize: 16, fontWeight: '800', letterSpacing: 0.3 },
 });

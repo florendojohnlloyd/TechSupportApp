@@ -4,6 +4,7 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { ActivityIndicator, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
@@ -81,6 +82,7 @@ const TAB_ICONS = {
 function RoleTabs() {
   const { userRole } = useAuth();
   const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
 
   const isFSE = userRole === 'fse';
   const accent = userRole === 'branch_manager' ? colors.manager : isFSE ? colors.fse : colors.support;
@@ -95,6 +97,9 @@ function RoleTabs() {
   const tabInactive = isFSE ? '#64748B' : colors.textLight;
   const tabActive = isFSE ? '#60A5FA' : accent;
 
+  // Respect the device's bottom safe area (gesture nav bar on IQOO / modern Androids)
+  const bottomInset = insets.bottom || 0;
+
   return (
     <Tab.Navigator
       screenOptions={({ route }) => ({
@@ -105,11 +110,11 @@ function RoleTabs() {
           backgroundColor: tabBg,
           borderTopColor: tabBorder,
           borderTopWidth: 1,
-          height: 62,
-          paddingBottom: 8,
-          paddingTop: 6,
+          height: 60 + bottomInset,
+          paddingBottom: bottomInset > 0 ? bottomInset : 8,
+          paddingTop: 8,
         },
-        tabBarLabelStyle: { fontSize: 11, fontWeight: '600' },
+        tabBarLabelStyle: { fontSize: 11, fontWeight: '600', marginBottom: 2 },
         tabBarIcon: ({ focused, color, size }) => {
           const [on, off] = TAB_ICONS[route.name] || ['ellipse', 'ellipse-outline'];
           return <Ionicons name={focused ? on : off} size={size - 2} color={color} />;

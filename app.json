@@ -33,7 +33,19 @@
           "locationWhenInUsePermission": "This app uses your location to record where a service was completed."
         }
       ],
-      "@react-native-community/datetimepicker"
+      "@react-native-community/datetimepicker",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 200,
+          "resizeMode": "contain",
+          "backgroundColor": "#0B1120",
+          "dark": {
+            "backgroundColor": "#0B1120"
+          }
+        }
+      ]
     ],
     "web": {
       "favicon": "./assets/favicon.png"
@@ -49,8 +61,7 @@
     },
     "updates": {
       "url": "https://u.expo.dev/436a1b72-8da7-4689-a8b6-8439bc684ad2",
-      "checkAutomatically": "ON_ERROR_RECOVERY",
-      "enabled": true
+      "fallbackToCacheTimeout": 0
     }
   }
 }
