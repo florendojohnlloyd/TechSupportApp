@@ -1,3 +1,4 @@
+import 'react-native-gesture-handler';
 import React from 'react';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
@@ -166,14 +167,9 @@ function RoleDrawer() {
       }}
     >
       <Drawer.Screen name="Home" component={HomeStack} />
-      {isFSE ? (
-        <Drawer.Screen name="Routes" component={RoutesScreen} />
-      ) : (
-        <>
-          <Drawer.Screen name="Tickets" component={TicketsStack} />
-          <Drawer.Screen name="Notifications" component={NotificationsScreen} />
-        </>
-      )}
+      {isFSE && <Drawer.Screen name="Routes" component={RoutesScreen} />}
+      {!isFSE && <Drawer.Screen name="Tickets" component={TicketsStack} />}
+      {!isFSE && <Drawer.Screen name="Notifications" component={NotificationsScreen} />}
       <Drawer.Screen name="Profile" component={ProfileScreen} />
     </Drawer.Navigator>
   );
