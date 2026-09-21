@@ -1,11 +1,16 @@
 /**
  * JobDetailSheet — ES PRINT accept-ticket bottom sheet.
  * Shows when FSE taps "Accept Ticket" on the Home schedule.
- * Simple accept flow: site info + optional note + Accept & Start.
- * Completion (Mark as Service Done etc.) happens inside the ticket detail.
+ *
+ * Flow: the FSE must complete a Required Task Checklist before the
+ * "Start Onsite Service" button becomes enabled:
+ *   • Job Ticket (required)      -> checkbox reveals a number input
+ *   • Accounting Approval (required) -> checkbox
+ *   • Budget Request (optional)  -> checkbox
+ *   • Back Up Part (required)    -> checkbox
  */
-import React, { useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, Alert } from 'react-native';
+import React, { useState, useEffect } from 'react';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
@@ -18,22 +23,54 @@ export default function JobDetailSheet({ visible, ticket, onClose, onOpenFull })
   const { isDark } = useTheme();
   const { user } = useAuth();
   const { updateTicket } = useTickets();
-  const [note, setNote] = useState('');
+
+  // Checklist state
+  const [jobTicket, setJobTicket] = useState(false);
+  const [jobTicketNo, setJobTicketNo] = useState('');
+  const [accounting, setAccounting] = useState(false);
+  const [budget, setBudget] = useState(false); // optional
+  const [backupPart, setBackupPart] = useState(false);
+
+  const resetChecklist = () => {
+    setJobTicket(false); setJobTicketNo(''); setAccounting(false);
+    setBudget(false); setBackupPart(false);
+  };
+
+  useEffect(() => {
+    if (visible) {
+      resetChecklist();
+    }
+  }, [visible, ticket?.id]);
 
   if (!ticket) return null;
 
+  // All REQUIRED items done? (Job Ticket + its number, Accounting, Back Up Part)
+  const canStart =
+    jobTicket && jobTicketNo.trim().length > 0 &&
+    accounting &&
+    backupPart;
+
   const acceptAndStart = () => {
-    updateTicket(ticket.id, { status: 'ONSITE' }, {
+    if (!canStart) return;
+    const parts = [
+      `Job Ticket #${jobTicketNo.trim()}`,
+      'Accounting Approval ✓',
+      budget ? 'Budget Request ✓' : null,
+      'Back Up Part ✓',
+    ].filter(Boolean).join(', ');
+
+    updateTicket(ticket.id, {
       status: 'ONSITE',
-      note: note.trim()
-        ? `${user.name} accepted the ticket. Note: ${note.trim()}`
-        : `${user.name} accepted the ticket. Dispatch notified.`,
+      jobTicketNo: jobTicketNo.trim(),
+      checklist: { jobTicketNo: jobTicketNo.trim(), accounting, budget, backupPart },
+    }, {
+      status: 'ONSITE',
+      note: `${user.name} accepted the ticket. Checklist: ${parts}.`,
       by: user.name,
       at: new Date().toISOString(),
     });
-    setNote('');
+    resetChecklist();
     onClose();
-    // Open the full ticket so the FSE can proceed with the service flow
     if (onOpenFull) setTimeout(onOpenFull, 120);
   };
 
@@ -49,8 +86,25 @@ export default function JobDetailSheet({ visible, ticket, onClose, onOpenFull })
   const blueTxt  = '#60A5FA';
   const blueBg   = isDark ? 'rgba(59,130,246,0.15)' : 'rgba(59,130,246,0.1)';
 
+  const CheckItem = ({ checked, onToggle, label, required, children }) => (
+    <View>
+      <TouchableOpacity style={styles.checkRow} onPress={onToggle} activeOpacity={0.75}>
+        <View style={[styles.checkbox, { borderColor: checked ? blue : (isDark ? 'rgba(255,255,255,0.25)' : 'rgba(0,0,0,0.2)') }, checked && { backgroundColor: blue }]}>
+          {checked && <Ionicons name="checkmark" size={14} color="#fff" />}
+        </View>
+        <Text style={[styles.checkLabel, { color: textMain }]}>{label}</Text>
+        <View style={[styles.tag, { backgroundColor: required ? 'rgba(239,68,68,0.15)' : (isDark ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.05)') }]}>
+          <Text style={[styles.tagText, { color: required ? '#F87171' : textMuted }]}>
+            {required ? 'REQUIRED' : 'OPTIONAL'}
+          </Text>
+        </View>
+      </TouchableOpacity>
+      {children}
+    </View>
+  );
+
   return (
-    <BlurBottomSheet visible={visible} onClose={onClose} maxHeight={0.82}>
+    <BlurBottomSheet visible={visible} onClose={onClose} maxHeight={0.9}>
       <ScrollView
         contentContainerStyle={styles.scroll}
         showsVerticalScrollIndicator={false}
@@ -75,40 +129,52 @@ export default function JobDetailSheet({ visible, ticket, onClose, onOpenFull })
           <Text style={[styles.cardTitle, { color: blueTxt }]}>SITE & CONTACT INFORMATION</Text>
           <InfoRow label="Facility" value={ticket.clientName} textMain={textMain} textMuted={textMuted} />
           <InfoRow label="Address" value={ticket.clientAddress || 'N/A'} textMain={textMain} textMuted={textMuted} />
-          <InfoRow label="Contact" value={ticket.clientContact || 'N/A'} textMain={textMain} textMuted={textMuted} />
-          {ticket.scheduledDate ? (
-            <InfoRow label="Schedule" value={ticket.scheduledDate} textMain={textMain} textMuted={textMuted} last />
-          ) : null}
+          <InfoRow label="Contact" value={ticket.clientContact || 'N/A'} textMain={textMain} textMuted={textMuted} last />
         </View>
 
-        {/* Concern (read-only summary) */}
+        {/* Required Task Checklist */}
         <View style={[styles.card, { backgroundColor: cardBg, borderColor: border }]}>
-          <Text style={[styles.cardTitle, { color: blueTxt }]}>WORK DESCRIPTION</Text>
-          <Text style={[styles.concernText, { color: textMuted }]}>{ticket.concern}</Text>
-          <View style={styles.concernMeta}>
-            <View style={[styles.metaPill, { backgroundColor: blueBg }]}>
-              <Text style={[styles.metaPillText, { color: blueTxt }]}>{ticket.concernType}</Text>
-            </View>
-          </View>
+          <Text style={[styles.cardTitle, { color: blueTxt }]}>REQUIRED TASK CHECKLIST</Text>
+
+          {/* Job Ticket (required) + number input */}
+          <CheckItem checked={jobTicket} onToggle={() => setJobTicket(v => !v)} label="Job Ticket" required>
+            {jobTicket && (
+              <View style={[styles.numberBox, { backgroundColor: inputBg, borderColor: border }]}>
+                <Ionicons name="pricetag-outline" size={16} color={textMuted} />
+                <TextInput
+                  value={jobTicketNo}
+                  onChangeText={setJobTicketNo}
+                  placeholder="Enter job ticket number..."
+                  placeholderTextColor={textMuted}
+                  keyboardType="number-pad"
+                  style={[styles.numberInput, { color: textMain }]}
+                />
+              </View>
+            )}
+          </CheckItem>
+
+          <CheckItem checked={accounting} onToggle={() => setAccounting(v => !v)} label="Accounting Approval" required />
+          <CheckItem checked={budget} onToggle={() => setBudget(v => !v)} label="Budget Request" required={false} />
+          <CheckItem checked={backupPart} onToggle={() => setBackupPart(v => !v)} label="Back Up Part" required />
+
+          <Text style={[styles.hint, { color: textMuted }]}>
+            Complete all required items to enable onsite service.
+          </Text>
         </View>
 
-        {/* Optional acceptance note */}
-        <Text style={[styles.fieldLabel, { color: textMain }]}>Acceptance Note (optional)</Text>
-        <View style={[styles.inputBox, { backgroundColor: inputBg, borderColor: border }]}>
-          <TextInput
-            value={note}
-            onChangeText={setNote}
-            placeholder="e.g. ETA 30 mins, bringing spare parts..."
-            placeholderTextColor={textMuted}
-            multiline
-            style={[styles.input, { color: textMain }]}
-          />
-        </View>
-
-        {/* Accept & Start */}
-        <PressableScale style={[styles.acceptBtn, { backgroundColor: blue }]} onPress={acceptAndStart}>
-          <Ionicons name="flash" size={17} color="#fff" />
-          <Text style={styles.acceptBtnText}>Accept & Start Onsite</Text>
+        {/* Start Onsite Service — disabled until checklist complete */}
+        <PressableScale
+          style={[
+            styles.acceptBtn,
+            { backgroundColor: canStart ? blue : (isDark ? '#1E293B' : '#CBD5E1') },
+          ]}
+          onPress={acceptAndStart}
+          disabled={!canStart}
+        >
+          <Ionicons name={canStart ? 'flash' : 'lock-closed'} size={17} color={canStart ? '#fff' : textMuted} />
+          <Text style={[styles.acceptBtnText, { color: canStart ? '#fff' : textMuted }]}>
+            Start Onsite Service
+          </Text>
         </PressableScale>
 
         <View style={{ height: 32 }} />
@@ -140,13 +206,16 @@ const styles = StyleSheet.create({
   infoRowBorder: { borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.06)' },
   infoLabel: { fontSize: 13, fontWeight: '600', width: 76 },
   infoValue: { fontSize: 13, flex: 1, lineHeight: 18 },
-  concernText: { fontSize: 13, lineHeight: 19, marginBottom: 12 },
-  concernMeta: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  metaPill: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 },
-  metaPillText: { fontSize: 11, fontWeight: '700' },
-  fieldLabel: { fontSize: 14, fontWeight: '700', marginBottom: 8, marginTop: 4 },
-  inputBox: { borderRadius: 12, borderWidth: 1, paddingHorizontal: 14, paddingVertical: 4, marginBottom: 16 },
-  input: { fontSize: 15, paddingVertical: 10, minHeight: 60, textAlignVertical: 'top' },
+
+  checkRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 11 },
+  checkbox: { width: 22, height: 22, borderRadius: 6, borderWidth: 2, justifyContent: 'center', alignItems: 'center' },
+  checkLabel: { fontSize: 14, fontWeight: '600', flex: 1 },
+  tag: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999 },
+  tagText: { fontSize: 9, fontWeight: '800', letterSpacing: 0.4 },
+  numberBox: { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 10, borderWidth: 1, paddingHorizontal: 12, marginLeft: 34, marginBottom: 6, marginTop: 2 },
+  numberInput: { flex: 1, fontSize: 14, paddingVertical: 11 },
+  hint: { fontSize: 11, marginTop: 8, fontStyle: 'italic' },
+
   acceptBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: 14, paddingVertical: 16 },
-  acceptBtnText: { color: '#fff', fontSize: 16, fontWeight: '800', letterSpacing: 0.3 },
+  acceptBtnText: { fontSize: 16, fontWeight: '800', letterSpacing: 0.3 },
 });

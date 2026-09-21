@@ -1,0 +1,1164 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport"
+    content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>Field Service Mobile App</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+    rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+
+<body>
+
+  <!-- Desktop Showcase Container -->
+  <div class="device-showcase">
+
+    <!-- Mobile Device Frame -->
+    <div class="mobile-frame" id="mobileFrame">
+
+      <!-- Mobile Status Bar -->
+      <div class="status-bar" aria-hidden="true">
+        <span class="status-time" id="statusTime">9:41</span>
+        <div class="dynamic-island"></div>
+        <div class="status-icons">
+          <!-- Signal -->
+          <svg class="status-icon" viewBox="0 0 18 12" fill="currentColor">
+            <rect x="0" y="9" width="3" height="3" rx="0.75" />
+            <rect x="5" y="6" width="3" height="6" rx="0.75" />
+            <rect x="10" y="3" width="3" height="9" rx="0.75" />
+            <rect x="15" y="0" width="3" height="12" rx="0.75" />
+          </svg>
+          <!-- Wi-Fi -->
+          <svg class="status-icon" viewBox="0 0 16 12" fill="currentColor">
+            <path
+              d="M8 9.5a1.5 1.5 0 100 3 1.5 1.5 0 000-3zm-3.5-3a5 5 0 017 0 .75.75 0 101.06-1.06 6.5 6.5 0 00-9.12 0 .75.75 0 101.06 1.06zm-3-3a9.5 9.5 0 0113 0 .75.75 0 101.06-1.06 11 11 0 00-15.12 0 .75.75 0 101.06 1.06z" />
+          </svg>
+          <!-- Battery -->
+          <div class="battery-icon">
+            <div class="battery-level"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Main Screen Scroll Container -->
+      <div class="screen-content" id="screenContent">
+
+        <!-- ==============================================
+             1. LOGIN VIEW
+             ============================================== -->
+        <div class="view-panel" id="loginView">
+
+          <div class="nav-top">
+            <button type="button" class="icon-btn" id="navBackBtn" aria-label="Go back">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                stroke-linecap="round" stroke-linejoin="round">
+                <path d="M15 18l-6-6 6-6" />
+              </svg>
+            </button>
+            <span class="nav-title">Field Service Portal</span>
+            <div style="width: 36px;"></div>
+          </div>
+
+          <!-- Brand Logo & Header -->
+          <div class="brand-section">
+            <div class="app-logo">
+              <img src="es-print-logo-light.png" alt="ES PRINT" class="login-logo-img">
+            </div>
+            <h1 class="heading">Field Service Log In</h1>
+            <p class="subheading">Access your daily dispatch, work orders, and field tools.</p>
+          </div>
+
+          <!-- Alert Box -->
+          <div class="alert-box" id="alertBox" role="alert" style="display: none;">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="10" />
+              <line x1="12" y1="8" x2="12" y2="12" />
+              <line x1="12" y1="16" x2="12.01" y2="16" />
+            </svg>
+            <span id="alertMessage">Please check your login details.</span>
+          </div>
+
+          <!-- Form -->
+          <form class="login-form" id="loginForm" novalidate>
+
+            <!-- Email / Tech ID -->
+            <div class="form-group" id="emailGroup">
+              <label for="emailInput" class="form-label">Technician Email / ID</label>
+              <div class="input-wrapper">
+                <span class="input-icon">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2" />
+                    <circle cx="12" cy="7" r="4" />
+                  </svg>
+                </span>
+                <input type="email" id="emailInput" name="email" class="form-input"
+                  placeholder="alex.morgan@service.com" value="alex.morgan@service.com" autocomplete="username"
+                  required>
+                <button type="button" class="clear-btn" id="clearEmailBtn" aria-label="Clear input">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                    <line x1="18" y1="6" x2="6" y2="18" />
+                    <line x1="6" y1="6" x2="18" y2="18" />
+                  </svg>
+                </button>
+              </div>
+              <span class="field-error" id="emailError"></span>
+            </div>
+
+            <!-- Password -->
+            <div class="form-group" id="passwordGroup">
+              <div class="label-row">
+                <label for="passwordInput" class="form-label">Password</label>
+              </div>
+              <div class="input-wrapper">
+                <span class="input-icon">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+                    <path d="M7 11V7a5 5 0 0110 0v4" />
+                  </svg>
+                </span>
+                <input type="password" id="passwordInput" name="password" class="form-input"
+                  placeholder="Enter security password" value="technician123" autocomplete="current-password" required>
+                <button type="button" class="eye-btn" id="togglePasswordBtn" aria-label="Toggle password visibility">
+                  <svg class="icon-eye" id="iconEyeOpen" width="18" height="18" viewBox="0 0 24 24" fill="none"
+                    stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                    <circle cx="12" cy="12" r="3" />
+                  </svg>
+                  <svg class="icon-eye" id="iconEyeClosed" width="18" height="18" viewBox="0 0 24 24" fill="none"
+                    stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+                    style="display: none;">
+                    <path
+                      d="M17.94 17.94A10.07 10.07 0 0112 20c-7 0-11-8-11-8a18.45 18.45 0 015.06-5.94M9.9 4.24A9.12 9.12 0 0112 4c7 0 11 8 11 8a18.5 18.5 0 01-2.16 3.19m-6.72-1.07a3 3 0 11-4.24-4.24" />
+                    <line x1="1" y1="1" x2="23" y2="23" />
+                  </svg>
+                </button>
+              </div>
+              <span class="field-error" id="passwordError"></span>
+            </div>
+
+            <!-- Options -->
+            <div class="form-options">
+              <label class="remember-toggle">
+                <input type="checkbox" id="rememberMeCheckbox" checked>
+                <span class="custom-checkbox">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5">
+                    <polyline points="20 6 9 17 4 12" />
+                  </svg>
+                </span>
+                <span class="toggle-text">Remember Device</span>
+              </label>
+
+              <button type="button" class="forgot-link" id="forgotPasswordLink">
+                Forgot password?
+              </button>
+            </div>
+
+            <!-- Submit Button -->
+            <button type="submit" class="submit-btn" id="signInSubmitBtn">
+              <span class="btn-text">Sign In to Service Portal</span>
+              <span class="btn-spinner" style="display: none;">
+                <svg class="spinner-icon" viewBox="0 0 24 24" fill="none">
+                  <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3" stroke-dasharray="32"
+                    stroke-linecap="round" />
+                </svg>
+              </span>
+            </button>
+
+          </form>
+
+          <!-- Social Quick Login -->
+          <div class="divider">
+            <span class="divider-line"></span>
+            <span class="divider-text">or quick sign-in with</span>
+            <span class="divider-line"></span>
+          </div>
+
+          <div class="social-row">
+            <button type="button" class="social-btn" id="googleLoginBtn" aria-label="Sign in with Enterprise SSO">
+              <svg width="19" height="19" viewBox="0 0 24 24">
+                <path fill="#4285F4"
+                  d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
+                <path fill="#34A853"
+                  d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
+                <path fill="#FBBC05"
+                  d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z" />
+                <path fill="#EA4335"
+                  d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z" />
+              </svg>
+              <span>Google SSO</span>
+            </button>
+
+            <button type="button" class="social-btn" id="appleLoginBtn" aria-label="Sign in with Apple ID">
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor">
+                <path
+                  d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.97 6.84c.66-.8 1.11-1.92.99-3.04-.95.04-2.1.63-2.77 1.43-.59.68-1.11 1.78-.97 2.87 1.06.08 2.09-.46 2.75-1.26z" />
+              </svg>
+              <span>Apple ID</span>
+            </button>
+          </div>
+
+          <div class="bottom-footnote">
+            <span>Need Dispatch help?</span>
+            <button type="button" class="signup-link" id="goToSignUpBtn">Call Support</button>
+          </div>
+
+        </div>
+
+        <!-- ==============================================
+             2. FIELD SERVICE HOME PAGE (POST LOGIN)
+             ============================================== -->
+        <div class="view-panel field-home-panel" id="fieldServiceHomeView" style="display: none;">
+          <!-- Brand Header Top Bar -->
+          <div class="brand-top-bar">
+            <div class="brand-logo-container">
+              <img src="es-print-logo-light.png" alt="ES PRINT" class="brand-top-logo">
+            </div>
+            <!-- Duty Status Pill Toggle -->
+            <button type="button" class="duty-status-pill on-duty" id="dutyStatusBtn" aria-label="Toggle duty status">
+              <span class="pulse-dot"></span>
+              <span id="dutyStatusLabel">On Duty</span>
+            </button>
+          </div>
+
+          <!-- Technician Top Bar -->
+          <div class="tech-header">
+            <div class="tech-info">
+              <div class="tech-avatar-wrap">
+                <div class="tech-avatar" id="techAvatarLetter">A</div>
+                <span class="duty-indicator-dot" id="dutyDot"></span>
+              </div>
+              <div class="tech-meta">
+                <div class="tech-greeting">Good morning, <span id="techNameSpan">Alex</span> 👋</div>
+                <div class="tech-role">Senior Field Tech • Dallas Zone B</div>
+              </div>
+            </div>
+            <div class="service-pill-tag">FIELD SERVICE</div>
+          </div>
+
+          <!-- Shift Stats Counter Strip -->
+          <div class="shift-metrics">
+            <div class="metric-card">
+              <div class="metric-icon blue">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                  <circle cx="12" cy="12" r="10" />
+                  <polyline points="12 6 12 12 16 14" />
+                </svg>
+              </div>
+              <div class="metric-value" id="shiftTimerVal">04h 25m</div>
+              <div class="metric-label">On Shift</div>
+            </div>
+
+            <div class="metric-card">
+              <div class="metric-icon green">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                  <path d="M22 11.08V12a10 10 0 11-5.93-9.14" />
+                  <polyline points="22 4 12 14.01 9 11.01" />
+                </svg>
+              </div>
+              <div class="metric-value" id="jobsCompletedCount">1 / 4</div>
+              <div class="metric-label">Jobs Done</div>
+            </div>
+
+            <div class="metric-card">
+              <div class="metric-icon amber">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                  <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
+                </svg>
+              </div>
+              <div class="metric-value">98.4%</div>
+              <div class="metric-label">SLA Rate</div>
+            </div>
+          </div>
+
+          <!-- Quick Field Tools Grid -->
+          <div class="section-title-row">
+            <span class="section-heading-text">Field Technician Toolkit</span>
+          </div>
+
+          <div class="tools-grid">
+            <button type="button" class="tool-tile" id="toolScanPartsBtn">
+              <div class="tool-icon-circle blue">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M3 7V5a2 2 0 012-2h2M17 3h2a2 2 0 012 2v2M21 17v2a2 2 0 01-2 2h-2M7 21H5a2 2 0 01-2-2v-2" />
+                  <line x1="7" y1="12" x2="17" y2="12" />
+                </svg>
+              </div>
+              <span class="tool-title">Parts Scan</span>
+              <span class="tool-sub">Barcode / QR</span>
+            </button>
+
+            <button type="button" class="tool-tile" id="toolSafetyBtn">
+              <div class="tool-icon-circle emerald">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+                  <path d="M9 12l2 2 4-4" />
+                </svg>
+              </div>
+              <span class="tool-title">Safety JHA</span>
+              <span class="tool-sub">Hazard Check</span>
+            </button>
+
+            <button type="button" class="tool-tile" id="toolPhotosBtn">
+              <div class="tool-icon-circle purple">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M23 19a2 2 0 01-2 2H3a2 2 0 01-2-2V8a2 2 0 012-2h4l2-3h6l2 3h4a2 2 0 012 2z" />
+                  <circle cx="12" cy="13" r="4" />
+                </svg>
+              </div>
+              <span class="tool-title">Site Photos</span>
+              <span class="tool-sub">Inspection Doc</span>
+            </button>
+
+            <button type="button" class="tool-tile" id="toolDispatchBtn">
+              <div class="tool-icon-circle amber">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path
+                    d="M22 16.92v3a2 2 0 01-2.18 2 19.79 19.79 0 01-8.63-3.07 19.5 19.5 0 01-6-6 19.79 19.79 0 01-3.07-8.67A2 2 0 014.11 2h3a2 2 0 012 1.72 12.84 12.84 0 00.7 2.81 2 2 0 01-.45 2.11L8.09 9.91a16 16 0 006 6l1.27-1.27a2 2 0 012.11-.45 12.84 12.84 0 002.81.7A2 2 0 0122 16.92z" />
+                </svg>
+              </div>
+              <span class="tool-title">Dispatch</span>
+              <span class="tool-sub">Live Hotline</span>
+            </button>
+          </div>
+
+          <!-- Today's Schedule Section -->
+          <div class="section-title-row" style="margin-top: 22px;">
+            <span class="section-heading-text">Today's Schedule</span>
+            <span class="job-count-badge" id="scheduleCountBadge">4 Orders</span>
+          </div>
+
+          <!-- Filter Chips -->
+          <div class="filter-chips-row">
+            <button type="button" class="filter-chip active" data-filter="all">All (4)</button>
+            <button type="button" class="filter-chip" data-filter="in-progress">Active (1)</button>
+            <button type="button" class="filter-chip" data-filter="scheduled">Upcoming (2)</button>
+            <button type="button" class="filter-chip" data-filter="completed">Done (1)</button>
+          </div>
+
+          <!-- Work Order List -->
+          <div class="jobs-list" id="jobsListContainer">
+
+            <!-- Job 1: Completed -->
+            <div class="job-item-card status-completed" data-status="completed" data-id="WO-8039">
+              <div class="job-item-time">
+                <span class="time-main">08:30 AM</span>
+                <span class="time-tag">Completed</span>
+              </div>
+              <div class="job-item-details">
+                <div class="job-item-header">
+                  <span class="job-item-title">Oxygen Compressor Inspection</span>
+                  <span class="status-badge completed">Done</span>
+                </div>
+                <div class="job-item-sub">Metro Health Systems • Bldg A</div>
+                <div class="job-item-footer">
+                  <span>#WO-8039</span>
+                  <span>Parts: 2 Used</span>
+                </div>
+                <div class="job-card-actions">
+                  <button type="button" class="btn-job-action completed-btn" disabled>
+                    ✓ Completed at 10:15 AM
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Job 2: In Progress -->
+            <div class="job-item-card status-in-progress" data-status="in-progress" data-id="WO-8042">
+              <div class="job-item-time">
+                <span class="time-main">11:00 AM</span>
+                <span class="time-tag in-progress">Active</span>
+              </div>
+              <div class="job-item-details">
+                <div class="job-item-header">
+                  <span class="job-item-title">Industrial Chiller Overhaul</span>
+                  <span class="status-badge in-progress">Active</span>
+                </div>
+                <div class="job-item-sub">Apex Cloud Center • Bay 4</div>
+                <div class="job-item-footer">
+                  <span>#WO-8042</span>
+                  <span class="text-amber">SLA: 1h 45m left</span>
+                </div>
+                <div class="job-card-actions">
+                  <button type="button" class="btn-job-action active-in-progress-btn" data-action="details"
+                    data-id="WO-8042">
+                    <span class="pulse-mini-dot"></span>
+                    <span>On-Site In Progress • View Logs</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Job 3: Scheduled -->
+            <div class="job-item-card status-scheduled" data-status="scheduled" data-id="WO-8045">
+              <div class="job-item-time">
+                <span class="time-main">02:15 PM</span>
+                <span class="time-tag">Next Up</span>
+              </div>
+              <div class="job-item-details">
+                <div class="job-item-header">
+                  <span class="job-item-title">Backup Generator Calibration</span>
+                  <span class="status-badge scheduled">Scheduled</span>
+                </div>
+                <div class="job-item-sub">OmniCorp Financial Tower • Penthouse</div>
+                <div class="job-item-footer">
+                  <span>#WO-8045</span>
+                  <span>Est: 1.5 hrs</span>
+                </div>
+                <div class="job-card-actions">
+                  <button type="button" class="btn-job-action btn-accept-ticket" data-action="accept" data-id="WO-8045">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                      stroke-width="2.5">
+                      <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
+                    </svg>
+                    <span>Accept Ticket</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Job 4: Scheduled -->
+            <div class="job-item-card status-scheduled" data-status="scheduled" data-id="WO-8048">
+              <div class="job-item-time">
+                <span class="time-main">04:45 PM</span>
+                <span class="time-tag">Scheduled</span>
+              </div>
+              <div class="job-item-details">
+                <div class="job-item-header">
+                  <span class="job-item-title">Conveyor VFD Diagnostics</span>
+                  <span class="status-badge scheduled">Scheduled</span>
+                </div>
+                <div class="job-item-sub">Westside Logistics Hub • Dock 12</div>
+                <div class="job-item-footer">
+                  <span>#WO-8048</span>
+                  <span>Est: 2.0 hrs</span>
+                </div>
+                <div class="job-card-actions">
+                  <button type="button" class="btn-job-action btn-accept-ticket" data-action="accept" data-id="WO-8048">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                      stroke-width="2.5">
+                      <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
+                    </svg>
+                    <span>Accept Ticket</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+          </div>
+
+          <!-- ==============================================
+               FIELD REQUISITIONS HUB (PARTS & BUDGET)
+               ============================================== -->
+          <div class="section-title-row" style="margin-top: 24px;">
+            <span class="section-heading-text">Field Requisitions</span>
+            <span class="job-count-badge">Fast Dispatch</span>
+          </div>
+
+          <div class="requisitions-grid">
+            <!-- Parts Requisition Card -->
+            <div class="requisition-card parts" id="openPartsReqCard">
+              <div class="req-card-top">
+                <div class="req-icon blue">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                    <path
+                      d="M21 16V8a2 2 0 00-1-1.73l-7-4a2 2 0 00-2 0l-7 4A2 2 0 003 8v8a2 2 0 001 1.73l7 4a2 2 0 002 0l7-4A2 2 0 0021 16z" />
+                    <polyline points="3.27 6.96 12 12.01 20.73 6.96" />
+                    <line x1="12" y1="22.08" x2="12" y2="12" />
+                  </svg>
+                </div>
+                <span class="req-badge">Direct Delivery</span>
+              </div>
+              <div class="req-title">Requisition of Parts</div>
+              <div class="req-desc">Order sensors, seals, valves & equipment to job site</div>
+              <button type="button" class="req-btn-action blue" id="openPartsReqBtn">
+                <span>+ Request Parts</span>
+              </button>
+            </div>
+
+            <!-- Budget Requisition Card -->
+            <div class="requisition-card budget" id="openBudgetReqCard">
+              <div class="req-card-top">
+                <div class="req-icon emerald">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                    <line x1="12" y1="1" x2="12" y2="23" />
+                    <path d="M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6" />
+                  </svg>
+                </div>
+                <span class="req-badge green">Manager Approval</span>
+              </div>
+              <div class="req-title">Requisition of Budget</div>
+              <div class="req-desc">Request emergency funds, local hardware buys & tolls</div>
+              <button type="button" class="req-btn-action emerald" id="openBudgetReqBtn">
+                <span>+ Request Budget</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- ==============================================
+               ACTIVITY TRACKING & SERVICE LOGS WITH PICTURES
+               ============================================== -->
+          <div class="section-title-row" style="margin-top: 26px;">
+            <div>
+              <span class="section-heading-text">Activity Tracking & Logs</span>
+              <div class="sub-ticket-label">Live Service Feed • #WO-8042 (Apex Chiller)</div>
+            </div>
+            <span class="job-count-badge" id="logCountBadge">2 Updates</span>
+          </div>
+
+          <!-- Add Activity Log Box -->
+          <div class="add-log-box" id="addLogBox">
+            <div class="add-log-header">
+              <span class="log-input-title">Record Activity Update</span>
+              <span class="log-current-time" id="liveLogTimestamp">11:50 AM</span>
+            </div>
+
+            <textarea class="log-textarea" id="logNoteInput" rows="2"
+              placeholder="Describe progress, diagnostics, or parts installed..."></textarea>
+
+            <!-- Attach Photo Controls -->
+            <div class="log-attach-row">
+              <div class="attach-photo-wrap">
+                <label class="btn-attach-photo" for="photoFileInput">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M23 19a2 2 0 01-2 2H3a2 2 0 01-2-2V8a2 2 0 012-2h4l2-3h6l2 3h4a2 2 0 012 2z" />
+                    <circle cx="12" cy="13" r="4" />
+                  </svg>
+                  <span id="attachPhotoLabel">Add Picture</span>
+                </label>
+                <input type="file" id="photoFileInput" accept="image/*" style="display: none;">
+
+                <!-- Quick sample photo presets for instant testing -->
+                <button type="button" class="btn-preset-photo" id="presetPhotoGaugeBtn"
+                  title="Use Sample Pressure Gauge Photo">
+                  📷 Gauge Sample
+                </button>
+              </div>
+
+              <button type="button" class="btn-submit-log" id="submitLogBtn">
+                <span>Post Log</span>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                  <polyline points="20 6 9 17 4 12" />
+                </svg>
+              </button>
+            </div>
+
+            <!-- Preview of selected image before posting -->
+            <div class="photo-preview-bar" id="photoPreviewBar" style="display: none;">
+              <img id="tempPhotoPreviewImg" src="" alt="Preview">
+              <div class="preview-meta">
+                <span id="previewPhotoName">inspection_photo.jpg</span>
+                <span class="preview-status">Ready to attach with timestamp</span>
+              </div>
+              <button type="button" class="btn-remove-preview" id="removePhotoPreviewBtn"
+                aria-label="Remove photo">×</button>
+            </div>
+          </div>
+
+          <!-- Activity Timeline Feed -->
+          <div class="activity-timeline" id="activityTimelineList">
+
+            <!-- Log Entry 1 -->
+            <div class="timeline-card">
+              <div class="timeline-indicator">
+                <div class="timeline-dot blue"></div>
+                <div class="timeline-line"></div>
+              </div>
+              <div class="timeline-content">
+                <div class="timeline-top">
+                  <span class="timeline-time">11:42 AM</span>
+                  <span class="timeline-badge diagnostic">Diagnostic</span>
+                </div>
+                <p class="timeline-text">
+                  <strong>Alex Morgan:</strong> Diagnostic complete on secondary chiller circuit. Identified pressure
+                  transducer #PT-90 failure causing safety trip.
+                </p>
+                <!-- Picture Attachment -->
+                <div class="timeline-photo-card" data-full-title="Chiller Transducer Diagnostic"
+                  data-timestamp="11:42 AM">
+                  <div class="timeline-photo-img-wrap">
+                    <!-- High-tech inline SVG graphic representation of pressure gauge/transducer inspection -->
+                    <svg class="timeline-photo-svg" viewBox="0 0 280 140">
+                      <defs>
+                        <linearGradient id="gaugeGrad" x1="0" y1="0" x2="1" y2="1">
+                          <stop offset="0%" stop-color="#0F172A" />
+                          <stop offset="100%" stop-color="#1E293B" />
+                        </linearGradient>
+                      </defs>
+                      <rect width="280" height="140" fill="url(#gaugeGrad)" />
+                      <circle cx="140" cy="70" r="48" fill="#152033" stroke="#38BDF8" stroke-width="3" />
+                      <circle cx="140" cy="70" r="38" fill="none" stroke="rgba(255,255,255,0.15)"
+                        stroke-dasharray="4 3" />
+                      <line x1="140" y1="70" x2="168" y2="44" stroke="#EF4444" stroke-width="3"
+                        stroke-linecap="round" />
+                      <circle cx="140" cy="70" r="6" fill="#F8FAFC" />
+                      <text x="140" y="96" fill="#38BDF8" font-size="10" font-family="sans-serif" font-weight="bold"
+                        text-anchor="middle">148.5 PSI • FAULT</text>
+                      <rect x="10" y="10" width="80" height="18" rx="4" fill="rgba(0,0,0,0.6)" />
+                      <text x="50" y="23" fill="#F8FAFC" font-size="9" font-family="sans-serif" text-anchor="middle">📷
+                        PT-90 Transducer</text>
+                    </svg>
+                    <div class="photo-timestamp-tag">11:42 AM • Apex B4</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Log Entry 2 -->
+            <div class="timeline-card">
+              <div class="timeline-indicator">
+                <div class="timeline-dot green"></div>
+              </div>
+              <div class="timeline-content">
+                <div class="timeline-top">
+                  <span class="timeline-time">11:15 AM</span>
+                  <span class="timeline-badge checkin">On-Site Check-in</span>
+                </div>
+                <p class="timeline-text">
+                  <strong>Alex Morgan:</strong> Arrived at Apex Cloud Center. Badged into facility and verified Lock-Out
+                  Tag-Out on breaker panel #CB-14.
+                </p>
+                <!-- Picture Attachment -->
+                <div class="timeline-photo-card" data-full-title="LOTO Safety Breaker Verification"
+                  data-timestamp="11:15 AM">
+                  <div class="timeline-photo-img-wrap">
+                    <!-- Inline SVG graphic representation of LOTO panel -->
+                    <svg class="timeline-photo-svg" viewBox="0 0 280 140">
+                      <defs>
+                        <linearGradient id="panelGrad" x1="0" y1="0" x2="1" y2="1">
+                          <stop offset="0%" stop-color="#1E293B" />
+                          <stop offset="100%" stop-color="#0F172A" />
+                        </linearGradient>
+                      </defs>
+                      <rect width="280" height="140" fill="url(#panelGrad)" />
+                      <rect x="70" y="20" width="140" height="100" rx="6" fill="#0A0F1D" stroke="#64748B"
+                        stroke-width="2" />
+                      <rect x="95" y="38" width="90" height="24" rx="4" fill="#EF4444" stroke="#B91C1C" />
+                      <text x="140" y="54" fill="#FFFFFF" font-size="10" font-family="sans-serif" font-weight="bold"
+                        text-anchor="middle">LOCKED OUT</text>
+                      <circle cx="140" cy="85" r="12" fill="#F59E0B" />
+                      <path d="M136 82v-3a4 4 0 018 0v3" fill="none" stroke="#000" stroke-width="2" />
+                      <rect x="10" y="10" width="70" height="18" rx="4" fill="rgba(0,0,0,0.6)" />
+                      <text x="45" y="23" fill="#F8FAFC" font-size="9" font-family="sans-serif" text-anchor="middle">📷
+                        LOTO Panel</text>
+                    </svg>
+                    <div class="photo-timestamp-tag">11:15 AM • Breaker CB-14</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+          </div>
+
+          <!-- Bottom spacing for sticky tab bar -->
+          <div style="height: 72px;"></div>
+
+        </div>
+
+      </div>
+
+      <!-- ==============================================
+           3. STICKY BOTTOM MOBILE NAVIGATION BAR
+           (Visible when inside Field Service)
+           ============================================== -->
+      <nav class="mobile-tab-bar" id="mobileTabBar" style="display: none;">
+        <button type="button" class="tab-item active" data-tab="home">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z" />
+            <polyline points="9 22 9 12 15 12 15 22" />
+          </svg>
+          <span>Home</span>
+        </button>
+
+        <button type="button" class="tab-item" data-tab="schedule">
+          <div class="tab-badge-wrap">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
+              <line x1="16" y1="2" x2="16" y2="6" />
+              <line x1="8" y1="2" x2="8" y2="6" />
+              <line x1="3" y1="10" x2="21" y2="10" />
+            </svg>
+            <span class="tab-badge">4</span>
+          </div>
+          <span>Schedule</span>
+        </button>
+
+        <button type="button" class="tab-item" data-tab="map">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6" />
+            <line x1="8" y1="2" x2="8" y2="18" />
+            <line x1="16" y1="6" x2="16" y2="22" />
+          </svg>
+          <span>Routes</span>
+        </button>
+
+        <button type="button" class="tab-item" data-tab="inventory">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <path
+              d="M21 16V8a2 2 0 00-1-1.73l-7-4a2 2 0 00-2 0l-7 4A2 2 0 003 8v8a2 2 0 001 1.73l7 4a2 2 0 002 0l7-4A2 2 0 0021 16z" />
+            <polyline points="3.27 6.96 12 12.01 20.73 6.96" />
+            <line x1="12" y1="22.08" x2="12" y2="12" />
+          </svg>
+          <span>Parts</span>
+        </button>
+
+        <button type="button" class="tab-item" data-tab="profile" id="tabProfileBtn">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2" />
+            <circle cx="12" cy="7" r="4" />
+          </svg>
+          <span>Profile</span>
+        </button>
+      </nav>
+
+      <!-- ==============================================
+           4. JOB DETAILS BOTTOM SHEET DRAWER
+           ============================================== -->
+      <div class="modal-backdrop" id="jobDetailModal" style="display: none;">
+        <div class="modal-sheet job-detail-sheet">
+          <div class="sheet-handle"></div>
+
+          <div class="modal-header">
+            <div>
+              <span class="priority-badge high" id="modalJobPriority">HIGH PRIORITY</span>
+              <h3 id="modalJobTitle" style="margin-top: 6px;">Industrial HVAC Chiller Overhaul</h3>
+              <span class="job-modal-id" id="modalJobId">#WO-8042</span>
+            </div>
+            <button type="button" class="modal-close" id="closeJobModalBtn" aria-label="Close modal">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <line x1="18" y1="6" x2="6" y2="18" />
+                <line x1="6" y1="6" x2="18" y2="18" />
+              </svg>
+            </button>
+          </div>
+
+          <div class="job-modal-body">
+            <!-- Client & Location -->
+            <div class="modal-section-card">
+              <div class="section-card-title">Site & Contact Information</div>
+              <div class="detail-row">
+                <strong>Facility:</strong>
+                <span id="modalJobClient">Apex Data Center (Bay 4)</span>
+              </div>
+              <div class="detail-row">
+                <strong>Address:</strong>
+                <span id="modalJobAddress">4200 North Loop Rd, Dallas TX</span>
+              </div>
+              <div class="detail-row">
+                <strong>Site Manager:</strong>
+                <span>Marcus Vance (555-019-3829)</span>
+              </div>
+            </div>
+
+            <!-- Task Checklist -->
+            <div class="modal-section-card">
+              <div class="section-card-title">Required Task Checklist</div>
+              <label class="task-check-item">
+                <input type="checkbox" checked>
+                <span>Lock-Out Tag-Out (LOTO) verification</span>
+              </label>
+              <label class="task-check-item">
+                <input type="checkbox" checked>
+                <span>Refrigerant pressure sensor diagnostic</span>
+              </label>
+              <label class="task-check-item">
+                <input type="checkbox">
+                <span>Vibration analysis on secondary compressor</span>
+              </label>
+              <label class="task-check-item">
+                <input type="checkbox">
+                <span>Customer sign-off & work order closeout</span>
+              </label>
+            </div>
+
+            <!-- Required Parts -->
+            <div class="modal-section-card">
+              <div class="section-card-title">Allocated Van Inventory</div>
+              <div class="parts-pill-list">
+                <span class="part-pill">1x Pressure Transducer #PT-90</span>
+                <span class="part-pill">2x O-Ring Seals #OR-22</span>
+                <span class="part-pill">1x Synthetic Lube (100ml)</span>
+              </div>
+            </div>
+
+            <!-- Action Buttons inside Modal -->
+            <div class="modal-action-row">
+              <button type="button" class="submit-btn" id="modalCompleteBtn">
+                <span>Complete Work Order</span>
+              </button>
+            </div>
+
+          </div>
+        </div>
+      </div>
+
+      <!-- ==============================================
+           5. TECHNICIAN PROFILE & SETTINGS DRAWER
+           ============================================== -->
+      <div class="modal-backdrop" id="profileModal" style="display: none;">
+        <div class="modal-sheet">
+          <div class="sheet-handle"></div>
+
+          <div class="modal-header">
+            <h3>Technician Profile</h3>
+            <button type="button" class="modal-close" id="closeProfileModalBtn" aria-label="Close modal">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <line x1="18" y1="6" x2="6" y2="18" />
+                <line x1="6" y1="6" x2="18" y2="18" />
+              </svg>
+            </button>
+          </div>
+
+          <div class="profile-drawer-body">
+            <div class="profile-pill-hero">
+              <div class="profile-big-avatar" id="drawerAvatarLetter">A</div>
+              <div>
+                <h4 id="drawerTechName">Alex Morgan</h4>
+                <div class="profile-tech-meta" id="drawerTechEmail">alex.morgan@service.com</div>
+                <div class="profile-tech-id">Badge #TECH-4091 • Certified Master Tech</div>
+              </div>
+            </div>
+
+            <div class="profile-settings-list">
+              <div class="settings-row">
+                <span>Offline Work Order Sync</span>
+                <span class="badge-status-on">Active (Local)</span>
+              </div>
+              <div class="settings-row">
+                <span>Van Inventory Vehicle</span>
+                <span>Ford Transit #V-204</span>
+              </div>
+              <div class="settings-row">
+                <span>GPS Location Tracking</span>
+                <span class="badge-status-on">Enabled</span>
+              </div>
+            </div>
+
+            <!-- Sign Out Button -->
+            <button type="button" class="submit-btn secondary-btn danger-outline" id="signOutBtn">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4" />
+                <polyline points="16 17 21 12 16 7" />
+                <line x1="21" y1="12" x2="9" y2="12" />
+              </svg>
+              <span>End Shift & Sign Out</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ==============================================
+           6. FORGOT PASSWORD MODAL DRAWER
+           ============================================== -->
+      <div class="modal-backdrop" id="forgotModal" style="display: none;">
+        <div class="modal-sheet">
+          <div class="sheet-handle"></div>
+          <div class="modal-header">
+            <h3>Reset Password</h3>
+            <button type="button" class="modal-close" id="closeForgotModalBtn" aria-label="Close modal">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <line x1="18" y1="6" x2="6" y2="18" />
+                <line x1="6" y1="6" x2="18" y2="18" />
+              </svg>
+            </button>
+          </div>
+          <p class="modal-desc">Enter your technician email and we will send a password reset token.</p>
+
+          <form id="forgotForm">
+            <div class="form-group">
+              <label class="form-label" for="forgotEmailInput">Email Address</label>
+              <div class="input-wrapper">
+                <span class="input-icon">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <rect x="2" y="4" width="20" height="16" rx="3" />
+                    <path d="M22 7l-10 7L2 7" />
+                  </svg>
+                </span>
+                <input type="email" id="forgotEmailInput" class="form-input" placeholder="name@service.com" required>
+              </div>
+            </div>
+            <button type="submit" class="submit-btn" id="sendResetBtn">
+              <span>Send Reset Link</span>
+            </button>
+          </form>
+
+          <div class="modal-success-msg" id="resetSuccessMsg" style="display: none;">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#10B981" stroke-width="2.5">
+              <polyline points="20 6 9 17 4 12" />
+            </svg>
+            <span>Password reset link dispatched to your email.</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- ==============================================
+           7. REQUISITION OF PARTS MODAL DRAWER
+           ============================================== -->
+      <div class="modal-backdrop" id="partsRequisitionModal" style="display: none;">
+        <div class="modal-sheet">
+          <div class="sheet-handle"></div>
+
+          <div class="modal-header">
+            <div>
+              <span class="priority-badge"
+                style="background: rgba(59, 130, 246, 0.18); color: #60A5FA; border: 1px solid rgba(59, 130, 246, 0.35);">
+                VAN & SITE INVENTORY
+              </span>
+              <h3 style="margin-top: 6px;">Requisition of Parts</h3>
+              <span class="job-modal-id">Dispatched via Central Parts Depot</span>
+            </div>
+            <button type="button" class="modal-close" id="closePartsReqBtn" aria-label="Close modal">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <line x1="18" y1="6" x2="6" y2="18" />
+                <line x1="6" y1="6" x2="18" y2="18" />
+              </svg>
+            </button>
+          </div>
+
+          <div class="job-modal-body">
+
+            <div class="modal-section-card" style="border-left: 3px solid #3B82F6;">
+              <div class="section-card-title">Assigned Work Order</div>
+              <div class="detail-row">
+                <strong>Ticket:</strong>
+                <span>#WO-8042 • Industrial Chiller Overhaul</span>
+              </div>
+              <div class="detail-row">
+                <strong>Site:</strong>
+                <span>Apex Cloud Center (Dallas, TX)</span>
+              </div>
+            </div>
+
+            <form id="partsReqForm">
+              <!-- Part Name / Quick Selector -->
+              <div class="form-group" style="margin-bottom: 12px;">
+                <label class="form-label" for="partNameInput">Part Name / Item SKU</label>
+                <div class="input-wrapper">
+                  <input type="text" id="partNameInput" class="form-input" placeholder="e.g. Pressure Transducer #PT-90"
+                    value="Pressure Transducer #PT-90" required>
+                </div>
+                <!-- Quick Preset Pills -->
+                <div class="quick-pills-row" style="margin-top: 6px;">
+                  <button type="button" class="mini-pill" data-part="Pressure Transducer #PT-90">Transducer
+                    #PT-90</button>
+                  <button type="button" class="mini-pill" data-part="Compressor O-Ring Kit #SK-40">O-Ring Kit
+                    #SK-40</button>
+                  <button type="button" class="mini-pill" data-part="24V Contactor Switch #CS-12">24V Contactor</button>
+                  <button type="button" class="mini-pill" data-part="Synthetic Lube 5L #SL-05">Synthetic Oil 5L</button>
+                </div>
+              </div>
+
+              <!-- Quantity & Urgency Row -->
+              <div class="form-row-2col" style="margin-bottom: 12px;">
+                <div class="form-group">
+                  <label class="form-label">Quantity</label>
+                  <div class="qty-control-box">
+                    <button type="button" class="qty-btn" id="qtyMinusBtn">-</button>
+                    <span class="qty-display" id="qtyDisplay">1</span>
+                    <button type="button" class="qty-btn" id="qtyPlusBtn">+</button>
+                  </div>
+                </div>
+
+                <div class="form-group">
+                  <label class="form-label">Urgency</label>
+                  <select class="form-input select-styled" id="urgencySelect">
+                    <option value="Same-Day Courier">⚡ Same-Day Courier (2-3 hrs)</option>
+                    <option value="Emergency Line-Down">🚨 Emergency Line-Down</option>
+                    <option value="Standard Next-Day">Standard (Tomorrow AM)</option>
+                  </select>
+                </div>
+              </div>
+
+              <!-- Delivery Destination -->
+              <div class="form-group" style="margin-bottom: 14px;">
+                <label class="form-label">Delivery Destination</label>
+                <div class="radio-pill-group">
+                  <label class="radio-pill-item active">
+                    <input type="radio" name="deliveryDest" value="site" checked>
+                    <span>📍 Direct to Site (Apex Center)</span>
+                  </label>
+                  <label class="radio-pill-item">
+                    <input type="radio" name="deliveryDest" value="van">
+                    <span>🚐 Van #V-204 Restock</span>
+                  </label>
+                  <label class="radio-pill-item">
+                    <input type="radio" name="deliveryDest" value="depot">
+                    <span>🏢 Dallas Branch Pickup</span>
+                  </label>
+                </div>
+              </div>
+
+              <!-- Submit -->
+              <button type="submit" class="submit-btn" id="submitPartsReqBtn">
+                <span>Submit Parts Requisition</span>
+              </button>
+            </form>
+
+            <!-- Success confirmation block -->
+            <div class="modal-success-card" id="partsReqSuccessCard" style="display: none;">
+              <div class="success-icon-badge" style="width: 48px; height: 48px; margin-bottom: 10px;">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#10B981" stroke-width="2.5">
+                  <polyline points="20 6 9 17 4 12" />
+                </svg>
+              </div>
+              <h4 style="color: #34D399; margin-bottom: 4px;">Requisition Dispatched!</h4>
+              <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 8px;">Order Reference: <strong
+                  id="generatedPartsReqId" style="color: #60A5FA;">#REQ-PRT-8492</strong></p>
+              <p style="font-size: 11.5px; color: var(--text-dim);">Courier assigned from Central Warehouse. ETA: 45
+                minutes.</p>
+            </div>
+
+          </div>
+        </div>
+      </div>
+
+      <!-- ==============================================
+           8. REQUISITION OF BUDGET MODAL DRAWER
+           ============================================== -->
+      <div class="modal-backdrop" id="budgetRequisitionModal" style="display: none;">
+        <div class="modal-sheet">
+          <div class="sheet-handle"></div>
+
+          <div class="modal-header">
+            <div>
+              <span class="priority-badge"
+                style="background: rgba(16, 185, 129, 0.18); color: #34D399; border: 1px solid rgba(16, 185, 129, 0.35);">
+                FIELD EXPENSE & PETTY CASH
+              </span>
+              <h3 style="margin-top: 6px;">Requisition of Budget</h3>
+              <span class="job-modal-id">Fast-Track Manager Expense Approval</span>
+            </div>
+            <button type="button" class="modal-close" id="closeBudgetReqBtn" aria-label="Close modal">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <line x1="18" y1="6" x2="6" y2="18" />
+                <line x1="6" y1="6" x2="18" y2="18" />
+              </svg>
+            </button>
+          </div>
+
+          <div class="job-modal-body">
+
+            <div class="modal-section-card" style="border-left: 3px solid #10B981;">
+              <div class="section-card-title">Technician Budget Allocation</div>
+              <div class="detail-row">
+                <strong>Technician:</strong>
+                <span>Alex Morgan (Badge #TECH-4091)</span>
+              </div>
+              <div class="detail-row">
+                <strong>Approver:</strong>
+                <span>Sarah Jenkins (Regional Dispatch Lead)</span>
+              </div>
+            </div>
+
+            <form id="budgetReqForm">
+              <!-- Amount Input -->
+              <div class="form-group" style="margin-bottom: 12px;">
+                <label class="form-label" for="budgetAmountInput">Requested Amount ($ USD)</label>
+                <div class="currency-input-wrapper">
+                  <span class="currency-symbol">$</span>
+                  <input type="number" id="budgetAmountInput" class="form-input currency-input" placeholder="0.00"
+                    step="0.01" value="185.00" required>
+                </div>
+              </div>
+
+              <!-- Category -->
+              <div class="form-group" style="margin-bottom: 12px;">
+                <label class="form-label" for="budgetCategorySelect">Expense Category</label>
+                <select class="form-input select-styled" id="budgetCategorySelect" required>
+                  <option value="Local Parts Store">🏪 Emergency Local Purchase (Ferguson / Grainger)</option>
+                  <option value="Tool & Equipment Rental">🔧 Specialized Tool Rental (Vacuum Pump / Hoist)</option>
+                  <option value="Facility Access & Parking">🅿️ Facility Parking, Tolls & Site Permit</option>
+                  <option value="Travel & Per Diem">🍔 Field Per Diem & Fuel Allowance</option>
+                </select>
+              </div>
+
+              <!-- Justification -->
+              <div class="form-group" style="margin-bottom: 12px;">
+                <label class="form-label" for="budgetReasonInput">Business Justification / Reason</label>
+                <textarea id="budgetReasonInput" class="log-textarea" rows="2"
+                  placeholder="Explain why emergency budget is needed to complete the ticket..."
+                  required>Emergency purchase of 2x specialized brass high-pressure couplers from local Ferguson Supply to complete cooling tower overhaul without delay.</textarea>
+              </div>
+
+              <!-- Receipt / Quote Upload -->
+              <div class="form-group" style="margin-bottom: 14px;">
+                <label class="form-label">Attach Estimate / Quote / Receipt</label>
+                <label class="btn-attach-photo" for="budgetReceiptInput"
+                  style="display: inline-flex; width: 100%; justify-content: center;">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z" />
+                    <polyline points="14 2 14 8 20 8" />
+                    <line x1="16" y1="13" x2="8" y2="13" />
+                    <line x1="16" y1="17" x2="8" y2="17" />
+                  </svg>
+                  <span id="budgetReceiptLabel">Attach Quote Document (Optional)</span>
+                </label>
+                <input type="file" id="budgetReceiptInput" accept="image/*,.pdf" style="display: none;">
+              </div>
+
+              <button type="submit" class="submit-btn"
+                style="background: linear-gradient(135deg, #10B981 0%, #059669 100%);" id="submitBudgetReqBtn">
+                <span>Submit Budget Requisition</span>
+              </button>
+            </form>
+
+            <!-- Success confirmation block -->
+            <div class="modal-success-card" id="budgetReqSuccessCard" style="display: none;">
+              <div class="success-icon-badge"
+                style="width: 48px; height: 48px; margin-bottom: 10px; background: rgba(16, 185, 129, 0.2);">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#10B981" stroke-width="2.5">
+                  <polyline points="20 6 9 17 4 12" />
+                </svg>
+              </div>
+              <h4 style="color: #34D399; margin-bottom: 4px;">Budget Request Dispatched!</h4>
+              <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 8px;">Claim ID: <strong
+                  id="generatedBudgetReqId" style="color: #FBBF24;">#REQ-BDG-2041</strong></p>
+              <div class="approval-live-tag">⚡ Fast-Track Auto-Approved for under $250 limit</div>
+            </div>
+
+          </div>
+        </div>
+      </div>
+
+      <!-- ==============================================
+           9. PHOTO LIGHTBOX VIEWER MODAL
+           ============================================== -->
+      <div class="modal-backdrop" id="photoLightboxModal" style="display: none;">
+        <div class="lightbox-content">
+          <div class="lightbox-header">
+            <div>
+              <h4 id="lightboxTitle" style="font-size: 15px; color: #FFFFFF;">Service Inspection Photo</h4>
+              <span id="lightboxMeta" style="font-size: 12px; color: var(--text-muted);">11:42 AM • Apex Chiller
+                B4</span>
+            </div>
+            <button type="button" class="modal-close" id="closeLightboxBtn" aria-label="Close preview">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <line x1="18" y1="6" x2="6" y2="18" />
+                <line x1="6" y1="6" x2="18" y2="18" />
+              </svg>
+            </button>
+          </div>
+          <div class="lightbox-body" id="lightboxBody">
+            <!-- Rendered SVG / Image Container -->
+          </div>
+        </div>
+      </div>
+
+      <!-- Mobile Home Bar -->
+      <div class="home-indicator-bar" aria-hidden="true">
+        <div class="home-bar"></div>
+      </div>
+
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+
+</html>

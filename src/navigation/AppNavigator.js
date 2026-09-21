@@ -1,8 +1,8 @@
 import React from 'react';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import { ActivityIndicator, View } from 'react-native';
+import { createDrawerNavigator, DrawerContentScrollView } from '@react-navigation/drawer';
+import { ActivityIndicator, View, Text, StyleSheet, TouchableOpacity, Image, Alert } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -25,10 +25,10 @@ import TicketDetailScreen from '../screens/support/TicketDetailScreen';
 import BMTicketDetailScreen from '../screens/branchmanager/BMTicketDetailScreen';
 import FSETicketDetailScreen from '../screens/fse/FSETicketDetailScreen';
 
-const Tab = createBottomTabNavigator();
+const Drawer = createDrawerNavigator();
 const Stack = createNativeStackNavigator();
 
-// Detail screens available per role, registered inside the Tickets stack
+// Detail screens available per role (registered inside each stack)
 const DETAIL_SCREENS = {
   support: [
     { name: 'TicketDetail', component: TicketDetailScreen },
@@ -42,22 +42,7 @@ const DETAIL_SCREENS = {
   ],
 };
 
-// The Tickets tab is a stack: list + detail (+ create for support)
-function makeTicketsStack(role) {
-  return function TicketsStack() {
-    return (
-      <Stack.Navigator screenOptions={{ headerShown: false }}>
-        <Stack.Screen name="TicketsList" component={TicketsScreen} />
-        {(DETAIL_SCREENS[role] || []).map(s => (
-          <Stack.Screen key={s.name} name={s.name} component={s.component} />
-        ))}
-      </Stack.Navigator>
-    );
-  };
-}
-
-// The Home tab is a stack too. For FSE it holds the ticket detail (no separate
-// Tickets tab); for support it can push CreateTicket.
+// ── Home stack (Home + role detail/create screens) ──────────────
 function makeHomeStack(role) {
   const Home = role === 'fse' ? FSEHomeScreen : HomeScreen;
   return function HomeStack() {
@@ -71,7 +56,21 @@ function makeHomeStack(role) {
   };
 }
 
-const TAB_ICONS = {
+// ── Tickets stack (list + detail + create) ──────────────────────
+function makeTicketsStack(role) {
+  return function TicketsStack() {
+    return (
+      <Stack.Navigator screenOptions={{ headerShown: false }}>
+        <Stack.Screen name="TicketsList" component={TicketsScreen} />
+        {(DETAIL_SCREENS[role] || []).map(s => (
+          <Stack.Screen key={s.name} name={s.name} component={s.component} />
+        ))}
+      </Stack.Navigator>
+    );
+  };
+}
+
+const DRAWER_ICONS = {
   Home: ['home', 'home-outline'],
   Routes: ['map', 'map-outline'],
   Tickets: ['reader', 'reader-outline'],
@@ -79,59 +78,104 @@ const TAB_ICONS = {
   Profile: ['person', 'person-outline'],
 };
 
-function RoleTabs() {
-  const { userRole } = useAuth();
+// ── Custom drawer content (branded, themed) ─────────────────────
+function CustomDrawer(props) {
+  const { state, navigation } = props;
   const { colors } = useTheme();
+  const { user, userRole, logout } = useAuth();
   const insets = useSafeAreaInsets();
 
   const isFSE = userRole === 'fse';
   const accent = userRole === 'branch_manager' ? colors.manager : isFSE ? colors.fse : colors.support;
+  const drawerBg = isFSE ? '#0B1120' : colors.bgElevated;
+  const border = isFSE ? 'rgba(255,255,255,0.08)' : colors.border;
+  const textMain = isFSE ? '#F8FAFC' : colors.text;
+  const textMuted = isFSE ? '#94A3B8' : colors.textMuted;
 
-  const TicketsStack = React.useMemo(() => makeTicketsStack(userRole), [userRole]);
-  const HomeStack = React.useMemo(() => makeHomeStack(userRole), [userRole]);
-  const RoutesTab = React.useMemo(() => RoutesScreen, []);
+  const initials = (user?.name || 'U').split(' ').map(w => w[0]).slice(0, 2).join('').toUpperCase();
+  const roleTitle = { support: 'Support Desk', branch_manager: 'Branch Manager', fse: 'Field Engineer' }[userRole] || '';
 
-  // FSE uses the field-service dark palette for its tab bar; others follow theme
-  const tabBg = isFSE ? '#0B1120' : colors.bgElevated;
-  const tabBorder = isFSE ? 'rgba(255,255,255,0.08)' : colors.border;
-  const tabInactive = isFSE ? '#64748B' : colors.textLight;
-  const tabActive = isFSE ? '#60A5FA' : accent;
+  const logoSrc = require('../../assets/brand-logo-light.png');
 
-  // Respect the device's bottom safe area (gesture nav bar on IQOO / modern Androids)
-  const bottomInset = insets.bottom || 0;
+  const confirmLogout = () => {
+    Alert.alert('Log Out', `Sign out of ${user?.name}'s account?`, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Log Out', style: 'destructive', onPress: logout },
+    ]);
+  };
 
   return (
-    <Tab.Navigator
-      screenOptions={({ route }) => ({
+    <View style={{ flex: 1, backgroundColor: drawerBg }}>
+      <DrawerContentScrollView {...props} contentContainerStyle={{ paddingTop: 0 }}>
+        {/* Header / profile */}
+        <View style={[dstyles.profile, { paddingTop: insets.top + 20, borderBottomColor: border }]}>
+          <Image source={logoSrc} style={dstyles.logo} resizeMode="contain" />
+          <View style={[dstyles.avatar, { backgroundColor: accent }]}>
+            <Text style={dstyles.avatarText}>{initials}</Text>
+          </View>
+          <Text style={[dstyles.name, { color: textMain }]}>{user?.name}</Text>
+          <Text style={[dstyles.role, { color: textMuted }]}>{roleTitle}</Text>
+        </View>
+
+        {/* Nav items */}
+        <View style={{ paddingHorizontal: 12, paddingTop: 12 }}>
+          {state.routes.map((route, i) => {
+            const focused = state.index === i;
+            const [on, off] = DRAWER_ICONS[route.name] || ['ellipse', 'ellipse-outline'];
+            return (
+              <TouchableOpacity
+                key={route.key}
+                style={[dstyles.item, focused && { backgroundColor: accent + '1A' }]}
+                onPress={() => navigation.navigate(route.name)}
+                activeOpacity={0.75}
+              >
+                <Ionicons name={focused ? on : off} size={20} color={focused ? accent : textMuted} />
+                <Text style={[dstyles.itemLabel, { color: focused ? accent : textMain }]}>{route.name}</Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+      </DrawerContentScrollView>
+
+      {/* Logout footer */}
+      <TouchableOpacity style={[dstyles.logout, { borderTopColor: border, marginBottom: insets.bottom || 12 }]} onPress={confirmLogout} activeOpacity={0.8}>
+        <Ionicons name="log-out-outline" size={20} color="#F87171" />
+        <Text style={dstyles.logoutText}>Log Out</Text>
+      </TouchableOpacity>
+    </View>
+  );
+}
+
+function RoleDrawer() {
+  const { userRole } = useAuth();
+  const { colors } = useTheme();
+  const isFSE = userRole === 'fse';
+
+  const HomeStack = React.useMemo(() => makeHomeStack(userRole), [userRole]);
+  const TicketsStack = React.useMemo(() => makeTicketsStack(userRole), [userRole]);
+
+  return (
+    <Drawer.Navigator
+      drawerContent={(props) => <CustomDrawer {...props} />}
+      screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: tabActive,
-        tabBarInactiveTintColor: tabInactive,
-        tabBarStyle: {
-          backgroundColor: tabBg,
-          borderTopColor: tabBorder,
-          borderTopWidth: 1,
-          height: 60 + bottomInset,
-          paddingBottom: bottomInset > 0 ? bottomInset : 8,
-          paddingTop: 8,
-        },
-        tabBarLabelStyle: { fontSize: 11, fontWeight: '600', marginBottom: 2 },
-        tabBarIcon: ({ focused, color, size }) => {
-          const [on, off] = TAB_ICONS[route.name] || ['ellipse', 'ellipse-outline'];
-          return <Ionicons name={focused ? on : off} size={size - 2} color={color} />;
-        },
-      })}
+        drawerType: 'front',
+        swipeEdgeWidth: 60,
+        drawerStyle: { width: 290 },
+        sceneContainerStyle: { backgroundColor: colors.bg },
+      }}
     >
-      <Tab.Screen name="Home" component={HomeStack} />
+      <Drawer.Screen name="Home" component={HomeStack} />
       {isFSE ? (
-        <Tab.Screen name="Routes" component={RoutesTab} />
+        <Drawer.Screen name="Routes" component={RoutesScreen} />
       ) : (
         <>
-          <Tab.Screen name="Tickets" component={TicketsStack} />
-          <Tab.Screen name="Notifications" component={NotificationsScreen} />
+          <Drawer.Screen name="Tickets" component={TicketsStack} />
+          <Drawer.Screen name="Notifications" component={NotificationsScreen} />
         </>
       )}
-      <Tab.Screen name="Profile" component={ProfileScreen} />
-    </Tab.Navigator>
+      <Drawer.Screen name="Profile" component={ProfileScreen} />
+    </Drawer.Navigator>
   );
 }
 
@@ -165,9 +209,22 @@ export default function AppNavigator() {
         {!user ? (
           <Stack.Screen name="Login" component={LoginScreen} />
         ) : (
-          <Stack.Screen name="Main" component={RoleTabs} />
+          <Stack.Screen name="Main" component={RoleDrawer} />
         )}
       </Stack.Navigator>
     </NavigationContainer>
   );
 }
+
+const dstyles = StyleSheet.create({
+  profile: { paddingHorizontal: 20, paddingBottom: 20, borderBottomWidth: 1 },
+  logo: { width: 130, height: 30, marginBottom: 20 },
+  avatar: { width: 56, height: 56, borderRadius: 28, justifyContent: 'center', alignItems: 'center', marginBottom: 12 },
+  avatarText: { color: '#fff', fontWeight: '800', fontSize: 20 },
+  name: { fontSize: 17, fontWeight: '800' },
+  role: { fontSize: 13, marginTop: 2 },
+  item: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 13, paddingHorizontal: 14, borderRadius: 12, marginBottom: 4 },
+  itemLabel: { fontSize: 15, fontWeight: '600' },
+  logout: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 16, borderTopWidth: 1, marginTop: 8 },
+  logoutText: { color: '#F87171', fontSize: 15, fontWeight: '700' },
+});

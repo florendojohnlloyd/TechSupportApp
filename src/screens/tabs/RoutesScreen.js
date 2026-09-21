@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, StyleSheet, ScrollView } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../context/AuthContext';
 import { useTickets } from '../../context/TicketContext';
@@ -19,7 +19,12 @@ export default function RoutesScreen({ navigation }) {
   return (
     <View style={styles.container}>
       <View style={styles.header}>
-        <Text style={styles.title}>Route Plan</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 4 }}>
+          <TouchableOpacity onPress={() => navigation?.openDrawer()} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+            <Ionicons name="menu" size={26} color={colors.text} />
+          </TouchableOpacity>
+          <Text style={styles.title}>Route Plan</Text>
+        </View>
         <Text style={styles.sub}>{jobs.length} stops • Dallas Zone B</Text>
       </View>
 

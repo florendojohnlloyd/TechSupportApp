@@ -7,7 +7,7 @@ import { useTheme } from '../../context/ThemeContext';
 import { AnimatedCard, PressableScale } from '../../components/Animated';
 import { getRoleConfig } from './roleConfig';
 
-export default function ProfileScreen() {
+export default function ProfileScreen({ navigation }) {
   const { colors, spacing, radius, shadow, isDark, toggleTheme } = useTheme();
   const { user, logout, updateProfile } = useAuth();
   const cfg = getRoleConfig(user?.role, colors);
@@ -40,6 +40,9 @@ export default function ProfileScreen() {
   return (
     <View style={styles.container}>
       <LinearGradient colors={cfg.gradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.header}>
+        <TouchableOpacity onPress={() => navigation.openDrawer()} style={styles.menuBtn} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+          <Ionicons name="menu" size={24} color="#fff" />
+        </TouchableOpacity>
         <Text style={styles.headerTitle}>Profile</Text>
       </LinearGradient>
 
@@ -171,6 +174,7 @@ function Field({ styles, colors, label, icon, value, onChangeText, placeholder, 
 const makeStyles = (colors, spacing, radius, shadow, accent) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
   header: { paddingTop: 54, paddingHorizontal: spacing.xl, paddingBottom: spacing.lg, borderBottomLeftRadius: radius.xl, borderBottomRightRadius: radius.xl },
+  menuBtn: { marginBottom: spacing.md },
   headerTitle: { fontSize: 22, fontWeight: '800', color: '#fff' },
   scroll: { padding: spacing.lg },
 

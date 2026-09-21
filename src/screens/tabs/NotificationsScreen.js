@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, StyleSheet, FlatList } from 'react-native';
+import { View, Text, StyleSheet, FlatList, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useAuth } from '../../context/AuthContext';
@@ -61,6 +61,9 @@ export default function NotificationsScreen({ navigation }) {
   return (
     <View style={styles.container}>
       <LinearGradient colors={cfg.gradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.header}>
+        <TouchableOpacity onPress={() => navigation.openDrawer()} style={styles.menuBtn} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+          <Ionicons name="menu" size={24} color="#fff" />
+        </TouchableOpacity>
         <Text style={styles.headerTitle}>Notifications</Text>
         <Text style={styles.headerSub}>Updates & activity</Text>
       </LinearGradient>
@@ -85,6 +88,7 @@ export default function NotificationsScreen({ navigation }) {
 const makeStyles = (colors, spacing, radius, shadow, accent) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
   header: { paddingTop: 54, paddingHorizontal: spacing.xl, paddingBottom: spacing.lg, borderBottomLeftRadius: radius.xl, borderBottomRightRadius: radius.xl },
+  menuBtn: { marginBottom: spacing.md },
   headerTitle: { fontSize: 22, fontWeight: '800', color: '#fff' },
   headerSub: { fontSize: 13, color: 'rgba(255,255,255,0.75)', marginTop: 2 },
   listContent: { padding: spacing.lg, paddingBottom: 30 },
