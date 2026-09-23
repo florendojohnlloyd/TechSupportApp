@@ -1,15 +1,10 @@
-import React, { useEffect } from 'react';
-import { Pressable, Text } from 'react-native';
+/**
+ * Animated.js — animation components using React Native's built-in Animated API.
+ * Replaced react-native-reanimated to fix black screen crash on production builds.
+ */
+import React, { useEffect, useRef } from 'react';
+import { Animated, Pressable, Text, Easing } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import Animated, {
-  useSharedValue,
-  useAnimatedStyle,
-  withTiming,
-  withSpring,
-  withDelay,
-  Easing,
-  interpolate,
-} from 'react-native-reanimated';
 
 const AnimatedLinearGradient = Animated.createAnimatedComponent(LinearGradient);
 
@@ -18,41 +13,63 @@ const AnimatedLinearGradient = Animated.createAnimatedComponent(LinearGradient);
  * Use `index` to stagger a list of cards.
  */
 export function AnimatedCard({ children, index = 0, delay, style, distance = 18, duration = 420 }) {
-  const progress = useSharedValue(0);
+  const progress = useRef(new Animated.Value(0)).current;
   const startDelay = delay != null ? delay : index * 80;
 
   useEffect(() => {
-    progress.value = withDelay(startDelay, withTiming(1, {
+    Animated.timing(progress, {
+      toValue: 1,
       duration,
+      delay: startDelay,
       easing: Easing.out(Easing.cubic),
-    }));
+      useNativeDriver: true,
+    }).start();
   }, []);
 
-  const animatedStyle = useAnimatedStyle(() => ({
-    opacity: progress.value,
-    transform: [{ translateY: interpolate(progress.value, [0, 1], [distance, 0]) }],
-  }));
+  const opacity = progress;
+  const translateY = progress.interpolate({
+    inputRange: [0, 1],
+    outputRange: [distance, 0],
+  });
 
-  return <Animated.View style={[style, animatedStyle]}>{children}</Animated.View>;
+  return (
+    <Animated.View style={[style, { opacity, transform: [{ translateY }] }]}>
+      {children}
+    </Animated.View>
+  );
 }
 
 /**
  * PressableScale — scales down slightly on press for tactile feedback.
  */
 export function PressableScale({ children, onPress, style, scaleTo = 0.96, disabled, ...rest }) {
-  const scale = useSharedValue(1);
+  const scale = useRef(new Animated.Value(1)).current;
 
-  const animatedStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: scale.value }],
-  }));
+  const onPressIn = () => {
+    Animated.spring(scale, {
+      toValue: scaleTo,
+      damping: 15,
+      stiffness: 300,
+      useNativeDriver: true,
+    }).start();
+  };
+
+  const onPressOut = () => {
+    Animated.spring(scale, {
+      toValue: 1,
+      damping: 15,
+      stiffness: 300,
+      useNativeDriver: true,
+    }).start();
+  };
 
   return (
-    <Animated.View style={animatedStyle}>
+    <Animated.View style={{ transform: [{ scale }] }}>
       <Pressable
         onPress={onPress}
         disabled={disabled}
-        onPressIn={() => { scale.value = withSpring(scaleTo, { damping: 15, stiffness: 300 }); }}
-        onPressOut={() => { scale.value = withSpring(1, { damping: 15, stiffness: 300 }); }}
+        onPressIn={onPressIn}
+        onPressOut={onPressOut}
         style={style}
         {...rest}
       >
@@ -67,14 +84,8 @@ export function PressableScale({ children, onPress, style, scaleTo = 0.96, disab
  */
 export function AnimatedCounter({ value = 0, style, duration = 900, delay = 0, suffix = '', prefix = '' }) {
   const [display, setDisplay] = React.useState(0);
-  const progress = useSharedValue(0);
 
   useEffect(() => {
-    progress.value = 0;
-    progress.value = withDelay(delay, withTiming(1, {
-      duration,
-      easing: Easing.out(Easing.cubic),
-    }));
     const start = Date.now();
     const target = Number(value) || 0;
     const tick = () => {
@@ -86,7 +97,8 @@ export function AnimatedCounter({ value = 0, style, duration = 900, delay = 0, s
       if (t < 1) requestAnimationFrame(tick);
       else setDisplay(target);
     };
-    requestAnimationFrame(tick);
+    const timer = setTimeout(() => requestAnimationFrame(tick), delay);
+    return () => clearTimeout(timer);
   }, [value]);
 
   return <Text style={style}>{prefix}{display}{suffix}</Text>;
@@ -112,12 +124,23 @@ export function GradientView({ colors, start, end, style, children }) {
  * FadeIn — simple opacity fade for any child.
  */
 export function FadeIn({ children, delay = 0, duration = 400, style }) {
-  const opacity = useSharedValue(0);
+  const opacity = useRef(new Animated.Value(0)).current;
+
   useEffect(() => {
-    opacity.value = withDelay(delay, withTiming(1, { duration }));
+    Animated.timing(opacity, {
+      toValue: 1,
+      duration,
+      delay,
+      easing: Easing.out(Easing.ease),
+      useNativeDriver: true,
+    }).start();
   }, []);
-  const animatedStyle = useAnimatedStyle(() => ({ opacity: opacity.value }));
-  return <Animated.View style={[style, animatedStyle]}>{children}</Animated.View>;
+
+  return (
+    <Animated.View style={[style, { opacity }]}>
+      {children}
+    </Animated.View>
+  );
 }
 
 export { Animated, AnimatedLinearGradient };

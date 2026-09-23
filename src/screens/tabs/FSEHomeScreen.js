@@ -183,8 +183,8 @@ export default function FSEHomeScreen({ navigation }) {
                     {/* Action */}
                     {canAccept ? (
                       <PressableScale style={styles.acceptBtn} onPress={() => acceptTicket(job)}>
-                        <Ionicons name="flash" size={13} color="#fff" />
-                        <Text style={styles.acceptBtnText}>Accept Ticket</Text>
+                        <Ionicons name="document-text" size={13} color="#fff" />
+                        <Text style={styles.acceptBtnText}>View Details</Text>
                       </PressableScale>
                     ) : inProgress ? (
                       <PressableScale style={styles.progressBtn} onPress={() => openTicket(job.id)}>

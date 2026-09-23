@@ -23,7 +23,9 @@
       },
       "permissions": [
         "ACCESS_FINE_LOCATION",
-        "ACCESS_COARSE_LOCATION"
+        "ACCESS_COARSE_LOCATION",
+        "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.ACCESS_FINE_LOCATION"
       ]
     },
     "plugins": [
@@ -52,16 +54,12 @@
     },
     "extra": {
       "eas": {
-        "projectId": "436a1b72-8da7-4689-a8b6-8439bc684ad2"
+        "projectId": "063dce1f-3dd2-46e9-972d-081bb7a00a70"
       }
     },
-    "owner": "jlcflorendo",
+    "owner": "jaloy",
     "runtimeVersion": {
       "policy": "appVersion"
-    },
-    "updates": {
-      "url": "https://u.expo.dev/436a1b72-8da7-4689-a8b6-8439bc684ad2",
-      "fallbackToCacheTimeout": 0
     }
   }
 }
