@@ -1,12 +1,11 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert, Image } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../context/AuthContext';
 import { useTickets } from '../../context/TicketContext';
 import { useTheme } from '../../context/ThemeContext';
 import { getStatusColor, getStatusLabel } from '../../utils/ticketUtils';
-import { AnimatedCard, PressableScale, FadeIn } from '../../components/Animated';
-import BrandLogo from '../../components/BrandLogo';
+import { AnimatedCard, PressableScale, FadeIn, HamburgerIcon } from '../../components/Animated';
 import { getRoleConfig } from './roleConfig';
 
 // Field-service schedule buckets (shared across roles)
@@ -72,10 +71,17 @@ export default function HomeScreen({ navigation }) {
       {/* Brand top bar */}
       <View style={styles.brandBar}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          <TouchableOpacity onPress={() => navigation.openDrawer?.()} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
-            <Ionicons name="menu" size={26} color={colors.text} />
-          </TouchableOpacity>
-          <BrandLogo width={36} height={36} />
+          <HamburgerIcon
+            open={false}
+            color={colors.text}
+            size={26}
+            onPress={() => navigation.openDrawer?.()}
+          />
+          <Image
+            source={require('../../../assets/es-red-black.png')}
+            style={{ width: 44, height: 44 }}
+            resizeMode="contain"
+          />
         </View>
         <View style={styles.avatar}><Text style={styles.avatarText}>{initials}</Text></View>
       </View>

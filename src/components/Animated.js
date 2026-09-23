@@ -145,6 +145,58 @@ export function FadeIn({ children, delay = 0, duration = 400, style }) {
 }
 
 /**
+ * HamburgerIcon — animates between ☰ (hamburger) and ✕ (close).
+ * Pass `open={true}` to show X, `open={false}` for hamburger.
+ * Tap calls `onPress`.
+ */
+export function HamburgerIcon({ open = false, onPress, color = '#F8FAFC', size = 26 }) {
+  const anim = useRef(new Animated.Value(open ? 1 : 0)).current;
+
+  useEffect(() => {
+    Animated.timing(anim, {
+      toValue: open ? 1 : 0,
+      duration: 280,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    }).start();
+  }, [open]);
+
+  const BAR_W = size;
+  const BAR_H = Math.round(size * 0.1) + 1;
+  const GAP   = Math.round(size * 0.28);
+
+  // Top bar: moves down by GAP and rotates to 45deg
+  const topY  = anim.interpolate({ inputRange: [0, 1], outputRange: [-GAP, 0] });
+  const topR  = anim.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '45deg'] });
+
+  // Bottom bar: moves up by GAP and rotates to -45deg
+  const botY  = anim.interpolate({ inputRange: [0, 1], outputRange: [GAP, 0] });
+  const botR  = anim.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '-45deg'] });
+
+  // Middle bar fades out
+  const midOp = anim.interpolate({ inputRange: [0, 0.4, 1], outputRange: [1, 0, 0] });
+
+  const bar = {
+    width: BAR_W, height: BAR_H, borderRadius: BAR_H / 2,
+    backgroundColor: color, position: 'absolute',
+  };
+
+  return (
+    <TouchableOpacity
+      onPress={onPress}
+      hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+      activeOpacity={0.7}
+    >
+      <View style={{ width: size, height: size, justifyContent: 'center', alignItems: 'center' }}>
+        <Animated.View style={[bar, { transform: [{ translateY: topY }, { rotate: topR }] }]} />
+        <Animated.View style={[bar, { opacity: midOp }]} />
+        <Animated.View style={[bar, { transform: [{ translateY: botY }, { rotate: botR }] }]} />
+      </View>
+    </TouchableOpacity>
+  );
+}
+
+/**
  * ConfirmModal — styled in-app confirmation dialog with Cancel + Action buttons.
  * Use for destructive or irreversible actions (logout, approve, close, escalate).
  *

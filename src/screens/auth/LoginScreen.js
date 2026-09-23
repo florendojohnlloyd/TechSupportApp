@@ -1,10 +1,9 @@
 import React, { useState } from 'react';
 import {
   View, Text, StyleSheet, TouchableOpacity,
-  KeyboardAvoidingView, Platform, ScrollView, TextInput,
+  KeyboardAvoidingView, Platform, ScrollView, TextInput, Image,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import BrandLogo from '../../components/BrandLogo';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
@@ -59,7 +58,11 @@ export default function LoginScreen() {
         {/* Brand */}
         <FadeIn delay={80}>
           <View style={styles.brand}>
-            <BrandLogo width={120} height={120} style={styles.logoImg} />
+            <Image
+              source={require('../../../assets/es-red-black.png')}
+              style={styles.logoImg}
+              resizeMode="contain"
+            />
             <Text style={styles.brandSub}>Fast Help. Better Support.</Text>
           </View>
         </FadeIn>
@@ -153,7 +156,7 @@ const makeStyles = (colors, spacing, radius, shadow) => StyleSheet.create({
   },
   scroll: { flexGrow: 1, justifyContent: 'center', padding: spacing.xxl },
   brand: { alignItems: 'center', marginBottom: spacing.xxxl },
-  logoImg: { marginBottom: spacing.lg },
+  logoImg: { width: 220, height: 220, marginBottom: spacing.sm },
   brandSub: { fontSize: 14, color: colors.textMuted, marginTop: 4 },
   card: {
     backgroundColor: colors.surface, borderRadius: radius.xxl, padding: spacing.xxl,

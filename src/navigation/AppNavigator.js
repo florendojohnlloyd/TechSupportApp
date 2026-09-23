@@ -3,13 +3,13 @@ import React, { useState } from 'react';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createDrawerNavigator, DrawerContentScrollView } from '@react-navigation/drawer';
-import { ActivityIndicator, View, Text, StyleSheet, TouchableOpacity, Image } from 'react-native';
+import { ActivityIndicator, View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
-import { ConfirmModal } from '../components/Animated';
+import { ConfirmModal, HamburgerIcon } from '../components/Animated';
 
 import LoginScreen from '../screens/auth/LoginScreen';
 
@@ -96,9 +96,8 @@ function CustomDrawer(props) {
   const initials = (user?.name || 'U').split(' ').map(w => w[0]).slice(0, 2).join('').toUpperCase();
   const roleTitle = { support: 'Support Desk', branch_manager: 'Branch Manager', fse: 'Field Engineer' }[userRole] || '';
 
-  const logoSrc = require('../../assets/brand-logo-light.png');
-
   const [logoutVisible, setLogoutVisible] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(true); // drawer is open when CustomDrawer is visible
 
   const confirmLogout = () => setLogoutVisible(true);
 
@@ -107,7 +106,15 @@ function CustomDrawer(props) {
       <DrawerContentScrollView {...props} contentContainerStyle={{ paddingTop: 0 }}>
         {/* Header / profile */}
         <View style={[dstyles.profile, { paddingTop: insets.top + 20, borderBottomColor: border }]}>
-          <Image source={logoSrc} style={dstyles.logo} resizeMode="contain" />
+          {/* Animated X close button */}
+          <View style={dstyles.closeRow}>
+            <HamburgerIcon
+              open={drawerOpen}
+              color={textMuted}
+              size={26}
+              onPress={() => navigation.closeDrawer()}
+            />
+          </View>
           <View style={[dstyles.avatar, { backgroundColor: accent }]}>
             <Text style={dstyles.avatarText}>{initials}</Text>
           </View>
@@ -225,7 +232,7 @@ export default function AppNavigator() {
 
 const dstyles = StyleSheet.create({
   profile: { paddingHorizontal: 20, paddingBottom: 20, borderBottomWidth: 1 },
-  logo: { width: 48, height: 48, marginBottom: 16 },
+  closeRow: { alignSelf: 'flex-end', marginBottom: 12 },
   avatar: { width: 56, height: 56, borderRadius: 28, justifyContent: 'center', alignItems: 'center', marginBottom: 12 },
   avatarText: { color: '#fff', fontWeight: '800', fontSize: 20 },
   name: { fontSize: 17, fontWeight: '800' },
