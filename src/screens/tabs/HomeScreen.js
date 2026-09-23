@@ -75,7 +75,7 @@ export default function HomeScreen({ navigation }) {
           <TouchableOpacity onPress={() => navigation.openDrawer?.()} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
             <Ionicons name="menu" size={26} color={colors.text} />
           </TouchableOpacity>
-          <BrandLogo width={116} height={28} />
+          <BrandLogo width={36} height={36} />
         </View>
         <View style={styles.avatar}><Text style={styles.avatarText}>{initials}</Text></View>
       </View>

@@ -1,14 +1,15 @@
 import 'react-native-gesture-handler';
-import React from 'react';
+import React, { useState } from 'react';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createDrawerNavigator, DrawerContentScrollView } from '@react-navigation/drawer';
-import { ActivityIndicator, View, Text, StyleSheet, TouchableOpacity, Image, Alert } from 'react-native';
+import { ActivityIndicator, View, Text, StyleSheet, TouchableOpacity, Image } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
+import { ConfirmModal } from '../components/Animated';
 
 import LoginScreen from '../screens/auth/LoginScreen';
 
@@ -97,12 +98,9 @@ function CustomDrawer(props) {
 
   const logoSrc = require('../../assets/brand-logo-light.png');
 
-  const confirmLogout = () => {
-    Alert.alert('Log Out', `Sign out of ${user?.name}'s account?`, [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Log Out', style: 'destructive', onPress: logout },
-    ]);
-  };
+  const [logoutVisible, setLogoutVisible] = useState(false);
+
+  const confirmLogout = () => setLogoutVisible(true);
 
   return (
     <View style={{ flex: 1, backgroundColor: drawerBg }}>
@@ -142,6 +140,17 @@ function CustomDrawer(props) {
         <Ionicons name="log-out-outline" size={20} color="#F87171" />
         <Text style={dstyles.logoutText}>Log Out</Text>
       </TouchableOpacity>
+
+      <ConfirmModal
+        visible={logoutVisible}
+        title="Log Out"
+        message={`Sign out of ${user?.name}'s account?`}
+        confirmLabel="Log Out"
+        cancelLabel="Cancel"
+        variant="danger"
+        onConfirm={() => { setLogoutVisible(false); logout(); }}
+        onCancel={() => setLogoutVisible(false)}
+      />
     </View>
   );
 }
@@ -216,7 +225,7 @@ export default function AppNavigator() {
 
 const dstyles = StyleSheet.create({
   profile: { paddingHorizontal: 20, paddingBottom: 20, borderBottomWidth: 1 },
-  logo: { width: 130, height: 30, marginBottom: 20 },
+  logo: { width: 48, height: 48, marginBottom: 16 },
   avatar: { width: 56, height: 56, borderRadius: 28, justifyContent: 'center', alignItems: 'center', marginBottom: 12 },
   avatarText: { color: '#fff', fontWeight: '800', fontSize: 20 },
   name: { fontSize: 17, fontWeight: '800' },

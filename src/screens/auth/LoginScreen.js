@@ -59,7 +59,7 @@ export default function LoginScreen() {
         {/* Brand */}
         <FadeIn delay={80}>
           <View style={styles.brand}>
-            <BrandLogo width={240} height={78} style={styles.logoImg} />
+            <BrandLogo width={120} height={120} style={styles.logoImg} />
             <Text style={styles.brandSub}>Fast Help. Better Support.</Text>
           </View>
         </FadeIn>

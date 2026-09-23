@@ -61,22 +61,24 @@ export default function JobDetailSheet({ visible, ticket, onClose, onOpenFull })
       'Back Up Part ✓',
     ].filter(Boolean).join(', ');
 
+    // Save checklist completion to ticket — Start Onsite will be unlocked in FSETicketDetailScreen
     updateTicket(
       ticket.id,
       {
-        status: 'ONSITE',
+        checklistDone: true,
         jobTicketNo: jobTicketNo.trim(),
         checklist: { jobTicketNo: jobTicketNo.trim(), accounting, budget, backupPart },
       },
       {
-        status: 'ONSITE',
-        note: `${user.name} accepted the ticket. Checklist: ${parts}.`,
+        status: ticket.status,
+        note: `${user.name} completed pre-onsite checklist. ${parts}.`,
         by: user.name,
         at: new Date().toISOString(),
       }
     );
     reset();
     onClose();
+    // Navigate to full ticket detail screen
     if (onOpenFull) setTimeout(onOpenFull, 120);
   };
 
@@ -167,11 +169,11 @@ export default function JobDetailSheet({ visible, ticket, onClose, onOpenFull })
         {/* ── PHASE 1: View mode — Show "Start Ticket" button ── */}
         {phase === 'view' && (
           <PressableScale
-            style={[styles.startTicketBtn, { backgroundColor: blue }]}
+            style={[styles.startTicketBtn, { backgroundColor: '#EF4444' }]}
             onPress={() => setPhase('checklist')}
           >
             <Ionicons name="flash" size={18} color="#fff" />
-            <Text style={styles.startTicketBtnText}>Start Ticket</Text>
+            <Text style={styles.startTicketBtnText}>Accept Ticket</Text>
           </PressableScale>
         )}
 
@@ -236,22 +238,22 @@ export default function JobDetailSheet({ visible, ticket, onClose, onOpenFull })
               </Text>
             </View>
 
-            {/* Start Onsite Service — disabled until checklist complete */}
+            {/* Complete checklist & go to ticket */}
             <PressableScale
               style={[
                 styles.acceptBtn,
-                { backgroundColor: canStart ? '#10B981' : (isDark ? '#1E293B' : '#CBD5E1') },
+                { backgroundColor: canStart ? '#3B82F6' : (isDark ? '#1E293B' : '#CBD5E1') },
               ]}
               onPress={handleStartOnsite}
               disabled={!canStart}
             >
               <Ionicons
-                name={canStart ? 'checkmark-circle' : 'lock-closed'}
+                name={canStart ? 'arrow-forward-circle' : 'lock-closed'}
                 size={17}
                 color={canStart ? '#fff' : textMuted}
               />
               <Text style={[styles.acceptBtnText, { color: canStart ? '#fff' : textMuted }]}>
-                Start Onsite Service
+                {canStart ? 'Done — Open Ticket' : 'Complete Checklist First'}
               </Text>
             </PressableScale>
           </>

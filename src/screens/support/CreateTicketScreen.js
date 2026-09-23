@@ -1,11 +1,11 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert, TextInput } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useAuth } from '../../context/AuthContext';
 import { useTickets } from '../../context/TicketContext';
 import { useTheme } from '../../context/ThemeContext';
-import { AnimatedCard, PressableScale } from '../../components/Animated';
+import { AnimatedCard, PressableScale, SuccessModal } from '../../components/Animated';
 
 const CHANNELS = [
   { label: 'Support Hotline', icon: 'call' },
@@ -28,6 +28,7 @@ export default function CreateTicketScreen({ navigation }) {
   });
   const [errors, setErrors] = useState({});
   const [loading, setLoading] = useState(false);
+  const [successTicketNo, setSuccessTicketNo] = useState(null);
 
   const validate = () => {
     const e = {};
@@ -62,9 +63,7 @@ export default function CreateTicketScreen({ navigation }) {
       assignedFSE: null, assignedFSEName: null, scheduledDate: null,
     });
     setLoading(false);
-    Alert.alert('Ticket Created', `${ticket.ticketNo} has been submitted for approval.`, [
-      { text: 'Done', onPress: () => navigation.goBack() },
-    ]);
+    setSuccessTicketNo(ticket.ticketNo);
   };
 
   const set = (k, v) => {
@@ -149,6 +148,14 @@ export default function CreateTicketScreen({ navigation }) {
         </PressableScale>
         <View style={{ height: 40 }} />
       </ScrollView>
+
+      <SuccessModal
+        visible={!!successTicketNo}
+        title="Ticket Created"
+        message={`${successTicketNo} has been submitted for approval.`}
+        variant="success"
+        onClose={() => { setSuccessTicketNo(null); navigation.goBack(); }}
+      />
     </View>
   );
 }

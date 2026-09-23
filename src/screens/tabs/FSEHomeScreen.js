@@ -83,7 +83,7 @@ export default function FSEHomeScreen({ navigation }) {
           <TouchableOpacity onPress={() => navigation.openDrawer?.()} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
             <Ionicons name="menu" size={26} color={colors.text} />
           </TouchableOpacity>
-          <BrandLogo width={116} height={28} />
+          <BrandLogo width={36} height={36} />
         </View>
         <TouchableOpacity
           style={[styles.dutyPill, { backgroundColor: duty.color + '22', borderColor: duty.color + '55' }]}
@@ -150,7 +150,7 @@ export default function FSEHomeScreen({ navigation }) {
             <AnimatedCard key={job.id} index={i}>
               <TouchableOpacity
                 activeOpacity={0.85}
-                onPress={() => openTicket(job.id)}
+                onPress={() => canAccept ? acceptTicket(job) : openTicket(job.id)}
                 style={[styles.jobCard, inProgress && styles.jobCardActive]}
               >
                 <View style={styles.jobRow}>
@@ -182,10 +182,10 @@ export default function FSEHomeScreen({ navigation }) {
 
                     {/* Action */}
                     {canAccept ? (
-                      <PressableScale style={styles.acceptBtn} onPress={() => acceptTicket(job)}>
-                        <Ionicons name="document-text" size={13} color="#fff" />
-                        <Text style={styles.acceptBtnText}>View Details</Text>
-                      </PressableScale>
+                      <View style={styles.viewDetailsHint}>
+                        <Ionicons name="hand-right-outline" size={14} color={colors.textMuted} />
+                        <Text style={styles.viewDetailsHintText}>Tap to view details</Text>
+                      </View>
                     ) : inProgress ? (
                       <PressableScale style={styles.progressBtn} onPress={() => openTicket(job.id)}>
                         <View style={styles.pulseDot} />
@@ -270,6 +270,8 @@ const makeStyles = (colors, spacing, radius, shadow) => StyleSheet.create({
 
   acceptBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, backgroundColor: '#EF4444', borderRadius: 10, paddingVertical: 10 },
   acceptBtnText: { color: '#fff', fontSize: 13, fontWeight: '700' },
+  viewDetailsHint: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, backgroundColor: colors.surfaceAlt, borderRadius: 10, paddingVertical: 10, borderWidth: 1, borderColor: colors.border },
+  viewDetailsHintText: { color: colors.textMuted, fontSize: 12, fontWeight: '600' },
   progressBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: colors.infoBg, borderWidth: 1, borderColor: 'rgba(59,130,246,0.3)', borderRadius: 10, paddingVertical: 10 },
   pulseDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.primary },
   progressBtnText: { color: colors.info, fontSize: 12, fontWeight: '700' },

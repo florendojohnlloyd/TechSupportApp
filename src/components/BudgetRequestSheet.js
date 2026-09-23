@@ -5,8 +5,9 @@
 import React, { useState } from 'react';
 import {
   View, Text, StyleSheet, TextInput, TouchableOpacity,
-  ScrollView, Alert,
+  ScrollView,
 } from 'react-native';
+import { SuccessModal } from './Animated';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
@@ -32,6 +33,7 @@ export default function BudgetRequestSheet({ visible, ticket, onClose }) {
   const [category, setCategory] = useState('hardware');
   const [showCat, setShowCat] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [successModal, setSuccessModal] = useState({ visible: false, message: '', isWarning: false, warningMsg: '' });
 
   if (!ticket) return null;
 
@@ -49,11 +51,11 @@ export default function BudgetRequestSheet({ visible, ticket, onClose }) {
 
   const submit = () => {
     if (!amount.trim() || isNaN(parseFloat(amount))) {
-      Alert.alert('Required', 'Please enter a valid amount.');
+      setSuccessModal({ visible: true, message: '', isWarning: true, warningMsg: 'Please enter a valid amount.' });
       return;
     }
     if (!purpose.trim()) {
-      Alert.alert('Required', 'Please describe the purpose.');
+      setSuccessModal({ visible: true, message: '', isWarning: true, warningMsg: 'Please describe the purpose.' });
       return;
     }
     setSubmitting(true);
@@ -70,12 +72,17 @@ export default function BudgetRequestSheet({ visible, ticket, onClose }) {
     };
     addBudgetRequest(ticket.id, req);
     setSubmitting(false);
+    const submittedAmount = parseFloat(amount).toFixed(2);
     setAmount(''); setPurpose(''); setCategory('hardware');
     onClose();
-    Alert.alert('✅ Submitted', `Budget request of ₱${parseFloat(amount).toFixed(2)} has been submitted for manager approval.`);
+    setSuccessModal({
+      visible: true,
+      message: `₱${submittedAmount} has been submitted for manager approval.`,
+    });
   };
 
   return (
+    <>
     <BlurBottomSheet visible={visible} onClose={onClose} maxHeight={0.90}>
       <ScrollView
         contentContainerStyle={styles.scroll}
@@ -189,6 +196,15 @@ export default function BudgetRequestSheet({ visible, ticket, onClose }) {
         <View style={{ height: 32 }} />
       </ScrollView>
     </BlurBottomSheet>
+
+    <SuccessModal
+      visible={successModal.visible}
+      title={successModal.isWarning ? 'Required' : 'Budget Submitted'}
+      message={successModal.isWarning ? successModal.warningMsg : `Budget request of ${successModal.message}`}
+      onClose={() => setSuccessModal({ visible: false, message: '', isWarning: false, warningMsg: '' })}
+      variant={successModal.isWarning ? 'warning' : 'success'}
+    />
+    </>
   );
 }
 

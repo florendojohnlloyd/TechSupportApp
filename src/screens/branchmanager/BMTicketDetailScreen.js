@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity,
-  Alert, Modal, TextInput, Platform
+  Modal, TextInput, Platform
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -10,7 +10,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useTickets } from '../../context/TicketContext';
 import { useTheme } from '../../context/ThemeContext';
 import { getStatusColor, getStatusLabel } from '../../utils/ticketUtils';
-import { AnimatedCard, PressableScale } from '../../components/Animated';
+import { AnimatedCard, PressableScale, ConfirmModal, SuccessModal } from '../../components/Animated';
 
 const FSE_LIST = [{ id: '3', name: 'Juan dela Cruz' }];
 
@@ -36,6 +36,10 @@ export default function BMTicketDetailScreen({ route, navigation }) {
   const [showFSEModal, setShowFSEModal] = useState(false);
   const [showHoldModal, setShowHoldModal] = useState(false);
 
+  // Modal state: { type: 'confirm'|'success', ...props }
+  const [modal, setModal] = useState(null);
+  const closeModal = () => setModal(null);
+
   const ticket = getTicket(ticketId);
   if (!ticket) return <View style={styles.center}><Text style={{ color: colors.text }}>Ticket not found.</Text></View>;
 
@@ -46,30 +50,45 @@ export default function BMTicketDetailScreen({ route, navigation }) {
     );
   };
 
-  const approve = () => Alert.alert('Approve Ticket', 'Forward this ticket for technical assessment?', [
-    { text: 'Cancel', style: 'cancel' },
-    { text: 'Approve', onPress: () => update('IN_ASSESSMENT', 'Approved by Branch Manager — forwarded for Technical Assessment') },
-  ]);
+  const approve = () => setModal({
+    type: 'confirm', variant: 'info',
+    title: 'Approve Ticket',
+    message: 'Forward this ticket for technical assessment?',
+    confirmLabel: 'Approve',
+    onConfirm: () => { closeModal(); update('IN_ASSESSMENT', 'Approved by Branch Manager — forwarded for Technical Assessment'); },
+  });
 
-  const escalate = () => Alert.alert('Escalate', 'Escalate this ticket for onsite service?', [
-    { text: 'Cancel', style: 'cancel' },
-    { text: 'Escalate', onPress: () => update('ESCALATED', 'Escalated for Onsite Service by Branch Manager') },
-  ]);
+  const escalate = () => setModal({
+    type: 'confirm', variant: 'warning',
+    title: 'Escalate Ticket',
+    message: 'Escalate this ticket for onsite service?',
+    confirmLabel: 'Escalate',
+    onConfirm: () => { closeModal(); update('ESCALATED', 'Escalated for Onsite Service by Branch Manager'); },
+  });
 
-  const closeRemote = () => Alert.alert('Close Ticket', 'Resolve via phone/remote support?', [
-    { text: 'Cancel', style: 'cancel' },
-    { text: 'Close', onPress: () => update('CLOSED', 'Closed via Phone/Remote Support by Branch Manager', { closedBy: user.name }) },
-  ]);
+  const closeRemote = () => setModal({
+    type: 'confirm', variant: 'success',
+    title: 'Close Ticket',
+    message: 'Resolve via phone/remote support?',
+    confirmLabel: 'Close',
+    onConfirm: () => { closeModal(); update('CLOSED', 'Closed via Phone/Remote Support by Branch Manager', { closedBy: user.name }); },
+  });
 
   const confirmHold = () => {
-    if (!holdReason.trim()) { Alert.alert('Required', 'Please enter a reason.'); return; }
+    if (!holdReason.trim()) {
+      setModal({ type: 'success', variant: 'warning', title: 'Required', message: 'Please enter a reason.' });
+      return;
+    }
     update('ON_HOLD', `Placed on hold: ${holdReason}`, { onholdReason: holdReason });
     setShowHoldModal(false);
     setHoldReason('');
   };
 
   const confirmAssign = () => {
-    if (!selectedFSE) { Alert.alert('Required', 'Please select an FSE.'); return; }
+    if (!selectedFSE) {
+      setModal({ type: 'success', variant: 'warning', title: 'Required', message: 'Please select an FSE.' });
+      return;
+    }
     const dateStr = formatDate(scheduledDate);
     update('ASSIGNED_FSE',
       `Assigned to ${selectedFSEName} · Scheduled ${dateStr}`,
@@ -288,6 +307,28 @@ export default function BMTicketDetailScreen({ route, navigation }) {
           </View>
         </View>
       </Modal>
+
+      {/* ─── Confirm / Success modals ─── */}
+      {modal?.type === 'confirm' && (
+        <ConfirmModal
+          visible
+          title={modal.title}
+          message={modal.message}
+          confirmLabel={modal.confirmLabel}
+          variant={modal.variant}
+          onConfirm={modal.onConfirm}
+          onCancel={closeModal}
+        />
+      )}
+      {modal?.type === 'success' && (
+        <SuccessModal
+          visible
+          title={modal.title}
+          message={modal.message}
+          variant={modal.variant}
+          onClose={closeModal}
+        />
+      )}
     </View>
   );
 }

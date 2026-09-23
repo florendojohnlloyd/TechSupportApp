@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity,
-  Alert, TextInput, ActivityIndicator
+  TextInput, ActivityIndicator
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -10,7 +10,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useTickets } from '../../context/TicketContext';
 import { useTheme } from '../../context/ThemeContext';
 import { getStatusColor, getStatusBg, getStatusLabel } from '../../utils/ticketUtils';
-import { AnimatedCard, PressableScale } from '../../components/Animated';
+import { AnimatedCard, PressableScale, ConfirmModal, SuccessModal } from '../../components/Animated';
 import PartsRequestSheet from '../../components/PartsRequestSheet';
 import BudgetRequestSheet from '../../components/BudgetRequestSheet';
 
@@ -27,6 +27,10 @@ export default function FSETicketDetailScreen({ route, navigation }) {
   const [serviceNote, setServiceNote] = useState('');
   const [pendingReason, setPendingReason] = useState('');
   const [locating, setLocating] = useState(false);
+
+  // Unified modal state
+  const [modal, setModal] = useState(null);
+  const closeModal = () => setModal(null);
 
   // Parts & Budget sheet state
   const [showPartsModal, setShowPartsModal] = useState(false);
@@ -66,69 +70,81 @@ export default function FSETicketDetailScreen({ route, navigation }) {
 
   // ─── Service Actions ────────────────────────────────────────
   const handleStartOnsite = () => {
-    Alert.alert('Start Onsite', 'Begin onsite service for this ticket?', [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Start', onPress: () => update('ONSITE', `${user.name} started onsite service`) },
-    ]);
+    setModal({
+      type: 'confirm', variant: 'info',
+      title: 'Start Onsite',
+      message: 'Begin onsite service for this ticket?',
+      confirmLabel: 'Start',
+      onConfirm: () => { closeModal(); update('ONSITE', `${user.name} started onsite service`); },
+    });
   };
 
   const handleMarkOngoing = async () => {
     setLocating(true);
     const locationStr = await captureLocation();
     setLocating(false);
-    Alert.alert('Mark as Ongoing', `Location: ${locationStr}\n\nUpdate status to ongoing for client?`, [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Confirm',
-        onPress: () => update('ONSITE', `${user.name} marked service as ongoing`, {
+    setModal({
+      type: 'confirm', variant: 'info',
+      title: 'Mark as Ongoing',
+      message: `Location: ${locationStr}\n\nUpdate status to ongoing for client?`,
+      confirmLabel: 'Confirm',
+      onConfirm: () => {
+        closeModal();
+        update('ONSITE', `${user.name} marked service as ongoing`, {
           ongoingLocation: locationStr,
           ongoingAt: new Date().toISOString(),
-        }),
+        });
       },
-    ]);
+    });
   };
 
   const handleArrival = async () => {
     setLocating(true);
     const locationStr = await captureLocation();
     setLocating(false);
-    Alert.alert('On Arrival to Client', `Location: ${locationStr}\n\nMark arrival at client site?`, [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Confirm',
-        onPress: () => update('ONSITE', `${user.name} arrived at client site`, {
+    setModal({
+      type: 'confirm', variant: 'info',
+      title: 'On Arrival to Client',
+      message: `Location: ${locationStr}\n\nMark arrival at client site?`,
+      confirmLabel: 'Confirm',
+      onConfirm: () => {
+        closeModal();
+        update('ONSITE', `${user.name} arrived at client site`, {
           arrivalLocation: locationStr,
           arrivalAt: new Date().toISOString(),
-        }),
+        });
       },
-    ]);
+    });
   };
 
   const handleServiceDone = async () => {
     if (!serviceNote.trim()) {
-      Alert.alert('Required', 'Please add your service findings.');
+      setModal({ type: 'success', variant: 'warning', title: 'Required', message: 'Please add your service findings.' });
       return;
     }
     setLocating(true);
     const locationStr = await captureLocation();
     setLocating(false);
-    Alert.alert('Mark as Done', `Location: ${locationStr}\n\nMark this ticket as completed?`, [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Mark Done',
-        onPress: () => update('CLOSED', `Service completed. Findings: ${serviceNote}`, {
+    setModal({
+      type: 'confirm', variant: 'success',
+      title: 'Mark as Done',
+      message: `Location: ${locationStr}\n\nMark this ticket as completed?`,
+      confirmLabel: 'Mark Done',
+      onConfirm: () => {
+        closeModal();
+        update('CLOSED', `Service completed. Findings: ${serviceNote}`, {
           closedBy: user.name,
           serviceFindings: serviceNote,
           closedLocation: locationStr,
           closedAt: new Date().toISOString(),
-        }),
+        });
       },
-    ]);
+    });
   };
 
   const handleServicePending = () => {
     if (!pendingReason.trim()) {
-      Alert.alert('Required', 'Please describe why service is pending.');
+      setModal({ type: 'success', variant: 'warning', title: 'Required', message: 'Please describe why service is pending.' });
       return;
     }
     update('SERVICE_PENDING', `Service pending: ${pendingReason}`, { pendingReason });
@@ -234,13 +250,21 @@ export default function FSETicketDetailScreen({ route, navigation }) {
 
             {/* Sequential primary action — one at a time */}
             {phase === 'start' && (
-              <ActionBtn
-                styles={styles} colors={colors}
-                icon="car"
-                label="Start Onsite Service"
-                color={colors.info}
-                onPress={handleStartOnsite}
-              />
+              ticket.checklistDone ? (
+                <ActionBtn
+                  styles={styles} colors={colors}
+                  icon="car"
+                  label="Start Onsite Service"
+                  color={colors.info}
+                  onPress={handleStartOnsite}
+                />
+              ) : (
+                <View style={styles.lockedBtn}>
+                  <Ionicons name="lock-closed" size={16} color={colors.textMuted} />
+                  <Text style={styles.lockedBtnText}>Complete checklist first to unlock</Text>
+                  <Text style={styles.lockedBtnSub}>Go back to Home → tap ticket → Start Ticket</Text>
+                </View>
+              )
             )}
 
             {phase === 'ongoing' && (
@@ -492,6 +516,28 @@ export default function FSETicketDetailScreen({ route, navigation }) {
         ticket={ticket}
         onClose={() => setShowBudgetModal(false)}
       />
+
+      {/* ─── Confirm / Success modals ─── */}
+      {modal?.type === 'confirm' && (
+        <ConfirmModal
+          visible
+          title={modal.title}
+          message={modal.message}
+          confirmLabel={modal.confirmLabel}
+          variant={modal.variant}
+          onConfirm={modal.onConfirm}
+          onCancel={closeModal}
+        />
+      )}
+      {modal?.type === 'success' && (
+        <SuccessModal
+          visible
+          title={modal.title}
+          message={modal.message}
+          variant={modal.variant}
+          onClose={closeModal}
+        />
+      )}
     </View>
   );
 }
@@ -656,6 +702,15 @@ const makeStyles = (colors, spacing, radius, shadow) => StyleSheet.create({
     gap: spacing.sm, borderRadius: radius.md, paddingVertical: 14,
   },
   actionBtnText: { fontSize: 14, fontWeight: '700' },
+  lockedBtn: {
+    alignItems: 'center', justifyContent: 'center', gap: 6,
+    borderRadius: radius.md, paddingVertical: 16,
+    backgroundColor: colors.surfaceAlt,
+    borderWidth: 1.5, borderColor: colors.border,
+    borderStyle: 'dashed',
+  },
+  lockedBtnText: { fontSize: 14, fontWeight: '700', color: colors.textMuted },
+  lockedBtnSub: { fontSize: 11, color: colors.textLight, textAlign: 'center' },
   divider: { alignItems: 'center', marginVertical: spacing.xs },
   dividerText: { fontSize: 11, fontWeight: '700', color: colors.textLight, letterSpacing: 1 },
 

@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Switch, Alert, TextInput, Modal, Pressable } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Switch, TextInput, Modal, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
-import { AnimatedCard, PressableScale } from '../../components/Animated';
+import { AnimatedCard, PressableScale, SuccessModal, ConfirmModal } from '../../components/Animated';
 import { getRoleConfig } from './roleConfig';
 
 export default function ProfileScreen({ navigation }) {
@@ -15,6 +15,8 @@ export default function ProfileScreen({ navigation }) {
 
   const [editing, setEditing] = useState(false);
   const [form, setForm] = useState({ name: user?.name || '', email: user?.email || '', phone: user?.phone || '' });
+  const [modal, setModal] = useState(null);
+  const closeModal = () => setModal(null);
 
   const initials = (user?.name || 'U').split(' ').map(w => w[0]).slice(0, 2).join('').toUpperCase();
 
@@ -24,18 +26,22 @@ export default function ProfileScreen({ navigation }) {
   };
 
   const save = () => {
-    if (!form.name.trim()) { Alert.alert('Required', 'Name cannot be empty.'); return; }
+    if (!form.name.trim()) {
+      setModal({ type: 'success', variant: 'warning', title: 'Required', message: 'Name cannot be empty.' });
+      return;
+    }
     updateProfile({ name: form.name.trim(), email: form.email.trim(), phone: form.phone.trim() });
     setEditing(false);
-    Alert.alert('Saved', 'Your profile has been updated.');
+    setModal({ type: 'success', variant: 'success', title: 'Saved', message: 'Your profile has been updated.' });
   };
 
-  const doLogout = () => {
-    Alert.alert('Log Out', `Sign out of ${user?.name}'s account?`, [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Log Out', style: 'destructive', onPress: logout },
-    ]);
-  };
+  const doLogout = () => setModal({
+    type: 'confirm', variant: 'danger',
+    title: 'Log Out',
+    message: `Sign out of ${user?.name}'s account?`,
+    confirmLabel: 'Log Out',
+    onConfirm: () => { closeModal(); logout(); },
+  });
 
   return (
     <View style={styles.container}>
@@ -87,9 +93,9 @@ export default function ProfileScreen({ navigation }) {
           <Switch value={isDark} onValueChange={toggleTheme} trackColor={{ false: colors.border, true: cfg.accent }} thumbColor="#fff" />
         </View>
         <AnimatedCard index={2}>
-          <Row styles={styles} colors={colors} icon="notifications-outline" iconBg={colors.warning} title="Notification Settings" sub="Customize your notifications" onPress={() => Alert.alert('Notifications', 'Notification preferences coming soon.')} />
-          <Row styles={styles} colors={colors} icon="help-circle-outline" iconBg={colors.success} title="Help & Support" sub="FAQs and contact information" onPress={() => Alert.alert('Help & Support', 'Contact your IT administrator for assistance.')} />
-          <Row styles={styles} colors={colors} icon="information-circle-outline" iconBg={colors.info} title="About" sub="App version 1.0.0" onPress={() => Alert.alert('About', 'TechSupport v1.0.0')} last />
+          <Row styles={styles} colors={colors} icon="notifications-outline" iconBg={colors.warning} title="Notification Settings" sub="Customize your notifications" onPress={() => setModal({ type: 'success', variant: 'info', title: 'Notifications', message: 'Notification preferences coming soon.' })} />
+          <Row styles={styles} colors={colors} icon="help-circle-outline" iconBg={colors.success} title="Help & Support" sub="FAQs and contact information" onPress={() => setModal({ type: 'success', variant: 'info', title: 'Help & Support', message: 'Contact your IT administrator for assistance.' })} />
+          <Row styles={styles} colors={colors} icon="information-circle-outline" iconBg={colors.info} title="About" sub="App version 1.0.0" onPress={() => setModal({ type: 'success', variant: 'info', title: 'About', message: 'TechSupport v1.0.0' })} last />
         </AnimatedCard>
 
         {/* Logout */}
@@ -131,6 +137,28 @@ export default function ProfileScreen({ navigation }) {
           </View>
         </View>
       </Modal>
+
+      {/* Confirm / Success modals */}
+      {modal?.type === 'confirm' && (
+        <ConfirmModal
+          visible
+          title={modal.title}
+          message={modal.message}
+          confirmLabel={modal.confirmLabel}
+          variant={modal.variant}
+          onConfirm={modal.onConfirm}
+          onCancel={closeModal}
+        />
+      )}
+      {modal?.type === 'success' && (
+        <SuccessModal
+          visible
+          title={modal.title}
+          message={modal.message}
+          variant={modal.variant}
+          onClose={closeModal}
+        />
+      )}
     </View>
   );
 }

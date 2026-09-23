@@ -104,7 +104,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(59,130,246,0.05)', bottom: -60, left: -60,
   },
   logoWrap: { marginBottom: 28 },
-  logo: { width: 260, height: 84 },
+  logo: { width: 160, height: 160 },
   tagWrap: { alignItems: 'center', marginBottom: 36 },
   tagline: { fontSize: 14, color: 'rgba(255,255,255,0.55)', fontWeight: '500', letterSpacing: 0.5 },
   dotsRow: { flexDirection: 'row', gap: 8, marginBottom: 16 },

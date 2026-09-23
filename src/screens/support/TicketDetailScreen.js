@@ -6,7 +6,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useTickets } from '../../context/TicketContext';
 import { useTheme } from '../../context/ThemeContext';
 import { getStatusColor, getStatusLabel } from '../../utils/ticketUtils';
-import { AnimatedCard, PressableScale } from '../../components/Animated';
+import { AnimatedCard, PressableScale, ConfirmModal } from '../../components/Animated';
 
 export default function TicketDetailScreen({ route, navigation }) {
   const { colors, spacing, radius, shadow } = useTheme();
@@ -16,6 +16,7 @@ export default function TicketDetailScreen({ route, navigation }) {
   const { user } = useAuth();
   const { getTicket, updateTicket } = useTickets();
   const [note, setNote] = useState('');
+  const [confirmClose, setConfirmClose] = useState(false);
   const ticket = getTicket(ticketId);
 
   if (!ticket) return <View style={styles.center}><Text style={{ color: colors.text }}>Ticket not found.</Text></View>;
@@ -26,18 +27,7 @@ export default function TicketDetailScreen({ route, navigation }) {
     setNote('');
   };
 
-  const closeTicket = () => {
-    Alert.alert('Close Ticket', 'Mark this as resolved via phone/remote support?', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Close Ticket', style: 'destructive', onPress: () => {
-          updateTicket(ticketId, { status: 'CLOSED', closedBy: user.name },
-            { status: 'CLOSED', note: 'Closed by Support Hotline (phone/remote)', by: user.name, at: new Date().toISOString() });
-          navigation.goBack();
-        }
-      }
-    ]);
-  };
+  const closeTicket = () => setConfirmClose(true);
 
   return (
     <View style={styles.container}>
@@ -142,6 +132,21 @@ export default function TicketDetailScreen({ route, navigation }) {
         )}
         <View style={{ height: 40 }} />
       </ScrollView>
+
+      <ConfirmModal
+        visible={confirmClose}
+        title="Close Ticket"
+        message="Mark this as resolved via phone/remote support?"
+        confirmLabel="Close Ticket"
+        variant="danger"
+        onConfirm={() => {
+          setConfirmClose(false);
+          updateTicket(ticketId, { status: 'CLOSED', closedBy: user.name },
+            { status: 'CLOSED', note: 'Closed by Support Hotline (phone/remote)', by: user.name, at: new Date().toISOString() });
+          navigation.goBack();
+        }}
+        onCancel={() => setConfirmClose(false)}
+      />
     </View>
   );
 }

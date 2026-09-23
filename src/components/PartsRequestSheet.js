@@ -1,14 +1,13 @@
 /**
- * PartsRequestSheet — ES PRINT blurred bottom-sheet for parts requisition.
- * Matches mock: VAN & SITE INVENTORY badge, Assigned Work Order card,
- * part name input + quick pills, qty stepper, urgency picker,
- * delivery radio group, Submit button.
+ * PartsRequestSheet — ES PRINT parts requisition bottom sheet.
+ * Searchable dropdown list of parts, add multiple, submit.
  */
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   View, Text, StyleSheet, TextInput, TouchableOpacity,
-  ScrollView, Alert,
+  ScrollView, FlatList,
 } from 'react-native';
+import { SuccessModal } from './Animated';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
@@ -16,23 +15,59 @@ import { useTickets } from '../context/TicketContext';
 import BlurBottomSheet from './BlurBottomSheet';
 import { PressableScale } from './Animated';
 
-const QUICK_PARTS = [
-  'Pressure Transducer #PT-90',
-  'O-Ring Kit #SK-40',
-  '24V Contactor',
-  'Synthetic Oil 5L',
-];
-
-const URGENCY_OPTIONS = [
-  { value: 'same_day', label: '⚡ Same-Day Courier (2-3 hrs)' },
-  { value: 'emergency', label: '🚨 Emergency Line-Down' },
-  { value: 'standard', label: '📦 Standard (Tomorrow AM)' },
-];
-
-const DELIVERY_OPTIONS = [
-  { value: 'site', label: '📍 Direct to Site' },
-  { value: 'van', label: '🚐 Van #V-204 Restock' },
-  { value: 'depot', label: '🏢 Branch Pickup' },
+// ── Parts catalog (will be replaced by NetSuite API in the future) ──
+const PARTS_LIST = [
+  '3 FLAT CABLE', 'AIR FILTER', 'AERODEV', 'ANALOG DIGITAL HEATER',
+  'BEARING FOR TWO LEVEL SYNCROWHEEL', 'BRACKET PROTON', 'BRACKET XAAR 128',
+  'CAPACITOR', 'CARRIAGE BOARD V.1.2', 'CARRIAGE BELT', 'CARRIAGE BOARD V.1.2D',
+  'CARRIAGE BOARD V.1.3', 'CARRIAGE BOARD V.1.4', 'CARRIAGE BOARD V.1.5A',
+  'CARRIAGE BOARD V.1.6', 'CARRIAGE CHAIN', 'DC AIR PUMP', 'DC INK PUMP',
+  'DRYING FAN', 'ELECTROMAGNETIC VALVE (SOLENOID)', 'EMERGENCY STOP', 'EMI FILTER',
+  'ENCODER SENSOR', 'ENCODER STRIP/RASTER BAR', 'FAN SMALL', 'FIBER OPTIC BLACK',
+  'FIBER OPTIC BLUE', 'FIVE CABLE', 'FLEX CABLE KONIKA', 'FLEX CABLE OLD KONIKA',
+  'FLEX CABLE PROTONS', 'FLEX CABLE XAAR 128', 'FRONT TAKE UP ROLLER MOTOR GEAR',
+  'FUSE 10A', 'FUSE 20A', 'FUSE 2A', 'FUSE 3A', 'FUSE 5A',
+  'FUSE BOX (KLDM30-32)', 'FUSE BOX (RT18-32)', 'FUSE BOX (RT14-20)',
+  'FUSE BOX (RT28N-32) 500V', 'FUSE HOLDER', 'GREEN BUTTON', 'HEATER',
+  'HEATER BAND', 'HEATER BOARD', 'HOSE', 'HOSE CONNECTOR', 'HOSE CONNECTOR FULL SET',
+  'HOSE LID', 'INK BAG', 'INK FILTER', 'INK PUMP WITH INK BAG', 'INK SUPPLY CABLE',
+  'INTERFACE BOARD BLUE', 'INTERFACE BOARD GREEN', 'INTERFACE BOARD RED',
+  'INTERFACE BOARD XAAR', 'L BEARING', 'LEADSHINE SERVO MOTOR',
+  'LIMIT SWITCH 2 TERMINAL', 'LIMIT SWITCH 3 TERMINAL', 'LOCK FOR CARRIAGE BELT',
+  'LOCK FOR RING', 'LOCK FOR TENSION WHEEL', 'MAIN POWER BREAKER',
+  'MAIN POWER BREAKER BLUE', 'MEDIA SENSOR', 'MOTOR WITH GEAR', 'MEDIA CLIP',
+  'MEDIA CLIP XAAR', 'MEDIA LEVER', 'MEDIA TAKE UP SENSOR', 'PAPER ROLLER',
+  'PCI BOARD V.1.1A', 'PCI BOARD V.1.2', 'PCI BOARD V.1.1', 'PCI BOARD V.2.3',
+  'PCI CABLE XAAR', 'PITMAN SERVO MOTOR', 'POWER ADAPTOR', 'POWER CONVERTER',
+  'POWER CORD', 'POWER SUPPLY A-100-36V', 'POWER SUPPLY A-100-35V',
+  'POWER SUPPLY A-120-36V', 'POWER SUPPLY A-250-24V', 'POWER SUPPLY A-250-30V',
+  'POWER SUPPLY A-300-28V', 'POWER SUPPLY A-35-12V', 'POWER SUPPLY A-400-24V',
+  'POWER SUPPLY A-400-36V', 'POWER SUPPLY A-70-24V', 'POWER SUPPLY S-120-24',
+  'PRESS WHEEL', 'PRESS WHEEL XAAR 128', 'PULLEY', 'PURGING BUTTON BLACK',
+  'PURGING BUTTON CYAN', 'PURGING BUTTON MAGENTA', 'PURGING BUTTON SOLVENT',
+  'PURGING BUTTON GREEN', 'PURGING BUTTON YELLOW', 'PURGING BUTTON WHITE',
+  'PURGING BUTTON BLACK 6PINS', 'PURGING BUTTON MAGENTA 6PINS',
+  'PURGING BUTTON CYAN 6PINS', 'PURGING BUTTON YELLOW 6PINS',
+  'RED BUTTON', 'ROLLER ASSEMBLY', 'ROLLER HOLDER A&B', 'SERVO BOARD V.1.2',
+  'SERVO DRIVER ACS606', 'SERVO DRIVER DCS810', 'SERVO DRIVER DB810A',
+  'SERVO DRIVER DC810SE', 'SERVO MOTOR 57BL180', 'SERVO DRIVER DB810',
+  'SERVO MOTOR WITH SERVO DRIVER', 'SLIDING PLATE', 'SOFT TUBE WITH CONNECTOR',
+  'SOLE PLATE PROTON', 'SOLE PLATE XAAR', 'SOLENOID', 'SOLID STATE RELAY',
+  'SOLID STATE RELAY (FOTEK)', 'SOLID STATE RELAY (IMAGER)', 'STOPPER',
+  'SUBTANK 4 HOLES', 'SUBTANK 6 HOLES', 'SUBTANK BLACK', 'SWITCH 3 TERMINAL',
+  'SWITCH FOR DRYING FAN', 'TAKE UP HOLDER A&B', 'TAKE UP MOTOR', 'TAKE UP ROLLER',
+  'TENSIONING PULLEY', 'TENSIONING PULLEY SMALL', 'TENSIONING PULLEY BIG',
+  'THERMAL PROTECTOR', 'THERMO COUPLES', 'TWO LEVEL SYNCROWHEEL',
+  'UMC BOARD V.1.4', 'UMC BOARD V.1.4B', 'UMC BOARD V.1.4D', 'UMC BOARD V.1.9',
+  'UMC BOARD WITH DONGLE', 'MYJET PARTS - UMC BOARD V.1.4E (Blue or Green)',
+  'MYJET PARTS GEAR SERVO MOTOR X', 'MYJET PARTS - DIODE', 'MYJET PARTS - GRITTER RODS',
+  'VACUUM RELAY', 'VACUUM SUCTION', 'VACUUM FAN', 'WIRE CONNECTING ROW',
+  'WIRE FOR HEATER', 'X AXIS BELT 320', 'X AXIS BELT 376', 'Y AXIS BELT',
+  'PHOTO PRINT (GETHRAY)', 'C-LOCK', 'SPRING',
+  'SOLVENT DISPENSER (SPARE-NON MOVING)', 'GEAR SERVO MOTOR Y',
+  'FRONT TAKE UP ROLLER MOTOR GEAR SMALL', 'FRONT TAKE UP ROLLER MOTOR GEAR MEDIUM',
+  'FRONT TAKE UP ROLLER MOTOR GEAR BIG', 'FRONT TAKE UP ROLLER',
+  'SENSOR FOR HEATER BOARD SET',
 ];
 
 export default function PartsRequestSheet({ visible, ticket, onClose }) {
@@ -40,53 +75,98 @@ export default function PartsRequestSheet({ visible, ticket, onClose }) {
   const { user } = useAuth();
   const { addPartsRequest } = useTickets();
 
-  const [partName, setPartName] = useState('');
-  const [qty, setQty] = useState(1);
-  const [urgency, setUrgency] = useState('same_day');
-  const [showUrgency, setShowUrgency] = useState(false);
-  const [delivery, setDelivery] = useState('site');
+  const [search, setSearch] = useState('');
+  const [showDropdown, setShowDropdown] = useState(false);
+  const [selectedParts, setSelectedParts] = useState([]); // [{ name, qty }]
   const [submitting, setSubmitting] = useState(false);
+  const [successModal, setSuccessModal] = useState({ visible: false, message: '', isWarning: false });
 
   if (!ticket) return null;
 
-  // ── colours ──────────────────────────────────────────────────
-  const sheetBg = isDark ? '#141F33' : '#F0F4FF';
-  const cardBg  = isDark ? '#1A2640' : '#E2EAF8';
-  const inputBg = isDark ? '#0D1829' : '#DDEAF8';
-  const border  = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)';
-  const textMain= isDark ? '#F8FAFC' : '#0F172A';
-  const textMuted = isDark ? '#94A3B8' : '#64748B';
-  const blue    = '#3B82F6';
-  const blueTxt = '#60A5FA';
-  const blueBg  = isDark ? 'rgba(59,130,246,0.15)' : 'rgba(59,130,246,0.1)';
-  const radioOff= isDark ? 'rgba(255,255,255,0.15)' : 'rgba(0,0,0,0.12)';
+  // colours
+  const sheetBg  = isDark ? '#141F33' : '#F0F4FF';
+  const cardBg   = isDark ? '#1A2640' : '#E2EAF8';
+  const inputBg  = isDark ? '#0D1829' : '#DDEAF8';
+  const border   = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)';
+  const textMain = isDark ? '#F8FAFC' : '#0F172A';
+  const textMuted= isDark ? '#94A3B8' : '#64748B';
+  const blue     = '#3B82F6';
+  const blueTxt  = '#60A5FA';
+  const blueBg   = isDark ? 'rgba(59,130,246,0.15)' : 'rgba(59,130,246,0.1)';
+  const dropBg   = isDark ? '#0F1D30' : '#E8F0FC';
 
-  const selectedUrgencyLabel = URGENCY_OPTIONS.find(o => o.value === urgency)?.label ?? '';
+  // Filtered list based on search
+  const filtered = useMemo(() => {
+    if (!search.trim()) return PARTS_LIST.slice(0, 30); // show first 30 when empty
+    return PARTS_LIST.filter(p =>
+      p.toLowerCase().includes(search.toLowerCase())
+    ).slice(0, 40);
+  }, [search]);
+
+  const addPart = (name) => {
+    const existing = selectedParts.find(p => p.name === name);
+    if (existing) {
+      // increment qty if already added
+      setSelectedParts(prev => prev.map(p => p.name === name ? { ...p, qty: p.qty + 1 } : p));
+    } else {
+      setSelectedParts(prev => [...prev, { name, qty: 1 }]);
+    }
+    setSearch('');
+    setShowDropdown(false);
+  };
+
+  const removePart = (name) => {
+    setSelectedParts(prev => prev.filter(p => p.name !== name));
+  };
+
+  const updateQty = (name, delta) => {
+    setSelectedParts(prev => prev.map(p => {
+      if (p.name !== name) return p;
+      const next = p.qty + delta;
+      return next < 1 ? null : { ...p, qty: next };
+    }).filter(Boolean));
+  };
+
+  const reset = () => {
+    setSearch('');
+    setShowDropdown(false);
+    setSelectedParts([]);
+    setSubmitting(false);
+    setSuccessModal({ visible: false, message: '', isWarning: false });
+  };
 
   const submit = () => {
-    if (!partName.trim()) { Alert.alert('Required', 'Please enter a part name or SKU.'); return; }
+    if (selectedParts.length === 0) {
+      setSuccessModal({ visible: true, message: '', isWarning: true });
+      return;
+    }
     setSubmitting(true);
     const req = {
       id: `pr_${Date.now()}`,
-      parts: [{ code: partName.trim(), name: partName.trim(), qty }],
-      reason: `Urgency: ${urgency}, Delivery: ${delivery}`,
+      parts: selectedParts.map(p => ({ code: p.name, name: p.name, qty: p.qty })),
+      reason: '',
       requestedBy: user.name,
       requestedAt: new Date().toISOString(),
       status: 'PENDING',
     };
     addPartsRequest(ticket.id, req);
     setSubmitting(false);
-    setPartName(''); setQty(1); setUrgency('same_day'); setDelivery('site');
+    const names = selectedParts.map(p => `${p.name} x${p.qty}`).join('\n');
+    setSearch('');
+    setShowDropdown(false);
+    setSelectedParts([]);
     onClose();
-    Alert.alert('✅ Submitted', `Parts requisition for "${req.parts[0].name}" has been submitted.`);
+    setSuccessModal({ visible: true, message: names });
   };
 
   return (
-    <BlurBottomSheet visible={visible} onClose={onClose} maxHeight={0.92}>
+    <>
+    <BlurBottomSheet visible={visible} onClose={() => { reset(); onClose(); }} maxHeight={0.92}>
       <ScrollView
         contentContainerStyle={styles.scroll}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
+        nestedScrollEnabled
       >
         {/* Header */}
         <View style={styles.header}>
@@ -97,124 +177,150 @@ export default function PartsRequestSheet({ visible, ticket, onClose }) {
             <Text style={[styles.title, { color: textMain }]}>Requisition of Parts</Text>
             <Text style={[styles.subtitle, { color: textMuted }]}>Dispatched via Central Parts Depot</Text>
           </View>
-          <TouchableOpacity onPress={onClose} style={[styles.closeBtn, { backgroundColor: isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.07)' }]}>
+          <TouchableOpacity
+            onPress={() => { reset(); onClose(); }}
+            style={[styles.closeBtn, { backgroundColor: isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.07)' }]}
+          >
             <Ionicons name="close" size={18} color={textMuted} />
           </TouchableOpacity>
         </View>
 
-        {/* Assigned Work Order card (blue left border) */}
+        {/* Work Order */}
         <View style={[styles.woCard, { backgroundColor: cardBg, borderColor: 'rgba(59,130,246,0.45)' }]}>
           <Text style={[styles.cardTitle, { color: blueTxt }]}>ASSIGNED WORK ORDER</Text>
           <InfoRow label="Ticket" value={`${ticket.ticketNo} • ${ticket.clientName}`} textMain={textMain} textMuted={textMuted} />
-          <InfoRow label="Site" value={ticket.clientAddress || ticket.clientName} textMain={textMain} textMuted={textMuted} last />
+          <InfoRow label="Site"   value={ticket.clientAddress || ticket.clientName}   textMain={textMain} textMuted={textMuted} last />
         </View>
 
-        {/* Part Name / SKU */}
-        <Text style={[styles.fieldLabel, { color: textMain }]}>Part Name / Item SKU</Text>
-        <View style={[styles.inputBox, { backgroundColor: inputBg, borderColor: border }]}>
-          <TextInput
-            value={partName}
-            onChangeText={setPartName}
-            placeholder="e.g. Pressure Transducer #PT-90"
-            placeholderTextColor={textMuted}
-            style={[styles.input, { color: textMain }]}
-          />
-        </View>
-
-        {/* Quick pills */}
-        <View style={styles.pillsRow}>
-          {QUICK_PARTS.map(p => (
-            <TouchableOpacity
-              key={p}
-              onPress={() => setPartName(p)}
-              style={[styles.quickPill, { backgroundColor: cardBg, borderColor: border }]}
-              activeOpacity={0.75}
-            >
-              <Text style={[styles.quickPillText, { color: textMuted }]} numberOfLines={1}>{p}</Text>
-            </TouchableOpacity>
-          ))}
-        </View>
-
-        {/* Quantity + Urgency row */}
-        <View style={styles.twoCol}>
-          {/* Quantity stepper */}
-          <View style={{ flex: 1 }}>
-            <Text style={[styles.fieldLabel, { color: textMain }]}>Quantity</Text>
-            <View style={[styles.stepper, { backgroundColor: cardBg, borderColor: border }]}>
-              <TouchableOpacity onPress={() => setQty(q => Math.max(1, q - 1))} style={styles.stepBtn} activeOpacity={0.7}>
-                <Text style={[styles.stepBtnText, { color: blueTxt }]}>−</Text>
+        {/* Search / Dropdown */}
+        <Text style={[styles.fieldLabel, { color: textMain }]}>Search Part Name</Text>
+        <View style={{ zIndex: 99 }}>
+          <View style={[styles.searchBox, { backgroundColor: inputBg, borderColor: showDropdown ? blue : border }]}>
+            <Ionicons name="search-outline" size={18} color={textMuted} />
+            <TextInput
+              value={search}
+              onChangeText={v => { setSearch(v); setShowDropdown(true); }}
+              onFocus={() => setShowDropdown(true)}
+              placeholder="Type to search parts..."
+              placeholderTextColor={textMuted}
+              style={[styles.searchInput, { color: textMain }]}
+            />
+            {search.length > 0 && (
+              <TouchableOpacity onPress={() => { setSearch(''); setShowDropdown(true); }}>
+                <Ionicons name="close-circle" size={18} color={textMuted} />
               </TouchableOpacity>
-              <Text style={[styles.qtyText, { color: textMain }]}>{qty}</Text>
-              <TouchableOpacity onPress={() => setQty(q => q + 1)} style={styles.stepBtn} activeOpacity={0.7}>
-                <Text style={[styles.stepBtnText, { color: blueTxt }]}>+</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-
-          {/* Urgency dropdown */}
-          <View style={{ flex: 1.4 }}>
-            <Text style={[styles.fieldLabel, { color: textMain }]}>Urgency</Text>
-            <TouchableOpacity
-              onPress={() => setShowUrgency(v => !v)}
-              style={[styles.dropdown, { backgroundColor: cardBg, borderColor: border }]}
-              activeOpacity={0.8}
-            >
-              <Text style={[styles.dropdownText, { color: textMain }]} numberOfLines={1}>{selectedUrgencyLabel}</Text>
-              <Ionicons name={showUrgency ? 'chevron-up' : 'chevron-down'} size={16} color={textMuted} />
-            </TouchableOpacity>
-            {showUrgency && (
-              <View style={[styles.dropdownMenu, { backgroundColor: cardBg, borderColor: border }]}>
-                {URGENCY_OPTIONS.map(o => (
-                  <TouchableOpacity
-                    key={o.value}
-                    onPress={() => { setUrgency(o.value); setShowUrgency(false); }}
-                    style={[styles.dropdownItem, urgency === o.value && { backgroundColor: blueBg }]}
-                  >
-                    <Text style={[styles.dropdownItemText, { color: textMain }, urgency === o.value && { color: blueTxt, fontWeight: '700' }]}>{o.label}</Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
             )}
           </View>
+
+          {/* Dropdown list */}
+          {showDropdown && (
+            <View style={[styles.dropdown, { backgroundColor: dropBg, borderColor: border }]}>
+              <ScrollView nestedScrollEnabled style={{ maxHeight: 220 }} keyboardShouldPersistTaps="handled">
+                {filtered.length === 0 ? (
+                  <Text style={[styles.noResult, { color: textMuted }]}>No parts found</Text>
+                ) : filtered.map((part, i) => {
+                  const alreadyAdded = selectedParts.some(p => p.name === part);
+                  return (
+                    <TouchableOpacity
+                      key={i}
+                      style={[
+                        styles.dropdownItem,
+                        { borderBottomColor: border },
+                        alreadyAdded && { backgroundColor: blueBg },
+                      ]}
+                      onPress={() => addPart(part)}
+                      activeOpacity={0.75}
+                    >
+                      <Text style={[styles.dropdownItemText, { color: alreadyAdded ? blueTxt : textMain }]} numberOfLines={1}>
+                        {part}
+                      </Text>
+                      {alreadyAdded
+                        ? <Ionicons name="checkmark-circle" size={16} color={blueTxt} />
+                        : <Ionicons name="add-circle-outline" size={16} color={textMuted} />
+                      }
+                    </TouchableOpacity>
+                  );
+                })}
+              </ScrollView>
+              <TouchableOpacity
+                style={[styles.closeDropdown, { borderTopColor: border }]}
+                onPress={() => setShowDropdown(false)}
+              >
+                <Text style={[styles.closeDropdownText, { color: textMuted }]}>Close</Text>
+              </TouchableOpacity>
+            </View>
+          )}
         </View>
 
-        {/* Delivery Destination */}
-        <Text style={[styles.fieldLabel, { color: textMain, marginTop: 4 }]}>Delivery Destination</Text>
-        {DELIVERY_OPTIONS.map(o => {
-          const active = delivery === o.value;
-          return (
-            <TouchableOpacity
-              key={o.value}
-              onPress={() => setDelivery(o.value)}
-              style={[
-                styles.radioRow,
-                {
-                  backgroundColor: active ? (isDark ? 'rgba(59,130,246,0.12)' : 'rgba(59,130,246,0.08)') : cardBg,
-                  borderColor: active ? 'rgba(59,130,246,0.5)' : border,
-                },
-              ]}
-              activeOpacity={0.75}
-            >
-              <View style={[styles.radioCircle, { borderColor: active ? blue : radioOff }]}>
-                {active && <View style={styles.radioDot} />}
-              </View>
-              <Text style={[styles.radioText, { color: active ? textMain : textMuted, fontWeight: active ? '600' : '400' }]}>{o.label}</Text>
-            </TouchableOpacity>
-          );
-        })}
+        {/* Parts Added List */}
+        {selectedParts.length > 0 && (
+          <>
+            <Text style={[styles.fieldLabel, { color: textMain, marginTop: 20 }]}>
+              Parts Added ({selectedParts.length})
+            </Text>
+            <View style={[styles.partsCard, { backgroundColor: cardBg, borderColor: border }]}>
+              {selectedParts.map((part, i) => (
+                <View
+                  key={part.name}
+                  style={[
+                    styles.partRow,
+                    i < selectedParts.length - 1 && { borderBottomWidth: 1, borderBottomColor: border },
+                  ]}
+                >
+                  {/* Part name */}
+                  <View style={{ flex: 1, marginRight: 8 }}>
+                    <Text style={[styles.partName, { color: textMain }]} numberOfLines={2}>
+                      {part.name}
+                    </Text>
+                  </View>
+
+                  {/* Qty stepper */}
+                  <View style={[styles.stepper, { backgroundColor: inputBg, borderColor: border }]}>
+                    <TouchableOpacity onPress={() => updateQty(part.name, -1)} style={styles.stepBtn} activeOpacity={0.7}>
+                      <Text style={[styles.stepBtnText, { color: blueTxt }]}>−</Text>
+                    </TouchableOpacity>
+                    <Text style={[styles.qtyText, { color: textMain }]}>{part.qty}</Text>
+                    <TouchableOpacity onPress={() => updateQty(part.name, 1)} style={styles.stepBtn} activeOpacity={0.7}>
+                      <Text style={[styles.stepBtnText, { color: blueTxt }]}>+</Text>
+                    </TouchableOpacity>
+                  </View>
+
+                  {/* Remove */}
+                  <TouchableOpacity onPress={() => removePart(part.name)} style={styles.removeBtn} activeOpacity={0.75}>
+                    <Ionicons name="trash-outline" size={16} color="#F87171" />
+                  </TouchableOpacity>
+                </View>
+              ))}
+            </View>
+          </>
+        )}
 
         {/* Submit */}
         <PressableScale
-          style={[styles.submitBtn, submitting && { opacity: 0.7 }]}
+          style={[styles.submitBtn, (submitting || selectedParts.length === 0) && { opacity: 0.5 }]}
           onPress={submit}
-          disabled={submitting}
+          disabled={submitting || selectedParts.length === 0}
         >
-          <Text style={styles.submitBtnText}>Submit Parts Requisition</Text>
+          <Ionicons name="send-outline" size={18} color="#fff" />
+          <Text style={styles.submitBtnText}>
+            {selectedParts.length === 0
+              ? 'Add Parts to Submit'
+              : `Submit ${selectedParts.length} Part${selectedParts.length > 1 ? 's' : ''}`}
+          </Text>
         </PressableScale>
 
         <View style={{ height: 32 }} />
       </ScrollView>
     </BlurBottomSheet>
+
+    <SuccessModal
+      visible={successModal.visible}
+      title={successModal.isWarning ? 'Required' : 'Parts Submitted'}
+      message={successModal.isWarning ? 'Please add at least one part.' : `Parts requisition submitted:\n${successModal.message}`}
+      onClose={() => setSuccessModal({ visible: false, message: '', isWarning: false })}
+      variant={successModal.isWarning ? 'warning' : 'success'}
+    />
+    </>
   );
 }
 
@@ -229,37 +335,43 @@ function InfoRow({ label, value, textMain, textMuted, last }) {
 
 const styles = StyleSheet.create({
   scroll: { paddingHorizontal: 20, paddingTop: 8, paddingBottom: 20 },
+
   header: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 16, gap: 12 },
   badge: { alignSelf: 'flex-start', borderWidth: 1, borderRadius: 6, paddingHorizontal: 10, paddingVertical: 4 },
   badgeText: { fontSize: 10, fontWeight: '800', letterSpacing: 0.7 },
   title: { fontSize: 22, fontWeight: '800' },
   subtitle: { fontSize: 12, fontStyle: 'italic' },
   closeBtn: { width: 34, height: 34, borderRadius: 17, justifyContent: 'center', alignItems: 'center', marginTop: 2 },
+
   woCard: { borderRadius: 12, padding: 14, marginBottom: 16, borderWidth: 1, borderLeftWidth: 3 },
   cardTitle: { fontSize: 11, fontWeight: '800', letterSpacing: 0.7, marginBottom: 10 },
   infoRow: { flexDirection: 'row', gap: 8, paddingVertical: 6, alignItems: 'flex-start' },
   infoLabel: { fontSize: 13, fontWeight: '600', width: 52 },
   infoValue: { fontSize: 13, flex: 1, lineHeight: 18 },
-  fieldLabel: { fontSize: 14, fontWeight: '700', marginBottom: 8, marginTop: 12 },
-  inputBox: { borderRadius: 12, borderWidth: 1, paddingHorizontal: 16, paddingVertical: 2, marginBottom: 10 },
-  input: { fontSize: 15, paddingVertical: 12 },
-  pillsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 4 },
-  quickPill: { borderRadius: 999, borderWidth: 1, paddingHorizontal: 12, paddingVertical: 7 },
-  quickPillText: { fontSize: 12, fontWeight: '500' },
-  twoCol: { flexDirection: 'row', gap: 12, alignItems: 'flex-start', marginTop: 4 },
-  stepper: { flexDirection: 'row', alignItems: 'center', borderRadius: 12, borderWidth: 1, overflow: 'hidden' },
-  stepBtn: { width: 42, height: 48, justifyContent: 'center', alignItems: 'center' },
-  stepBtnText: { fontSize: 22, fontWeight: '700', lineHeight: 26 },
-  qtyText: { flex: 1, textAlign: 'center', fontSize: 18, fontWeight: '800' },
-  dropdown: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderRadius: 12, borderWidth: 1, paddingHorizontal: 12, paddingVertical: 13, gap: 8 },
-  dropdownText: { fontSize: 13, flex: 1 },
-  dropdownMenu: { position: 'absolute', top: 52, left: 0, right: 0, zIndex: 99, borderRadius: 12, borderWidth: 1, overflow: 'hidden' },
-  dropdownItem: { paddingHorizontal: 14, paddingVertical: 12 },
-  dropdownItemText: { fontSize: 13 },
-  radioRow: { flexDirection: 'row', alignItems: 'center', gap: 14, borderRadius: 12, borderWidth: 1, paddingHorizontal: 14, paddingVertical: 14, marginBottom: 10 },
-  radioCircle: { width: 20, height: 20, borderRadius: 10, borderWidth: 2, justifyContent: 'center', alignItems: 'center' },
-  radioDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: '#3B82F6' },
-  radioText: { fontSize: 14 },
-  submitBtn: { backgroundColor: '#3B82F6', borderRadius: 14, paddingVertical: 17, alignItems: 'center', marginTop: 16 },
-  submitBtnText: { color: '#fff', fontSize: 16, fontWeight: '800', letterSpacing: 0.3 },
+
+  fieldLabel: { fontSize: 14, fontWeight: '700', marginBottom: 8 },
+
+  searchBox: { flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: 12, borderWidth: 1.5, paddingHorizontal: 14, paddingVertical: 2 },
+  searchInput: { flex: 1, fontSize: 15, paddingVertical: 12 },
+
+  dropdown: { borderRadius: 12, borderWidth: 1, marginTop: 4, overflow: 'hidden' },
+  dropdownItem: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 14, paddingVertical: 13, borderBottomWidth: 1 },
+  dropdownItemText: { fontSize: 13, flex: 1, marginRight: 8 },
+  noResult: { padding: 16, textAlign: 'center', fontSize: 13 },
+  closeDropdown: { paddingVertical: 12, alignItems: 'center', borderTopWidth: 1 },
+  closeDropdownText: { fontSize: 13, fontWeight: '600' },
+
+  partsCard: { borderRadius: 12, borderWidth: 1, overflow: 'hidden', marginBottom: 4 },
+  partRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingVertical: 12, gap: 8 },
+  partName: { fontSize: 13, fontWeight: '600', lineHeight: 18 },
+
+  stepper: { flexDirection: 'row', alignItems: 'center', borderRadius: 10, borderWidth: 1, overflow: 'hidden' },
+  stepBtn: { width: 34, height: 36, justifyContent: 'center', alignItems: 'center' },
+  stepBtnText: { fontSize: 20, fontWeight: '700', lineHeight: 24 },
+  qtyText: { width: 30, textAlign: 'center', fontSize: 15, fontWeight: '800' },
+
+  removeBtn: { width: 32, height: 32, justifyContent: 'center', alignItems: 'center' },
+
+  submitBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: '#3B82F6', borderRadius: 14, paddingVertical: 17, marginTop: 16 },
+  submitBtnText: { color: '#fff', fontSize: 15, fontWeight: '800', letterSpacing: 0.3 },
 });
