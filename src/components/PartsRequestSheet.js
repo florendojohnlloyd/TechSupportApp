@@ -77,7 +77,7 @@ export default function PartsRequestSheet({ visible, ticket, onClose }) {
 
   const [search, setSearch] = useState('');
   const [showDropdown, setShowDropdown] = useState(false);
-  const [selectedParts, setSelectedParts] = useState([]); // [{ name, qty }]
+  const [selectedParts, setSelectedParts] = useState([]); // [{ name, qty, usedOnSite }]
   const [submitting, setSubmitting] = useState(false);
   const [successModal, setSuccessModal] = useState({ visible: false, message: '', isWarning: false });
 
@@ -106,10 +106,9 @@ export default function PartsRequestSheet({ visible, ticket, onClose }) {
   const addPart = (name) => {
     const existing = selectedParts.find(p => p.name === name);
     if (existing) {
-      // increment qty if already added
       setSelectedParts(prev => prev.map(p => p.name === name ? { ...p, qty: p.qty + 1 } : p));
     } else {
-      setSelectedParts(prev => [...prev, { name, qty: 1 }]);
+      setSelectedParts(prev => [...prev, { name, qty: 1, usedOnSite: false }]);
     }
     setSearch('');
     setShowDropdown(false);
@@ -125,6 +124,12 @@ export default function PartsRequestSheet({ visible, ticket, onClose }) {
       const next = p.qty + delta;
       return next < 1 ? null : { ...p, qty: next };
     }).filter(Boolean));
+  };
+
+  const toggleUsed = (name) => {
+    setSelectedParts(prev => prev.map(p =>
+      p.name === name ? { ...p, usedOnSite: !p.usedOnSite } : p
+    ));
   };
 
   const reset = () => {
@@ -143,7 +148,7 @@ export default function PartsRequestSheet({ visible, ticket, onClose }) {
     setSubmitting(true);
     const req = {
       id: `pr_${Date.now()}`,
-      parts: selectedParts.map(p => ({ code: p.name, name: p.name, qty: p.qty })),
+      parts: selectedParts.map(p => ({ code: p.name, name: p.name, qty: p.qty, usedOnSite: p.usedOnSite })),
       reason: '',
       requestedBy: user.name,
       requestedAt: new Date().toISOString(),

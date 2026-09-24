@@ -143,7 +143,7 @@ export const TicketProvider = ({ children }) => {
         ...t,
         ...updates,
         updatedAt: new Date(),
-        history: [...(t.history || []), historyEntry],
+        history: historyEntry ? [...(t.history || []), historyEntry] : (t.history || []),
       };
     }));
   };

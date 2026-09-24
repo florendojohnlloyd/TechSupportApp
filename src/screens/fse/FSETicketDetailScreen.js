@@ -13,6 +13,8 @@ import { getStatusColor, getStatusBg, getStatusLabel } from '../../utils/ticketU
 import { AnimatedCard, PressableScale, ConfirmModal, SuccessModal } from '../../components/Animated';
 import PartsRequestSheet from '../../components/PartsRequestSheet';
 import BudgetRequestSheet from '../../components/BudgetRequestSheet';
+import ServiceFeeModal from '../../components/ServiceFeeModal';
+import ServiceSummarySheet from '../../components/ServiceSummarySheet';
 
 export default function FSETicketDetailScreen({ route, navigation }) {
   const { colors, spacing, radius, shadow, isDark } = useTheme();
@@ -36,6 +38,13 @@ export default function FSETicketDetailScreen({ route, navigation }) {
   const [showPartsModal, setShowPartsModal] = useState(false);
   const [showBudgetModal, setShowBudgetModal] = useState(false);
 
+  // Service fee + signature flow
+  const [showServiceFee, setShowServiceFee] = useState(false);
+  const [pendingArrivalData, setPendingArrivalData] = useState(null); // { locationStr }
+
+  // Summary sheet
+  const [showSummary, setShowSummary] = useState(false);
+
   const ticket = getTicket(ticketId);
 
   if (!ticket) return <View style={styles.center}><Text style={{ color: colors.text }}>Ticket not found.</Text></View>;
@@ -57,9 +66,21 @@ export default function FSETicketDetailScreen({ route, navigation }) {
           longitude: loc.coords.longitude,
         });
         if (address) {
-          locationStr = [address.street, address.city, address.region].filter(Boolean).join(', ');
+          // Build readable location — try multiple field combinations
+          const parts = [
+            address.name,
+            address.street,
+            address.district,
+            address.city || address.subregion,
+            address.region,
+          ].filter(Boolean);
+          // Deduplicate consecutive identical parts
+          const unique = parts.filter((p, i) => p !== parts[i - 1]);
+          locationStr = unique.length > 0
+            ? unique.slice(0, 4).join(', ')
+            : address.formattedAddress || 'Unknown location';
         } else {
-          locationStr = `${loc.coords.latitude.toFixed(5)}, ${loc.coords.longitude.toFixed(5)}`;
+          locationStr = 'Location captured (address unavailable)';
         }
       }
     } catch (e) {
@@ -109,11 +130,24 @@ export default function FSETicketDetailScreen({ route, navigation }) {
       confirmLabel: 'Confirm',
       onConfirm: () => {
         closeModal();
-        update('ONSITE', `${user.name} arrived at client site`, {
-          arrivalLocation: locationStr,
-          arrivalAt: new Date().toISOString(),
-        });
+        // Store location and open service fee + signature flow
+        setPendingArrivalData({ locationStr });
+        setShowServiceFee(true);
       },
+    });
+  };
+
+  const handleServiceFeeConfirm = ({ serviceFee, feeType, signatureUri }) => {
+    setShowServiceFee(false);
+    if (!pendingArrivalData) return;
+    const { locationStr } = pendingArrivalData;
+    setPendingArrivalData(null);
+    update('ONSITE', `${user.name} arrived at client site`, {
+      arrivalLocation: locationStr,
+      arrivalAt: new Date().toISOString(),
+      serviceFee,
+      feeType,
+      signatureUri,
     });
   };
 
@@ -138,6 +172,8 @@ export default function FSETicketDetailScreen({ route, navigation }) {
           closedLocation: locationStr,
           closedAt: new Date().toISOString(),
         });
+        // Show summary sheet after closing
+        setTimeout(() => setShowSummary(true), 400);
       },
     });
   };
@@ -397,13 +433,43 @@ export default function FSETicketDetailScreen({ route, navigation }) {
               <Ionicons name="construct-outline" size={17} color={colors.warning} />
               <Text style={styles.cardTitle}>Parts Requests</Text>
             </View>
+            <Text style={[styles.reqHint, { color: colors.textMuted }]}>
+              Tap ☐ to mark parts actually used on-site
+            </Text>
             {ticket.partsRequests.map((req, i) => (
               <View key={req.id} style={[styles.reqItem, i < ticket.partsRequests.length - 1 && styles.reqItemBorder]}>
                 <View style={{ flex: 1 }}>
                   {req.parts.map(p => (
-                    <Text key={p.code} style={styles.reqPartRow}>
-                      <Text style={styles.reqPartCode}>{p.code}</Text> — {p.name} × {p.qty}
-                    </Text>
+                    <TouchableOpacity
+                      key={p.code}
+                      style={styles.reqPartCheckRow}
+                      activeOpacity={0.7}
+                      onPress={() => {
+                        const updatedReqs = ticket.partsRequests.map(r => {
+                          if (r.id !== req.id) return r;
+                          return {
+                            ...r,
+                            parts: r.parts.map(pt =>
+                              pt.code === p.code ? { ...pt, usedOnSite: !pt.usedOnSite } : pt
+                            ),
+                          };
+                        });
+                        updateTicket(ticketId, { partsRequests: updatedReqs }, null);
+                      }}
+                    >
+                      <View style={[
+                        styles.reqCheckBox,
+                        { borderColor: p.usedOnSite ? colors.success : colors.border },
+                        p.usedOnSite && { backgroundColor: colors.success },
+                      ]}>
+                        {p.usedOnSite && <Ionicons name="checkmark" size={11} color="#fff" />}
+                      </View>
+                      <Text style={[styles.reqPartRow, p.usedOnSite && { color: colors.success }]}>
+                        <Text style={styles.reqPartCode}>{p.name}</Text>
+                        {' '}× {p.qty}
+                        {p.usedOnSite ? '  ✓ used' : ''}
+                      </Text>
+                    </TouchableOpacity>
                   ))}
                   {req.reason ? <Text style={styles.reqReason}>"{req.reason}"</Text> : null}
                   <Text style={styles.reqMeta}>
@@ -481,6 +547,15 @@ export default function FSETicketDetailScreen({ route, navigation }) {
         {isClosed && ticket.closedLocation && (
           <InfoBanner styles={styles} icon="location" color={colors.info} bg={colors.infoBg} title="Closed at Location" text={ticket.closedLocation} />
         )}
+        {isClosed && (
+          <PressableScale
+            style={[styles.summaryBtn, { backgroundColor: 'rgba(59,130,246,0.12)', borderColor: 'rgba(59,130,246,0.35)' }]}
+            onPress={() => setShowSummary(true)}
+          >
+            <Ionicons name="document-text-outline" size={18} color={colors.info} />
+            <Text style={[styles.summaryBtnText, { color: colors.info }]}>View & Print Service Report</Text>
+          </PressableScale>
+        )}
 
         {/* ── Activity Timeline ── */}
         <Card styles={styles} colors={colors} icon="time-outline" title="Activity Timeline" accent={ACCENT}>
@@ -515,6 +590,20 @@ export default function FSETicketDetailScreen({ route, navigation }) {
         visible={showBudgetModal}
         ticket={ticket}
         onClose={() => setShowBudgetModal(false)}
+      />
+
+      {/* ─── Service Fee + Signature flow (triggered after arrival) ─── */}
+      <ServiceFeeModal
+        visible={showServiceFee}
+        onConfirm={handleServiceFeeConfirm}
+        onCancel={() => { setShowServiceFee(false); setPendingArrivalData(null); }}
+      />
+
+      {/* ─── Service Summary Sheet (shown after Mark as Done) ─── */}
+      <ServiceSummarySheet
+        visible={showSummary}
+        ticket={ticket}
+        onClose={() => setShowSummary(false)}
       />
 
       {/* ─── Confirm / Success modals ─── */}
@@ -727,7 +816,10 @@ const makeStyles = (colors, spacing, radius, shadow) => StyleSheet.create({
 
   reqItem: { paddingVertical: spacing.md, flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md },
   reqItemBorder: { borderBottomWidth: 1, borderBottomColor: colors.border },
-  reqPartRow: { fontSize: 13, color: colors.text, marginBottom: 2 },
+  reqHint: { fontSize: 11, marginBottom: 10, fontStyle: 'italic' },
+  reqPartCheckRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 5 },
+  reqCheckBox: { width: 20, height: 20, borderRadius: 5, borderWidth: 2, justifyContent: 'center', alignItems: 'center', flexShrink: 0 },
+  reqPartRow: { fontSize: 13, color: colors.text, flex: 1 },
   reqPartCode: { fontWeight: '700', color: colors.text },
   reqReason: { fontSize: 12, color: colors.textMuted, fontStyle: 'italic', marginTop: 4 },
   reqMeta: { fontSize: 11, color: colors.textLight, marginTop: 4 },
@@ -755,6 +847,13 @@ const makeStyles = (colors, spacing, radius, shadow) => StyleSheet.create({
   },
   bannerTitle: { fontSize: 13, fontWeight: '700', marginBottom: 2 },
   bannerText: { fontSize: 13, color: colors.text, lineHeight: 19 },
+
+  summaryBtn: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
+    gap: spacing.sm, borderRadius: radius.lg, paddingVertical: 15,
+    borderWidth: 1.5, marginBottom: spacing.md,
+  },
+  summaryBtnText: { fontSize: 14, fontWeight: '700' },
 
   timelineItem: { flexDirection: 'row', gap: spacing.md },
   timelineLeft: { alignItems: 'center', width: 12 },
