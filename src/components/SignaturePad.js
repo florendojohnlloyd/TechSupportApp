@@ -22,8 +22,10 @@ export default function SignaturePad({ visible, onConfirm, onCancel }) {
   const viewShotRef = useRef(null);
   const activeRef   = useRef('');
 
-  const bgColor    = isDark ? '#0F1D30' : '#F8FAFC';
-  const strokeColor = isDark ? '#FFFFFF' : '#0F172A';
+  // Always use a white background and dark stroke so the captured PNG
+  // is readable when embedded in the HTML print (white page).
+  const bgColor    = '#FFFFFF';
+  const strokeColor = '#0F172A';
   const borderColor = isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.12)';
   const textMain   = isDark ? '#F8FAFC' : '#0F172A';
   const textMuted  = isDark ? '#94A3B8' : '#64748B';
@@ -108,11 +110,11 @@ export default function SignaturePad({ visible, onConfirm, onCancel }) {
           {/* Canvas */}
           <ViewShot
             ref={viewShotRef}
-            options={{ format: 'png', quality: 0.9, result: 'data-uri' }}
+            options={{ format: 'png', quality: 1.0, result: 'data-uri' }}
             style={[styles.canvasWrap, { borderColor, backgroundColor: bgColor }]}
           >
             <View style={styles.canvas} {...panResponder.panHandlers}>
-              <Svg style={StyleSheet.absoluteFill}>
+              <Svg width="100%" height="100%" style={StyleSheet.absoluteFill}>
                 {paths.map((d, i) => (
                   <Path
                     key={i}
@@ -213,7 +215,7 @@ const styles = StyleSheet.create({
   },
   canvasWrap: {
     borderWidth: 1.5, borderRadius: 14,
-    overflow: 'hidden', height: 220,
+    height: 220,
   },
   canvas: { flex: 1 },
   placeholder: {

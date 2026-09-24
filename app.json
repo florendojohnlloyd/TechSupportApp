@@ -55,10 +55,10 @@
     },
     "extra": {
       "eas": {
-        "projectId": "063dce1f-3dd2-46e9-972d-081bb7a00a70"
+        "projectId": "7f00ed07-bc6a-41b3-817b-9982f47127b2"
       }
     },
-    "owner": "jaloy",
+    "owner": "jaloyflorendo",
     "runtimeVersion": {
       "policy": "appVersion"
     }
