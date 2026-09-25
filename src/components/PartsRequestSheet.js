@@ -83,6 +83,9 @@ export default function PartsRequestSheet({ visible, ticket, onClose }) {
 
   if (!ticket) return null;
 
+  // Flatten all previously submitted parts for reference
+  const existingParts = (ticket.partsRequests || []).flatMap(r => r.parts || []);
+
   // colours
   const sheetBg  = isDark ? '#141F33' : '#F0F4FF';
   const cardBg   = isDark ? '#1A2640' : '#E2EAF8';
@@ -197,6 +200,43 @@ export default function PartsRequestSheet({ visible, ticket, onClose }) {
           <InfoRow label="Site"   value={ticket.clientAddress || ticket.clientName}   textMain={textMain} textMuted={textMuted} last />
         </View>
 
+        {/* Previous Pending Requests */}
+        {(ticket.partsRequests || []).length > 0 && (
+          <>
+            <Text style={[styles.fieldLabel, { color: textMain }]}>
+              Pending Requests ({ticket.partsRequests.length})
+            </Text>
+            <View style={[styles.partsCard, { backgroundColor: cardBg, borderColor: 'rgba(245,158,11,0.4)', marginBottom: 16 }]}>
+              {ticket.partsRequests.map((req, ri) => (
+                <View key={req.id}>
+                  {req.parts.map((p, pi) => (
+                    <View
+                      key={p.code || p.name}
+                      style={[
+                        styles.partRow,
+                        (ri < ticket.partsRequests.length - 1 || pi < req.parts.length - 1) && {
+                          borderBottomWidth: 1, borderBottomColor: border,
+                        },
+                      ]}
+                    >
+                      <Ionicons name="time-outline" size={15} color="#F59E0B" style={{ marginRight: 2 }} />
+                      <View style={{ flex: 1 }}>
+                        <Text style={[styles.partName, { color: textMain }]} numberOfLines={2}>{p.name}</Text>
+                        <Text style={{ fontSize: 11, color: textMuted }}>
+                          {req.requestedBy} · qty {p.qty}
+                        </Text>
+                      </View>
+                      <View style={[styles.pendingPill, { backgroundColor: 'rgba(245,158,11,0.15)', borderColor: 'rgba(245,158,11,0.35)' }]}>
+                        <Text style={[styles.pendingPillText, { color: '#F59E0B' }]}>{req.status}</Text>
+                      </View>
+                    </View>
+                  ))}
+                </View>
+              ))}
+            </View>
+          </>
+        )}
+
         {/* Search / Dropdown */}
         <Text style={[styles.fieldLabel, { color: textMain }]}>Search Part Name</Text>
         <View style={{ zIndex: 99 }}>
@@ -225,6 +265,7 @@ export default function PartsRequestSheet({ visible, ticket, onClose }) {
                   <Text style={[styles.noResult, { color: textMuted }]}>No parts found</Text>
                 ) : filtered.map((part, i) => {
                   const alreadyAdded = selectedParts.some(p => p.name === part);
+                  const alreadyRequested = existingParts.some(p => p.name === part);
                   return (
                     <TouchableOpacity
                       key={i}
@@ -232,16 +273,28 @@ export default function PartsRequestSheet({ visible, ticket, onClose }) {
                         styles.dropdownItem,
                         { borderBottomColor: border },
                         alreadyAdded && { backgroundColor: blueBg },
+                        alreadyRequested && !alreadyAdded && { backgroundColor: isDark ? 'rgba(245,158,11,0.10)' : 'rgba(245,158,11,0.07)' },
                       ]}
                       onPress={() => addPart(part)}
                       activeOpacity={0.75}
                     >
-                      <Text style={[styles.dropdownItemText, { color: alreadyAdded ? blueTxt : textMain }]} numberOfLines={1}>
-                        {part}
-                      </Text>
+                      <View style={{ flex: 1 }}>
+                        <Text style={[styles.dropdownItemText, {
+                          color: alreadyAdded ? blueTxt : alreadyRequested ? '#F59E0B' : textMain,
+                        }]} numberOfLines={1}>
+                          {part}
+                        </Text>
+                        {alreadyRequested && (
+                          <Text style={{ fontSize: 10, color: '#F59E0B', fontWeight: '600', marginTop: 1 }}>
+                            Already in pending request
+                          </Text>
+                        )}
+                      </View>
                       {alreadyAdded
                         ? <Ionicons name="checkmark-circle" size={16} color={blueTxt} />
-                        : <Ionicons name="add-circle-outline" size={16} color={textMuted} />
+                        : alreadyRequested
+                          ? <Ionicons name="time-outline" size={16} color="#F59E0B" />
+                          : <Ionicons name="add-circle-outline" size={16} color={textMuted} />
                       }
                     </TouchableOpacity>
                   );
@@ -376,6 +429,9 @@ const styles = StyleSheet.create({
   qtyText: { width: 30, textAlign: 'center', fontSize: 15, fontWeight: '800' },
 
   removeBtn: { width: 32, height: 32, justifyContent: 'center', alignItems: 'center' },
+
+  pendingPill: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, borderWidth: 1, alignSelf: 'flex-start' },
+  pendingPillText: { fontSize: 9, fontWeight: '800', letterSpacing: 0.4 },
 
   submitBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: '#3B82F6', borderRadius: 14, paddingVertical: 17, marginTop: 16 },
   submitBtnText: { color: '#fff', fontSize: 15, fontWeight: '800', letterSpacing: 0.3 },

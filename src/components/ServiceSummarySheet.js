@@ -371,7 +371,7 @@ export default function ServiceSummarySheet({ visible, ticket, onClose, onSignat
               </TouchableOpacity>
             </View>
 
-            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
+            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll} style={{ flex: 1 }}>
 
               {/* Findings */}
               <SectionCard title="Service Findings" icon="document-text-outline" iconColor={blue} cardBg={cardBg} border={border} textMain={textMain}>
@@ -446,6 +446,40 @@ export default function ServiceSummarySheet({ visible, ticket, onClose, onSignat
                 <InfoLine label="Closed"     value={ticket.closedLocation || '—'}  textMain={textMain} textMuted={textMuted} last />
               </SectionCard>
 
+              {/* ── Client Signature (visible directly on summary) ── */}
+              <View style={[styles.sigCard, {
+                backgroundColor: cardBg,
+                borderColor: sigUri ? 'rgba(16,185,129,0.45)' : 'rgba(59,130,246,0.45)',
+              }]}>
+                <View style={styles.sigCardHeader}>
+                  <Ionicons name="create-outline" size={16} color={sigUri ? green : blue} />
+                  <Text style={[styles.sigCardTitle, { color: textMain }]}>Client Signature</Text>
+                  {sigUri && (
+                    <TouchableOpacity onPress={() => setShowSigPad(true)}>
+                      <Text style={[styles.reSignText, { color: blue }]}>Re-sign</Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
+
+                {sigUri ? (
+                  <View style={[styles.sigWrap, { borderColor: border, backgroundColor: '#fff' }]}>
+                    <Image source={{ uri: sigUri }} style={styles.sigImage} resizeMode="contain" />
+                  </View>
+                ) : (
+                  <TouchableOpacity
+                    style={[styles.signBtn, { backgroundColor: blue }]}
+                    onPress={() => setShowSigPad(true)}
+                    activeOpacity={0.85}
+                  >
+                    <Ionicons name="create-outline" size={18} color="#fff" />
+                    <Text style={styles.signBtnText}>Client Signs Here</Text>
+                  </TouchableOpacity>
+                )}
+                <Text style={[styles.sigCaption, { color: textMuted }]}>
+                  × Client acknowledges service completion
+                </Text>
+              </View>
+
               <View style={{ height: 16 }} />
             </ScrollView>
 
@@ -456,7 +490,7 @@ export default function ServiceSummarySheet({ visible, ticket, onClose, onSignat
               </TouchableOpacity>
               <TouchableOpacity style={styles.signPrintBtn} onPress={() => setShowPrintPreview(true)} activeOpacity={0.85}>
                 <Ionicons name="print-outline" size={18} color="#fff" />
-                <Text style={styles.signPrintBtnText}>Sign &amp; Print</Text>
+                <Text style={styles.signPrintBtnText}>Print Preview</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -514,7 +548,7 @@ const sStyles = StyleSheet.create({
 
 const styles = StyleSheet.create({
   overlay:  { flex: 1, backgroundColor: 'rgba(0,0,0,0.65)', justifyContent: 'flex-end' },
-  sheet:    { borderTopLeftRadius: 28, borderTopRightRadius: 28, maxHeight: '94%', paddingTop: 12 },
+  sheet:    { borderTopLeftRadius: 28, borderTopRightRadius: 28, flex: 1, maxHeight: '94%', paddingTop: 12 },
   handle:   { width: 40, height: 4, borderRadius: 2, alignSelf: 'center', marginBottom: 16 },
   topRow:   { flexDirection: 'row', alignItems: 'flex-start', paddingHorizontal: 20, marginBottom: 14, gap: 12 },
   doneBadge:     { flexDirection: 'row', alignItems: 'center', gap: 5, alignSelf: 'flex-start', borderWidth: 1, borderRadius: 6, paddingHorizontal: 10, paddingVertical: 4, marginBottom: 6 },
@@ -543,4 +577,14 @@ const styles = StyleSheet.create({
   doneBtnText:   { fontSize: 13, fontWeight: '700' },
   signPrintBtn:  { flex: 2, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: '#3B82F6', borderRadius: 12, paddingVertical: 14 },
   signPrintBtnText: { color: '#fff', fontSize: 14, fontWeight: '800' },
+  // Signature card (on main summary sheet)
+  sigCard:       { borderWidth: 1.5, borderRadius: 14, padding: 14, marginBottom: 12 },
+  sigCardHeader: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 12 },
+  sigCardTitle:  { fontSize: 14, fontWeight: '700', flex: 1 },
+  reSignText:    { fontSize: 12, fontWeight: '700' },
+  sigWrap:       { borderWidth: 1, borderRadius: 10, overflow: 'hidden', marginBottom: 8 },
+  sigImage:      { width: '100%', height: 150 },
+  signBtn:       { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: 12, paddingVertical: 16, marginBottom: 8 },
+  signBtnText:   { color: '#fff', fontSize: 15, fontWeight: '800' },
+  sigCaption:    { fontSize: 11 },
 });
