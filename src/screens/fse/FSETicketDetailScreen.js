@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity,
-  ActivityIndicator
+  TextInput, ActivityIndicator
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -494,6 +494,25 @@ export default function FSETicketDetailScreen({ route, navigation }) {
                 <View style={[styles.reqStatusPill, { backgroundColor: colors.infoBg }]}>
                   <Text style={[styles.reqStatusText, { color: colors.info }]}>{req.status}</Text>
                 </View>
+              </View>
+            ))}
+          </View>
+        )}
+
+        {/* ── Backup Parts from Checklist ── */}
+        {(ticket.backupParts || []).length > 0 && (
+          <View style={styles.card}>
+            <View style={styles.cardHeader}>
+              <Ionicons name="archive-outline" size={17} color={colors.warning} />
+              <Text style={styles.cardTitle}>Backup Parts Brought</Text>
+            </View>
+            {ticket.backupParts.map((p, i) => (
+              <View key={p.code} style={[styles.row, i < ticket.backupParts.length - 1 && styles.rowBorder]}>
+                <View style={[styles.requestBtnIcon, { backgroundColor: colors.warningBg, width: 28, height: 28, borderRadius: 7 }]}>
+                  <Ionicons name="cube-outline" size={14} color={colors.warning} />
+                </View>
+                <Text style={[styles.rowValue, { textAlign: 'left', flex: 1, marginLeft: 8 }]}>{p.name}</Text>
+                <Text style={[styles.rowLabel, { fontSize: 11 }]}>{p.code}</Text>
               </View>
             ))}
           </View>
