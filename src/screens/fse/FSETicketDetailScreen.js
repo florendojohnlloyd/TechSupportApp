@@ -427,9 +427,6 @@ export default function FSETicketDetailScreen({ route, navigation }) {
             {(ticket.backupParts?.length > 0) && (
               <View style={[styles.reqItem, ticket.partsRequests?.length > 0 && styles.reqItemBorder]}>
                 <View style={{ flex: 1 }}>
-                  <Text style={[styles.reqHint, { color: colors.textMuted, marginBottom: 6 }]}>
-                    Backup parts brought · tap ☐ to mark used
-                  </Text>
                   {ticket.backupParts.map(p => (
                     <TouchableOpacity
                       key={p.code}

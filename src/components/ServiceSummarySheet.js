@@ -24,10 +24,9 @@ import SignaturePad from './SignaturePad';
 // ─────────────────────────────────────────────────────────────
 function PrintPreviewModal({ visible, ticket, onClose, onSignatureConfirm }) {
   const { isDark } = useTheme();
-  const [showSigPad, setShowSigPad]   = useState(false);
-  const [localSig,   setLocalSig]     = useState(ticket?.signatureUri || null);
-  const [printing,   setPrinting]     = useState(false);
-  const [sharing,    setSharing]      = useState(false);
+  const [showSigPad, setShowSigPad] = useState(false);
+  const [printing,   setPrinting]   = useState(false);
+  const [sharing,    setSharing]    = useState(false);
 
   const bgSheet  = isDark ? '#0B1424' : '#FFFFFF';
   const cardBg   = isDark ? '#131F33' : '#F8FAFC';
@@ -36,16 +35,18 @@ function PrintPreviewModal({ visible, ticket, onClose, onSignatureConfirm }) {
   const textMuted= isDark ? '#94A3B8' : '#64748B';
   const green    = '#10B981';
   const blue     = '#3B82F6';
+  const amber    = '#F59E0B';
 
   if (!ticket) return null;
 
-  const usedParts    = (ticket.partsRequests || []).flatMap(r => (r.parts || []).filter(p => p.usedOnSite));
-  const usedBackup   = (ticket.backupParts   || []).filter(p => p.usedOnSite);
-  const allUsed      = [...usedBackup, ...usedParts];
+  // Always read sig directly from ticket so it reflects the latest saved value
+  const sigUri = ticket.signatureUri || null;
 
-  const sigUri = localSig || ticket.signatureUri;
+  const usedParts  = (ticket.partsRequests || []).flatMap(r => (r.parts || []).filter(p => p.usedOnSite));
+  const usedBackup = (ticket.backupParts   || []).filter(p => p.usedOnSite);
+  const allUsed    = [...usedBackup, ...usedParts];
 
-  const buildHtml = (sigUriForPrint) => {
+  const buildHtml = () => {
     const partsRows = allUsed.length > 0
       ? allUsed.map(p => `<tr><td>${p.name}</td><td style="text-align:center">${p.qty || '—'}</td></tr>`).join('')
       : '<tr><td colspan="2" style="text-align:center;color:#888">No parts used</td></tr>';
@@ -62,12 +63,11 @@ function PrintPreviewModal({ visible, ticket, onClose, onSignatureConfirm }) {
         ).join('')
       : '<tr><td colspan="3" style="text-align:center;color:#888">No budget requests</td></tr>';
 
-    const diagRow = ticket.diagnosticDone
-      ? `<tr><td><strong>Diagnostic Done</strong></td><td>${ticket.diagnosticDone}</td></tr>` : '';
+    const diagRow  = ticket.diagnosticDone ? `<tr><td><strong>Diagnostic Done</strong></td><td>${ticket.diagnosticDone}</td></tr>` : '';
     const recBlock = ticket.recommendation
       ? `<div class="findings-box" style="margin-top:8px;border-color:#fde68a;background:#fffbeb"><strong style="color:#92400e">Recommendation:</strong><br/>${ticket.recommendation}</div>` : '';
-    const sigHtml  = sigUriForPrint
-      ? `<div style="margin-top:12px"><img src="${sigUriForPrint}" style="width:280px;height:110px;border:1px solid #ccc;border-radius:6px;object-fit:contain;background:#fff"/></div>`
+    const sigHtml  = sigUri
+      ? `<div style="margin-top:12px"><img src="${sigUri}" style="width:280px;height:110px;border:1px solid #ccc;border-radius:6px;object-fit:contain;background:#fff"/></div>`
       : '<p style="color:#888;font-style:italic">No signature captured</p>';
 
     const closedAt = ticket.closedAt
@@ -131,13 +131,12 @@ ${sigHtml}
 
   const handleSigConfirm = (uri) => {
     setShowSigPad(false);
-    setLocalSig(uri);
     if (onSignatureConfirm) onSignatureConfirm(uri);
   };
 
   const handlePrint = async () => {
     setPrinting(true);
-    try { await Print.printAsync({ html: buildHtml(sigUri) }); }
+    try { await Print.printAsync({ html: buildHtml() }); }
     catch (e) { console.warn('Print error:', e); }
     finally   { setPrinting(false); }
   };
@@ -145,70 +144,110 @@ ${sigHtml}
   const handleShare = async () => {
     setSharing(true);
     try {
-      const { uri } = await Print.printToFileAsync({ html: buildHtml(sigUri) });
+      const { uri } = await Print.printToFileAsync({ html: buildHtml() });
       await Sharing.shareAsync(uri, { mimeType: 'application/pdf', dialogTitle: `Service Report — ${ticket.ticketNo}` });
     } catch (e) { console.warn('Share error:', e); }
     finally      { setSharing(false); }
   };
+
+  const closedAt = ticket.closedAt
+    ? new Date(ticket.closedAt).toLocaleString('en-PH', { month: 'long', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—';
 
   return (
     <>
       <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
         <View style={pStyles.overlay}>
           <View style={[pStyles.sheet, { backgroundColor: bgSheet }]}>
-            {/* Header */}
+
+            {/* Header — no back arrow, just handle + title */}
+            <View style={pStyles.handle} />
             <View style={[pStyles.header, { borderBottomColor: border }]}>
-              <TouchableOpacity onPress={onClose} style={[pStyles.backBtn, { backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)' }]}>
-                <Ionicons name="arrow-back" size={18} color={textMuted} />
-              </TouchableOpacity>
               <View style={{ flex: 1 }}>
-                <Text style={[pStyles.title, { color: textMain }]}>Print Preview</Text>
-                <Text style={[pStyles.sub, { color: textMuted }]}>{ticket.ticketNo} · {ticket.clientName}</Text>
+                <Text style={[pStyles.title, { color: textMain }]}>Sign & Print Preview</Text>
+                <Text style={[pStyles.sub, { color: textMuted }]}>{ticket.ticketNo} · {closedAt}</Text>
               </View>
+              <TouchableOpacity onPress={onClose} style={[pStyles.closeBtn, { backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)' }]}>
+                <Ionicons name="close" size={18} color={textMuted} />
+              </TouchableOpacity>
             </View>
 
             <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={pStyles.scroll}>
 
-              {/* ── Preview summary rows ── */}
-              <PreviewRow label="Client"    value={ticket.clientName} textMain={textMain} textMuted={textMuted} border={border} />
-              {ticket.contactPerson && <PreviewRow label="Contact" value={ticket.contactPerson} textMain={textMain} textMuted={textMuted} border={border} />}
-              <PreviewRow label="Concern"   value={ticket.concernType} textMain={textMain} textMuted={textMuted} border={border} />
-              {ticket.diagnosticDone && <PreviewRow label="Diagnostic" value={ticket.diagnosticDone} textMain={textMain} textMuted={textMuted} border={border} />}
-              <PreviewRow label="Findings"  value={ticket.serviceFindings || '—'} textMain={textMain} textMuted={textMuted} border={border} multiline />
-              {ticket.recommendation && <PreviewRow label="Recommendation" value={ticket.recommendation} textMain={textMain} textMuted={textMuted} border={border} multiline />}
+              {/* Client info card */}
+              <View style={[pStyles.infoCard, { backgroundColor: cardBg, borderColor: border }]}>
+                <Text style={[pStyles.infoCardTitle, { color: textMuted }]}>CLIENT INFORMATION</Text>
+                <PRow label="Client"    value={ticket.clientName}    textMain={textMain} textMuted={textMuted} border={border} />
+                {ticket.contactPerson && <PRow label="Contact" value={ticket.contactPerson} textMain={textMain} textMuted={textMuted} border={border} />}
+                <PRow label="Phone"     value={ticket.clientContact || '—'} textMain={textMain} textMuted={textMuted} border={border} />
+                <PRow label="Address"   value={ticket.clientAddress || '—'} textMain={textMain} textMuted={textMuted} border={border} />
+                <PRow label="Equipment" value={`${ticket.productModel || '—'} · ${ticket.serialNo || '—'}`} textMain={textMain} textMuted={textMuted} border={border} />
+                <PRow label="Concern"   value={ticket.concernType}   textMain={textMain} textMuted={textMuted} border={border} last />
+              </View>
+
+              {/* Findings card */}
+              <View style={[pStyles.infoCard, { backgroundColor: cardBg, borderColor: border }]}>
+                <Text style={[pStyles.infoCardTitle, { color: textMuted }]}>SERVICE FINDINGS</Text>
+                {ticket.diagnosticDone ? <PRow label="Diagnostic" value={ticket.diagnosticDone} textMain={textMain} textMuted={textMuted} border={border} /> : null}
+                <PRow label="Findings" value={ticket.serviceFindings || '—'} textMain={textMain} textMuted={textMuted} border={border} multiline />
+                {ticket.recommendation
+                  ? <PRow label="Recommendation" value={ticket.recommendation} textMain={textMain} textMuted={textMuted} border={border} multiline last />
+                  : null}
+              </View>
+
+              {/* Parts used */}
+              {allUsed.length > 0 && (
+                <View style={[pStyles.infoCard, { backgroundColor: cardBg, borderColor: border }]}>
+                  <Text style={[pStyles.infoCardTitle, { color: textMuted }]}>PARTS USED ON-SITE</Text>
+                  {allUsed.map((p, i) => (
+                    <View key={i} style={[pStyles.partRow, i < allUsed.length - 1 && { borderBottomWidth: 1, borderBottomColor: border }]}>
+                      <Ionicons name="checkmark-circle" size={13} color={green} />
+                      <Text style={[pStyles.partName, { color: textMain }]}>{p.name}</Text>
+                      {p.qty && <Text style={[pStyles.partQty, { color: textMuted }]}>×{p.qty}</Text>}
+                    </View>
+                  ))}
+                </View>
+              )}
 
               {/* Fee */}
               <View style={[pStyles.feeRow, { backgroundColor: 'rgba(16,185,129,0.10)', borderColor: 'rgba(16,185,129,0.25)' }]}>
-                <Text style={[pStyles.feeLabel, { color: green }]}>
-                  {ticket.feeType === 'warranty' ? 'WARRANTY' : ticket.feeType === 'no_fee' ? 'NO FEE' : 'SERVICE FEE'}
-                </Text>
-                <Text style={[pStyles.feeAmt, { color: textMain }]}>
-                  {ticket.feeType === 'warranty' ? 'Warranty' : ticket.feeType === 'no_fee' ? 'Free' : `₱${parseFloat(ticket.serviceFee || 0).toLocaleString('en-PH', { minimumFractionDigits: 2 })}`}
-                </Text>
+                <View>
+                  <Text style={[pStyles.feeLabel, { color: green }]}>
+                    {ticket.feeType === 'warranty' ? 'WARRANTY' : ticket.feeType === 'no_fee' ? 'NO SERVICE FEE' : 'SERVICE FEE'}
+                  </Text>
+                  <Text style={[pStyles.feeAmt, { color: textMain }]}>
+                    {ticket.feeType === 'warranty' ? 'Warranty' : ticket.feeType === 'no_fee' ? 'Free'
+                      : `₱${parseFloat(ticket.serviceFee || 0).toLocaleString('en-PH', { minimumFractionDigits: 2 })}`}
+                  </Text>
+                </View>
+                <Ionicons name={ticket.feeType === 'warranty' ? 'shield-checkmark' : ticket.feeType === 'no_fee' ? 'gift' : 'cash'} size={28} color={green} style={{ opacity: 0.5 }} />
               </View>
 
-              {/* ── Signature section ── */}
-              <View style={[pStyles.sigCard, { backgroundColor: cardBg, borderColor: sigUri ? 'rgba(16,185,129,0.3)' : border }]}>
+              {/* Technician */}
+              <View style={[pStyles.infoCard, { backgroundColor: cardBg, borderColor: border }]}>
+                <Text style={[pStyles.infoCardTitle, { color: textMuted }]}>SERVICE PERSONNEL</Text>
+                <PRow label="Technician" value={ticket.closedBy || '—'} textMain={textMain} textMuted={textMuted} border={border} />
+                <PRow label="Arrival"    value={ticket.arrivalLocation || '—'} textMain={textMain} textMuted={textMuted} border={border} />
+                <PRow label="Closed At"  value={ticket.closedLocation || '—'}  textMain={textMain} textMuted={textMuted} border={border} last />
+              </View>
+
+              {/* Signature */}
+              <View style={[pStyles.sigCard, { backgroundColor: cardBg, borderColor: sigUri ? 'rgba(16,185,129,0.4)' : 'rgba(59,130,246,0.4)' }]}>
                 <View style={pStyles.sigCardHeader}>
                   <Ionicons name="create-outline" size={16} color={sigUri ? green : blue} />
                   <Text style={[pStyles.sigCardTitle, { color: textMain }]}>Client Signature</Text>
                   {sigUri && (
-                    <TouchableOpacity onPress={() => setShowSigPad(true)} style={pStyles.reSignBtn}>
+                    <TouchableOpacity onPress={() => setShowSigPad(true)}>
                       <Text style={[pStyles.reSignText, { color: blue }]}>Re-sign</Text>
                     </TouchableOpacity>
                   )}
                 </View>
 
                 {sigUri ? (
-                  <View style={[pStyles.sigWrap, { borderColor: border }]}>
+                  <View style={[pStyles.sigWrap, { borderColor: border, backgroundColor: '#fff' }]}>
                     <Image source={{ uri: sigUri }} style={pStyles.sigImage} resizeMode="contain" />
                   </View>
                 ) : (
-                  <TouchableOpacity
-                    style={[pStyles.signBtn, { backgroundColor: blue }]}
-                    onPress={() => setShowSigPad(true)}
-                    activeOpacity={0.85}
-                  >
+                  <TouchableOpacity style={[pStyles.signBtn, { backgroundColor: blue }]} onPress={() => setShowSigPad(true)} activeOpacity={0.85}>
                     <Ionicons name="create-outline" size={18} color="#fff" />
                     <Text style={pStyles.signBtnText}>Client Signs Here</Text>
                   </TouchableOpacity>
@@ -221,22 +260,11 @@ ${sigHtml}
 
             {/* Actions */}
             <View style={[pStyles.footer, { borderTopColor: border }]}>
-              <TouchableOpacity
-                style={[pStyles.shareBtn, { borderColor: border }]}
-                onPress={handleShare}
-                disabled={sharing}
-                activeOpacity={0.8}
-              >
+              <TouchableOpacity style={[pStyles.shareBtn, { borderColor: border }]} onPress={handleShare} disabled={sharing} activeOpacity={0.8}>
                 {sharing ? <ActivityIndicator size="small" color={blue} /> : <Ionicons name="share-outline" size={18} color={blue} />}
                 <Text style={[pStyles.shareBtnText, { color: blue }]}>Share PDF</Text>
               </TouchableOpacity>
-
-              <TouchableOpacity
-                style={pStyles.printBtn}
-                onPress={handlePrint}
-                disabled={printing}
-                activeOpacity={0.85}
-              >
+              <TouchableOpacity style={pStyles.printBtn} onPress={handlePrint} disabled={printing} activeOpacity={0.85}>
                 {printing ? <ActivityIndicator size="small" color="#fff" /> : <Ionicons name="print-outline" size={18} color="#fff" />}
                 <Text style={pStyles.printBtnText}>Print</Text>
               </TouchableOpacity>
@@ -245,20 +273,16 @@ ${sigHtml}
         </View>
       </Modal>
 
-      <SignaturePad
-        visible={showSigPad}
-        onConfirm={handleSigConfirm}
-        onCancel={() => setShowSigPad(false)}
-      />
+      <SignaturePad visible={showSigPad} onConfirm={handleSigConfirm} onCancel={() => setShowSigPad(false)} />
     </>
   );
 }
 
-function PreviewRow({ label, value, textMain, textMuted, border, multiline }) {
+function PRow({ label, value, textMain, textMuted, border, multiline, last }) {
   return (
-    <View style={[pStyles.previewRow, { borderBottomColor: border }]}>
-      <Text style={[pStyles.previewLabel, { color: textMuted }]}>{label}</Text>
-      <Text style={[pStyles.previewValue, { color: textMain }, multiline && { flex: 1 }]} numberOfLines={multiline ? 4 : 1}>{value}</Text>
+    <View style={[pStyles.pRow, !last && { borderBottomWidth: 1, borderBottomColor: border }]}>
+      <Text style={[pStyles.pLabel, { color: textMuted }]}>{label}</Text>
+      <Text style={[pStyles.pValue, { color: textMain }, multiline && { flex: 1 }]} numberOfLines={multiline ? 6 : 1}>{value}</Text>
     </View>
   );
 }
@@ -266,32 +290,39 @@ function PreviewRow({ label, value, textMain, textMuted, border, multiline }) {
 const pStyles = StyleSheet.create({
   overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.7)', justifyContent: 'flex-end' },
   sheet:   { borderTopLeftRadius: 28, borderTopRightRadius: 28, maxHeight: '95%' },
-  header:  { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 20, paddingVertical: 16, borderBottomWidth: 1 },
-  backBtn: { width: 34, height: 34, borderRadius: 17, justifyContent: 'center', alignItems: 'center' },
+  handle:  { width: 40, height: 4, borderRadius: 2, backgroundColor: 'rgba(150,150,150,0.4)', alignSelf: 'center', marginTop: 12, marginBottom: 0 },
+  header:  { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 20, paddingVertical: 14, borderBottomWidth: 1 },
+  closeBtn:{ width: 34, height: 34, borderRadius: 17, justifyContent: 'center', alignItems: 'center' },
   title:   { fontSize: 18, fontWeight: '800' },
-  sub:     { fontSize: 12, marginTop: 1 },
-  scroll:  { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 8 },
+  sub:     { fontSize: 11, marginTop: 2 },
+  scroll:  { paddingHorizontal: 16, paddingTop: 14, paddingBottom: 8 },
 
-  previewRow:   { flexDirection: 'row', alignItems: 'flex-start', gap: 8, paddingVertical: 10, borderBottomWidth: 1 },
-  previewLabel: { fontSize: 12, fontWeight: '600', width: 100, paddingTop: 1 },
-  previewValue: { fontSize: 13, fontWeight: '600', flex: 1 },
+  infoCard:      { borderRadius: 12, borderWidth: 1, padding: 14, marginBottom: 10 },
+  infoCardTitle: { fontSize: 10, fontWeight: '800', letterSpacing: 0.7, marginBottom: 10 },
 
-  feeRow:  { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderWidth: 1, borderRadius: 12, paddingHorizontal: 16, paddingVertical: 14, marginVertical: 12 },
-  feeLabel:{ fontSize: 10, fontWeight: '800', letterSpacing: 0.6 },
-  feeAmt:  { fontSize: 22, fontWeight: '800' },
+  pRow:   { flexDirection: 'row', alignItems: 'flex-start', gap: 8, paddingVertical: 8 },
+  pLabel: { fontSize: 12, fontWeight: '600', width: 96, paddingTop: 1, flexShrink: 0 },
+  pValue: { fontSize: 13, fontWeight: '500', flex: 1 },
+
+  feeRow:  { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderWidth: 1, borderRadius: 12, paddingHorizontal: 16, paddingVertical: 14, marginBottom: 10 },
+  feeLabel:{ fontSize: 10, fontWeight: '800', letterSpacing: 0.6, marginBottom: 4 },
+  feeAmt:  { fontSize: 24, fontWeight: '800' },
+
+  partRow:  { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 7 },
+  partName: { flex: 1, fontSize: 13, fontWeight: '600' },
+  partQty:  { fontSize: 12, fontWeight: '700' },
 
   sigCard:       { borderWidth: 1.5, borderRadius: 14, padding: 14, marginBottom: 8 },
   sigCardHeader: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 12 },
   sigCardTitle:  { fontSize: 14, fontWeight: '700', flex: 1 },
-  reSignBtn:     {},
   reSignText:    { fontSize: 12, fontWeight: '700' },
-  sigWrap:       { borderWidth: 1, borderRadius: 10, overflow: 'hidden', marginBottom: 6 },
-  sigImage:      { width: '100%', height: 140 },
+  sigWrap:       { borderWidth: 1, borderRadius: 10, overflow: 'hidden', marginBottom: 8 },
+  sigImage:      { width: '100%', height: 150 },
   signBtn:       { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: 12, paddingVertical: 16, marginBottom: 8 },
   signBtnText:   { color: '#fff', fontSize: 15, fontWeight: '800' },
   sigCaption:    { fontSize: 11 },
 
-  footer:       { flexDirection: 'row', gap: 10, paddingHorizontal: 20, paddingVertical: 14, borderTopWidth: 1 },
+  footer:       { flexDirection: 'row', gap: 10, paddingHorizontal: 16, paddingVertical: 14, borderTopWidth: 1 },
   shareBtn:     { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, borderRadius: 12, borderWidth: 1.5, paddingVertical: 14 },
   shareBtnText: { fontSize: 13, fontWeight: '700' },
   printBtn:     { flex: 2, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, backgroundColor: '#3B82F6', borderRadius: 12, paddingVertical: 14 },
