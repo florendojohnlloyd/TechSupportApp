@@ -423,6 +423,11 @@ export default function FSETicketDetailScreen({ route, navigation }) {
               <Text style={styles.cardTitle}>Parts Requests</Text>
             </View>
 
+            {/* Hint at the top, above everything */}
+            <Text style={[styles.reqHint, { color: colors.textMuted, marginBottom: 6 }]}>
+              Tap ☐ to mark parts actually used on-site
+            </Text>
+
             {/* Backup parts from checklist — checkboxes to mark used */}
             {(ticket.backupParts?.length > 0) && (
               <View style={[styles.reqItem, ticket.partsRequests?.length > 0 && styles.reqItemBorder]}>
@@ -462,11 +467,7 @@ export default function FSETicketDetailScreen({ route, navigation }) {
 
             {/* Requisitioned parts */}
             {(ticket.partsRequests?.length > 0) && (
-              <>
-                <Text style={[styles.reqHint, { color: colors.textMuted }]}>
-                  Tap ☐ to mark parts actually used on-site
-                </Text>
-                {ticket.partsRequests.map((req, i) => (
+              <>{ticket.partsRequests.map((req, i) => (
                   <View key={req.id} style={[styles.reqItem, i < ticket.partsRequests.length - 1 && styles.reqItemBorder]}>
                     <View style={{ flex: 1 }}>
                       {req.parts.map(p => (

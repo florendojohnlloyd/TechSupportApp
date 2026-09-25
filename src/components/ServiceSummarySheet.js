@@ -25,8 +25,17 @@ import SignaturePad from './SignaturePad';
 function PrintPreviewModal({ visible, ticket, onClose, onSignatureConfirm }) {
   const { isDark } = useTheme();
   const [showSigPad, setShowSigPad] = useState(false);
+  const [localSig,   setLocalSig]   = useState(null); // local copy so UI updates immediately
   const [printing,   setPrinting]   = useState(false);
   const [sharing,    setSharing]    = useState(false);
+
+  // Reset local sig whenever modal opens fresh
+  React.useEffect(() => {
+    if (visible) setLocalSig(ticket?.signatureUri || null);
+  }, [visible]);
+
+  // Always use localSig first (updated immediately), fall back to ticket prop
+  const sigUri = localSig || ticket?.signatureUri || null;
 
   const bgSheet  = isDark ? '#0B1424' : '#FFFFFF';
   const cardBg   = isDark ? '#131F33' : '#F8FAFC';
@@ -38,9 +47,6 @@ function PrintPreviewModal({ visible, ticket, onClose, onSignatureConfirm }) {
   const amber    = '#F59E0B';
 
   if (!ticket) return null;
-
-  // Always read sig directly from ticket so it reflects the latest saved value
-  const sigUri = ticket.signatureUri || null;
 
   const usedParts  = (ticket.partsRequests || []).flatMap(r => (r.parts || []).filter(p => p.usedOnSite));
   const usedBackup = (ticket.backupParts   || []).filter(p => p.usedOnSite);
@@ -131,6 +137,7 @@ ${sigHtml}
 
   const handleSigConfirm = (uri) => {
     setShowSigPad(false);
+    setLocalSig(uri);           // update local state immediately so UI shows it right away
     if (onSignatureConfirm) onSignatureConfirm(uri);
   };
 
