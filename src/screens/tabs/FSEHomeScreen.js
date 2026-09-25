@@ -177,6 +177,18 @@ export default function FSEHomeScreen({ navigation }) {
                       </View>
                     </View>
                     <Text style={styles.jobSub} numberOfLines={1}>{job.concern}</Text>
+                    {job.contactPerson ? (
+                      <View style={styles.contactRow}>
+                        <Ionicons name="person-outline" size={11} color={colors.textMuted} />
+                        <Text style={styles.contactText} numberOfLines={1}>{job.contactPerson}</Text>
+                        {job.clientContact ? <Text style={styles.contactPhone} numberOfLines={1}>· {job.clientContact}</Text> : null}
+                      </View>
+                    ) : job.clientContact ? (
+                      <View style={styles.contactRow}>
+                        <Ionicons name="call-outline" size={11} color={colors.textMuted} />
+                        <Text style={styles.contactText} numberOfLines={1}>{job.clientContact}</Text>
+                      </View>
+                    ) : null}
                     <View style={styles.jobFooter}>
                       <Text style={styles.jobNo}>{job.ticketNo}</Text>
                       {inProgress ? (
@@ -268,7 +280,10 @@ const makeStyles = (colors, spacing, radius, shadow) => StyleSheet.create({
   jobTitle: { fontSize: 15, fontWeight: '700', color: colors.text, flex: 1, marginRight: 8 },
   statusBadge: { paddingHorizontal: 9, paddingVertical: 3, borderRadius: 999 },
   statusBadgeText: { fontSize: 10, fontWeight: '700' },
-  jobSub: { fontSize: 12, color: colors.textMuted, marginBottom: 8 },
+  jobSub: { fontSize: 12, color: colors.textMuted, marginBottom: 4 },
+  contactRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginBottom: 8 },
+  contactText: { fontSize: 11, color: colors.textMuted, fontWeight: '600', flex: 1 },
+  contactPhone: { fontSize: 11, color: colors.textLight, flexShrink: 1 },
   jobFooter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 },
   jobNo: { fontSize: 11, color: colors.textLight, fontWeight: '600' },
   slaText: { fontSize: 11, color: colors.warning, fontWeight: '700' },

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity,
-  TextInput, ActivityIndicator
+  ActivityIndicator
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -14,6 +14,7 @@ import { AnimatedCard, PressableScale, ConfirmModal, SuccessModal } from '../../
 import PartsRequestSheet from '../../components/PartsRequestSheet';
 import BudgetRequestSheet from '../../components/BudgetRequestSheet';
 import ServiceFeeModal from '../../components/ServiceFeeModal';
+import ServiceFindingsModal from '../../components/ServiceFindingsModal';
 import ServiceSummarySheet from '../../components/ServiceSummarySheet';
 
 export default function FSETicketDetailScreen({ route, navigation }) {
@@ -26,7 +27,6 @@ export default function FSETicketDetailScreen({ route, navigation }) {
   const { getTicket, updateTicket, addPartsRequest, addBudgetRequest } = useTickets();
 
   // Service state
-  const [serviceNote, setServiceNote] = useState('');
   const [pendingReason, setPendingReason] = useState('');
   const [locating, setLocating] = useState(false);
 
@@ -38,9 +38,13 @@ export default function FSETicketDetailScreen({ route, navigation }) {
   const [showPartsModal, setShowPartsModal] = useState(false);
   const [showBudgetModal, setShowBudgetModal] = useState(false);
 
-  // Service fee + signature flow
+  // Service fee flow (triggered after arrival — no signature here anymore)
   const [showServiceFee, setShowServiceFee] = useState(false);
-  const [pendingArrivalData, setPendingArrivalData] = useState(null); // { locationStr }
+  const [pendingArrivalData, setPendingArrivalData] = useState(null);
+
+  // Service findings modal (shown before Mark as Done)
+  const [showFindings, setShowFindings] = useState(false);
+  const [pendingCloseLocation, setPendingCloseLocation] = useState('');
 
   // Summary sheet
   const [showSummary, setShowSummary] = useState(false);
@@ -137,7 +141,7 @@ export default function FSETicketDetailScreen({ route, navigation }) {
     });
   };
 
-  const handleServiceFeeConfirm = ({ serviceFee, feeType, signatureUri }) => {
+  const handleServiceFeeConfirm = ({ serviceFee, feeType }) => {
     setShowServiceFee(false);
     if (!pendingArrivalData) return;
     const { locationStr } = pendingArrivalData;
@@ -147,35 +151,33 @@ export default function FSETicketDetailScreen({ route, navigation }) {
       arrivalAt: new Date().toISOString(),
       serviceFee,
       feeType,
-      signatureUri,
     });
   };
 
+  // Step 1: tap "Mark as Service Done" → capture location
   const handleServiceDone = async () => {
-    if (!serviceNote.trim()) {
-      setModal({ type: 'success', variant: 'warning', title: 'Required', message: 'Please add your service findings.' });
-      return;
-    }
     setLocating(true);
     const locationStr = await captureLocation();
     setLocating(false);
-    setModal({
-      type: 'confirm', variant: 'success',
-      title: 'Mark as Done',
-      message: `Location: ${locationStr}\n\nMark this ticket as completed?`,
-      confirmLabel: 'Mark Done',
-      onConfirm: () => {
-        closeModal();
-        update('CLOSED', `Service completed. Findings: ${serviceNote}`, {
-          closedBy: user.name,
-          serviceFindings: serviceNote,
-          closedLocation: locationStr,
-          closedAt: new Date().toISOString(),
-        });
-        // Show summary sheet after closing
-        setTimeout(() => setShowSummary(true), 400);
-      },
+    // Store location, open findings modal
+    setPendingCloseLocation(locationStr);
+    setShowFindings(true);
+  };
+
+  // Step 2: findings modal confirmed → close ticket, open summary
+  const handleFindingsConfirm = ({ diagnosticDone, serviceFindings, recommendation }) => {
+    setShowFindings(false);
+    update('CLOSED', `Service completed. Findings: ${serviceFindings}`, {
+      closedBy: user.name,
+      diagnosticDone,
+      serviceFindings,
+      recommendation,
+      closedLocation: pendingCloseLocation,
+      closedAt: new Date().toISOString(),
     });
+    setPendingCloseLocation('');
+    // Open summary so FSE can review and client can sign
+    setTimeout(() => setShowSummary(true), 400);
   };
 
   const handleServicePending = () => {
@@ -327,19 +329,6 @@ export default function FSETicketDetailScreen({ route, navigation }) {
 
             {phase === 'done' && (
               <>
-                <View style={styles.inputGroup}>
-                  <Text style={styles.inputLabel}>
-                    <Ionicons name="document-text-outline" size={14} color={colors.textMuted} /> Service Notes / Findings
-                  </Text>
-                  <TextInput
-                    placeholder="What did you find and fix?"
-                    placeholderTextColor={colors.textLight}
-                    value={serviceNote}
-                    onChangeText={setServiceNote}
-                    multiline
-                    style={styles.textarea}
-                  />
-                </View>
                 <ActionBtn
                   styles={styles} colors={colors}
                   icon={locating ? 'hourglass' : 'checkmark-circle'}
@@ -592,18 +581,28 @@ export default function FSETicketDetailScreen({ route, navigation }) {
         onClose={() => setShowBudgetModal(false)}
       />
 
-      {/* ─── Service Fee + Signature flow (triggered after arrival) ─── */}
+      {/* ─── Service Fee flow (triggered after arrival — no signature) ─── */}
       <ServiceFeeModal
         visible={showServiceFee}
         onConfirm={handleServiceFeeConfirm}
         onCancel={() => { setShowServiceFee(false); setPendingArrivalData(null); }}
       />
 
-      {/* ─── Service Summary Sheet (shown after Mark as Done) ─── */}
+      {/* ─── Service Findings form (shown before Mark as Done) ─── */}
+      <ServiceFindingsModal
+        visible={showFindings}
+        onConfirm={handleFindingsConfirm}
+        onCancel={() => { setShowFindings(false); setPendingCloseLocation(''); }}
+      />
+
+      {/* ─── Service Summary Sheet (shown after Mark as Done — client signs here) ─── */}
       <ServiceSummarySheet
         visible={showSummary}
         ticket={ticket}
         onClose={() => setShowSummary(false)}
+        onSignatureConfirm={(signatureUri) => {
+          updateTicket(ticketId, { signatureUri }, null);
+        }}
       />
 
       {/* ─── Confirm / Success modals ─── */}

@@ -3,20 +3,24 @@
  *
  * Flow:
  *   1. FSE taps "Accept Ticket" on the Home screen → sheet opens in VIEW mode
- *      (shows ticket details only, "Start Ticket" button at the bottom)
- *   2. FSE taps "Start Ticket" → sheet switches to CHECKLIST mode
- *      (Required Task Checklist appears, "Start Onsite Service" enabled only
- *       when all required items are checked)
+ *   2. FSE taps "Accept Ticket" → sheet switches to CHECKLIST mode
+ *      • Job Ticket (required) — text input for ticket number
+ *      • Accounting Approval (required)
+ *      • Budget Request (optional)
+ *      • Back Up Part (required) — when checked, shows a dropdown list
+ *        of parts from PARTS_CATALOG; FSE can select one or more parts.
+ *        Selected parts are stored as backupParts: [{ code, name }] on the ticket.
+ *   3. All required items done → "Done — Open Ticket" unlocked
  */
 import React, { useState, useEffect } from 'react';
 import {
   View, Text, StyleSheet, ScrollView,
-  TouchableOpacity, TextInput,
+  TouchableOpacity, TextInput, FlatList,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
-import { useTickets } from '../context/TicketContext';
+import { useTickets, PARTS_CATALOG } from '../context/TicketContext';
 import { getStatusLabel } from '../utils/ticketUtils';
 import BlurBottomSheet from './BlurBottomSheet';
 import { PressableScale } from './Animated';
@@ -26,20 +30,23 @@ export default function JobDetailSheet({ visible, ticket, onClose, onOpenFull })
   const { user } = useAuth();
   const { updateTicket } = useTickets();
 
-  // 'view' = details only | 'checklist' = start onsite checklist
   const [phase, setPhase] = useState('view');
 
   // Checklist state
-  const [jobTicket, setJobTicket]     = useState(false);
-  const [jobTicketNo, setJobTicketNo] = useState('');
-  const [accounting, setAccounting]   = useState(false);
-  const [budget, setBudget]           = useState(false);
-  const [backupPart, setBackupPart]   = useState(false);
+  const [jobTicket, setJobTicket]       = useState(false);
+  const [jobTicketNo, setJobTicketNo]   = useState('');
+  const [accounting, setAccounting]     = useState(false);
+  const [budget, setBudget]             = useState(false);
+  const [backupPart, setBackupPart]     = useState(false);
+  // Parts selection
+  const [selectedParts, setSelectedParts] = useState([]); // [{ code, name }]
+  const [partsSearch, setPartsSearch]     = useState('');
 
   const reset = () => {
     setPhase('view');
     setJobTicket(false); setJobTicketNo('');
-    setAccounting(false); setBudget(false); setBackupPart(false);
+    setAccounting(false); setBudget(false);
+    setBackupPart(false); setSelectedParts([]); setPartsSearch('');
   };
 
   useEffect(() => {
@@ -48,9 +55,11 @@ export default function JobDetailSheet({ visible, ticket, onClose, onOpenFull })
 
   if (!ticket) return null;
 
+  // Back Up Part requires at least 1 part selected
   const canStart =
     jobTicket && jobTicketNo.trim().length > 0 &&
-    accounting && backupPart;
+    accounting &&
+    backupPart && selectedParts.length > 0;
 
   const handleStartOnsite = () => {
     if (!canStart) return;
@@ -58,16 +67,22 @@ export default function JobDetailSheet({ visible, ticket, onClose, onOpenFull })
       `Job Ticket #${jobTicketNo.trim()}`,
       'Accounting Approval ✓',
       budget ? 'Budget Request ✓' : null,
-      'Back Up Part ✓',
+      `Back Up Part ✓ (${selectedParts.map(p => p.name).join(', ')})`,
     ].filter(Boolean).join(', ');
 
-    // Save checklist completion to ticket — Start Onsite will be unlocked in FSETicketDetailScreen
     updateTicket(
       ticket.id,
       {
         checklistDone: true,
         jobTicketNo: jobTicketNo.trim(),
-        checklist: { jobTicketNo: jobTicketNo.trim(), accounting, budget, backupPart },
+        checklist: {
+          jobTicketNo: jobTicketNo.trim(),
+          accounting,
+          budget,
+          backupPart,
+          backupParts: selectedParts,
+        },
+        backupParts: selectedParts,
       },
       {
         status: ticket.status,
@@ -78,9 +93,22 @@ export default function JobDetailSheet({ visible, ticket, onClose, onOpenFull })
     );
     reset();
     onClose();
-    // Navigate to full ticket detail screen
     if (onOpenFull) setTimeout(onOpenFull, 120);
   };
+
+  const togglePart = (part) => {
+    setSelectedParts(prev => {
+      const exists = prev.find(p => p.code === part.code);
+      if (exists) return prev.filter(p => p.code !== part.code);
+      return [...prev, { code: part.code, name: part.name }];
+    });
+  };
+
+  const filteredParts = PARTS_CATALOG.filter(p =>
+    partsSearch.trim() === '' ||
+    p.name.toLowerCase().includes(partsSearch.toLowerCase()) ||
+    p.code.toLowerCase().includes(partsSearch.toLowerCase())
+  );
 
   // ── colours ──────────────────────────────────────────────────
   const cardBg   = isDark ? '#1A2640' : '#E8EEF8';
@@ -146,9 +174,13 @@ export default function JobDetailSheet({ visible, ticket, onClose, onOpenFull })
         {/* ── Ticket Details (always visible) ── */}
         <View style={[styles.card, { backgroundColor: cardBg, borderColor: border }]}>
           <Text style={[styles.cardTitle, { color: blueTxt }]}>SITE & CONTACT INFORMATION</Text>
-          <InfoRow label="Facility"  value={ticket.clientName}            textMain={textMain} textMuted={textMuted} />
+          <InfoRow label="Facility"  value={ticket.clientName}             textMain={textMain} textMuted={textMuted} />
           <InfoRow label="Address"   value={ticket.clientAddress || 'N/A'} textMain={textMain} textMuted={textMuted} />
-          <InfoRow label="Contact"   value={ticket.clientContact || 'N/A'} textMain={textMain} textMuted={textMuted} last />
+          <InfoRow label="Contact"   value={ticket.clientContact || 'N/A'} textMain={textMain} textMuted={textMuted} />
+          {ticket.contactPerson
+            ? <InfoRow label="Person" value={ticket.contactPerson} textMain={textMain} textMuted={textMuted} last />
+            : <InfoRow label="Contact" value={ticket.clientContact || 'N/A'} textMain={textMain} textMuted={textMuted} last />
+          }
         </View>
 
         <View style={[styles.card, { backgroundColor: cardBg, borderColor: border }]}>
@@ -166,7 +198,7 @@ export default function JobDetailSheet({ visible, ticket, onClose, onOpenFull })
           </View>
         )}
 
-        {/* ── PHASE 1: View mode — Show "Start Ticket" button ── */}
+        {/* ── PHASE 1: View mode — Show "Accept Ticket" button ── */}
         {phase === 'view' && (
           <PressableScale
             style={[styles.startTicketBtn, { backgroundColor: '#EF4444' }]}
@@ -180,7 +212,6 @@ export default function JobDetailSheet({ visible, ticket, onClose, onOpenFull })
         {/* ── PHASE 2: Checklist mode ── */}
         {phase === 'checklist' && (
           <>
-            {/* Back to view */}
             <TouchableOpacity
               style={[styles.backBtn, { borderColor: border }]}
               onPress={() => setPhase('view')}
@@ -193,6 +224,7 @@ export default function JobDetailSheet({ visible, ticket, onClose, onOpenFull })
             <View style={[styles.card, { backgroundColor: cardBg, borderColor: border }]}>
               <Text style={[styles.cardTitle, { color: blueTxt }]}>REQUIRED TASK CHECKLIST</Text>
 
+              {/* 1. Job Ticket */}
               <CheckItem
                 checked={jobTicket}
                 onToggle={() => setJobTicket(v => !v)}
@@ -214,31 +246,122 @@ export default function JobDetailSheet({ visible, ticket, onClose, onOpenFull })
                 )}
               </CheckItem>
 
+              {/* 2. Accounting Approval */}
               <CheckItem
                 checked={accounting}
                 onToggle={() => setAccounting(v => !v)}
                 label="Accounting Approval"
                 required
               />
+
+              {/* 3. Budget Request (optional) */}
               <CheckItem
                 checked={budget}
                 onToggle={() => setBudget(v => !v)}
                 label="Budget Request"
                 required={false}
               />
+
+              {/* 4. Back Up Part — with parts dropdown */}
               <CheckItem
                 checked={backupPart}
-                onToggle={() => setBackupPart(v => !v)}
+                onToggle={() => {
+                  const next = !backupPart;
+                  setBackupPart(next);
+                  if (!next) { setSelectedParts([]); setPartsSearch(''); }
+                }}
                 label="Back Up Part"
                 required
-              />
+              >
+                {backupPart && (
+                  <View style={[styles.partsDropdown, { backgroundColor: isDark ? '#0D1829' : '#F0F6FF', borderColor: border }]}>
+                    {/* Search */}
+                    <View style={[styles.partsSearchRow, { backgroundColor: isDark ? '#141F33' : '#FFFFFF', borderColor: border }]}>
+                      <Ionicons name="search-outline" size={15} color={textMuted} />
+                      <TextInput
+                        value={partsSearch}
+                        onChangeText={setPartsSearch}
+                        placeholder="Search parts..."
+                        placeholderTextColor={textMuted}
+                        style={[styles.partsSearchInput, { color: textMain }]}
+                      />
+                      {partsSearch.length > 0 && (
+                        <TouchableOpacity onPress={() => setPartsSearch('')}>
+                          <Ionicons name="close-circle" size={15} color={textMuted} />
+                        </TouchableOpacity>
+                      )}
+                    </View>
+
+                    {/* Selected count badge */}
+                    {selectedParts.length > 0 && (
+                      <View style={styles.selectedBadgeRow}>
+                        <View style={[styles.selectedBadge, { backgroundColor: 'rgba(59,130,246,0.15)', borderColor: 'rgba(59,130,246,0.3)' }]}>
+                          <Ionicons name="checkmark-circle" size={12} color={blue} />
+                          <Text style={[styles.selectedBadgeText, { color: blue }]}>
+                            {selectedParts.length} part{selectedParts.length > 1 ? 's' : ''} selected
+                          </Text>
+                        </View>
+                        <TouchableOpacity onPress={() => setSelectedParts([])}>
+                          <Text style={[styles.clearPartsText, { color: '#F87171' }]}>Clear all</Text>
+                        </TouchableOpacity>
+                      </View>
+                    )}
+
+                    {/* Parts list */}
+                    <View style={styles.partsList}>
+                      {filteredParts.length === 0 ? (
+                        <Text style={[styles.noPartsText, { color: textMuted }]}>No parts found</Text>
+                      ) : filteredParts.map(part => {
+                        const isSelected = !!selectedParts.find(p => p.code === part.code);
+                        return (
+                          <TouchableOpacity
+                            key={part.code}
+                            style={[
+                              styles.partItem,
+                              { borderColor: isSelected ? blue : border },
+                              isSelected && { backgroundColor: isDark ? 'rgba(59,130,246,0.15)' : 'rgba(59,130,246,0.08)' },
+                            ]}
+                            onPress={() => togglePart(part)}
+                            activeOpacity={0.75}
+                          >
+                            <View style={[
+                              styles.partCheckbox,
+                              { borderColor: isSelected ? blue : (isDark ? 'rgba(255,255,255,0.25)' : 'rgba(0,0,0,0.2)') },
+                              isSelected && { backgroundColor: blue },
+                            ]}>
+                              {isSelected && <Ionicons name="checkmark" size={11} color="#fff" />}
+                            </View>
+                            <View style={{ flex: 1 }}>
+                              <Text style={[styles.partItemName, { color: isSelected ? blue : textMain }]} numberOfLines={1}>
+                                {part.name}
+                              </Text>
+                              <Text style={[styles.partItemCode, { color: textMuted }]}>
+                                {part.code} · {part.category}
+                              </Text>
+                            </View>
+                            <Text style={[styles.partItemUnit, { color: textMuted }]}>{part.unit}</Text>
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </View>
+
+                    {/* Validation hint */}
+                    {selectedParts.length === 0 && (
+                      <View style={styles.partsHintRow}>
+                        <Ionicons name="alert-circle-outline" size={13} color="#F87171" />
+                        <Text style={styles.partsHintText}>Select at least 1 part to proceed</Text>
+                      </View>
+                    )}
+                  </View>
+                )}
+              </CheckItem>
 
               <Text style={[styles.hint, { color: textMuted }]}>
                 Complete all required items to enable onsite service.
               </Text>
             </View>
 
-            {/* Complete checklist & go to ticket */}
+            {/* Submit */}
             <PressableScale
               style={[
                 styles.acceptBtn,
@@ -295,25 +418,67 @@ const styles = StyleSheet.create({
   scheduleBanner: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderRadius: 12, padding: 12, marginBottom: 12 },
   scheduleText: { fontSize: 13, fontWeight: '700' },
 
-  // Phase 1 button
   startTicketBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: 14, paddingVertical: 16, marginTop: 4 },
   startTicketBtnText: { color: '#fff', fontSize: 16, fontWeight: '800', letterSpacing: 0.3 },
 
-  // Phase 2 back button
   backBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 10, alignSelf: 'flex-start', marginBottom: 12 },
   backBtnText: { fontSize: 13, fontWeight: '600' },
 
-  // Checklist
   checkRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 11 },
   checkbox: { width: 22, height: 22, borderRadius: 6, borderWidth: 2, justifyContent: 'center', alignItems: 'center' },
   checkLabel: { fontSize: 14, fontWeight: '600', flex: 1 },
   tag: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999 },
   tagText: { fontSize: 9, fontWeight: '800', letterSpacing: 0.4 },
+
   numberBox: { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 10, borderWidth: 1, paddingHorizontal: 12, marginLeft: 34, marginBottom: 6, marginTop: 2 },
   numberInput: { flex: 1, fontSize: 14, paddingVertical: 11 },
+
   hint: { fontSize: 11, marginTop: 8, fontStyle: 'italic' },
 
-  // Phase 2 submit button
   acceptBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: 14, paddingVertical: 16 },
   acceptBtnText: { fontSize: 16, fontWeight: '800', letterSpacing: 0.3 },
+
+  // ── Parts dropdown ────────────────────────────────────────────
+  partsDropdown: {
+    marginLeft: 34, marginBottom: 8, marginTop: 4,
+    borderRadius: 12, borderWidth: 1, overflow: 'hidden',
+  },
+  partsSearchRow: {
+    flexDirection: 'row', alignItems: 'center', gap: 8,
+    borderBottomWidth: 1, paddingHorizontal: 12, paddingVertical: 8,
+  },
+  partsSearchInput: { flex: 1, fontSize: 13, paddingVertical: 4 },
+
+  selectedBadgeRow: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    paddingHorizontal: 12, paddingVertical: 6,
+  },
+  selectedBadge: {
+    flexDirection: 'row', alignItems: 'center', gap: 4,
+    borderWidth: 1, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3,
+  },
+  selectedBadgeText: { fontSize: 11, fontWeight: '700' },
+  clearPartsText: { fontSize: 11, fontWeight: '600' },
+
+  partsList: { maxHeight: 260 },
+  partItem: {
+    flexDirection: 'row', alignItems: 'center', gap: 10,
+    paddingHorizontal: 12, paddingVertical: 10,
+    borderBottomWidth: 1,
+  },
+  partCheckbox: {
+    width: 20, height: 20, borderRadius: 5, borderWidth: 2,
+    justifyContent: 'center', alignItems: 'center',
+  },
+  partItemName: { fontSize: 13, fontWeight: '600' },
+  partItemCode: { fontSize: 11, marginTop: 1 },
+  partItemUnit: { fontSize: 11, fontWeight: '600' },
+
+  noPartsText: { fontSize: 13, textAlign: 'center', paddingVertical: 16 },
+
+  partsHintRow: {
+    flexDirection: 'row', alignItems: 'center', gap: 5,
+    paddingHorizontal: 12, paddingVertical: 8,
+  },
+  partsHintText: { color: '#F87171', fontSize: 11 },
 });
