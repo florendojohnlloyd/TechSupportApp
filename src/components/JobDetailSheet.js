@@ -176,7 +176,9 @@ export default function JobDetailSheet({ visible, ticket, onClose, onOpenFull })
           <Text style={[styles.cardTitle, { color: blueTxt }]}>SITE & CONTACT INFORMATION</Text>
           <InfoRow label="Facility"  value={ticket.clientName}             textMain={textMain} textMuted={textMuted} />
           <InfoRow label="Address"   value={ticket.clientAddress || 'N/A'} textMain={textMain} textMuted={textMuted} />
-          <InfoRow label="Contact"   value={ticket.contactPerson || ticket.clientContact || 'N/A'} textMain={textMain} textMuted={textMuted} />
+          {ticket.contactPerson && (
+            <InfoRow label="Contact Person" value={ticket.contactPerson} textMain={textMain} textMuted={textMuted} />
+          )}
           <InfoRow label="Phone"     value={ticket.clientContact || 'N/A'} textMain={textMain} textMuted={textMuted} last />
         </View>
 

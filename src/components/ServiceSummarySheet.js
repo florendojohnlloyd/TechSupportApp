@@ -24,6 +24,7 @@ export default function ServiceSummarySheet({ visible, ticket, onClose, onSignat
   const [printing, setPrinting] = useState(false);
   const [sharing,  setSharing]  = useState(false);
   const [showSigPad, setShowSigPad] = useState(false);
+  const [sigRequired, setSigRequired] = useState(false); // shows prompt when print attempted without sig
 
   if (!ticket) return null;
 
@@ -74,8 +75,8 @@ export default function ServiceSummarySheet({ visible, ticket, onClose, onSignat
         ).join('')
       : '<tr><td colspan="3" style="text-align:center;color:#888">No budget requests</td></tr>';
 
-    const diagRow = ticket.diagnosticDone !== undefined
-      ? `<tr><td><strong>Diagnostic</strong></td><td>${ticket.diagnosticDone ? '✓ Done' : '— Not confirmed'}</td></tr>`
+    const diagRow = ticket.diagnosticDone
+      ? `<tr><td><strong>Diagnostic Done</strong></td><td>${ticket.diagnosticDone}</td></tr>`
       : '';
 
     const recRow = ticket.recommendation
@@ -183,6 +184,7 @@ export default function ServiceSummarySheet({ visible, ticket, onClose, onSignat
   };
 
   const handlePrint = async () => {
+    if (!ticket.signatureUri) { setSigRequired(true); return; }
     setPrinting(true);
     try { await Print.printAsync({ html: buildHtml() }); }
     catch (e) { console.warn('Print error:', e); }
@@ -190,6 +192,7 @@ export default function ServiceSummarySheet({ visible, ticket, onClose, onSignat
   };
 
   const handleShare = async () => {
+    if (!ticket.signatureUri) { setSigRequired(true); return; }
     setSharing(true);
     try {
       const { uri } = await Print.printToFileAsync({ html: buildHtml() });
@@ -231,23 +234,13 @@ export default function ServiceSummarySheet({ visible, ticket, onClose, onSignat
               {/* ── Diagnostic & Findings ── */}
               <SectionCard title="Service Findings" icon="document-text-outline" iconColor={blue} cardBg={cardBg} border={border} textMain={textMain} textMuted={textMuted}>
                 {/* Diagnostic Done indicator */}
-                {ticket.diagnosticDone !== undefined && (
-                  <View style={[
-                    styles.diagRow,
-                    {
-                      backgroundColor: ticket.diagnosticDone
-                        ? 'rgba(16,185,129,0.10)' : (isDark ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.03)'),
-                      borderColor: ticket.diagnosticDone ? 'rgba(16,185,129,0.3)' : border,
-                    },
-                  ]}>
-                    <Ionicons
-                      name={ticket.diagnosticDone ? 'checkmark-circle' : 'ellipse-outline'}
-                      size={16}
-                      color={ticket.diagnosticDone ? green : textMuted}
-                    />
-                    <Text style={[styles.diagText, { color: ticket.diagnosticDone ? green : textMuted }]}>
-                      Diagnostic {ticket.diagnosticDone ? 'Done' : 'Not confirmed'}
-                    </Text>
+                {ticket.diagnosticDone !== undefined && ticket.diagnosticDone !== '' && (
+                  <View style={[styles.diagRow, { backgroundColor: isDark ? 'rgba(99,102,241,0.10)' : 'rgba(99,102,241,0.06)', borderColor: 'rgba(99,102,241,0.25)' }]}>
+                    <Ionicons name="pulse-outline" size={16} color="#6366F1" />
+                    <View style={{ flex: 1 }}>
+                      <Text style={[styles.diagLabel, { color: '#6366F1' }]}>Diagnostic Done</Text>
+                      <Text style={[styles.findingsText, { color: textMain, fontSize: 13 }]}>{ticket.diagnosticDone}</Text>
+                    </View>
                   </View>
                 )}
 
@@ -315,6 +308,13 @@ export default function ServiceSummarySheet({ visible, ticket, onClose, onSignat
 
               {/* ── Client Signature ── */}
               <SectionCard title="Client Signature" icon="create-outline" iconColor={blue} cardBg={cardBg} border={border} textMain={textMain} textMuted={textMuted}>
+                {/* Banner shown when user tries to print without signing */}
+                {sigRequired && !ticket.signatureUri && (
+                  <View style={[styles.sigRequiredBanner, { backgroundColor: 'rgba(239,68,68,0.10)', borderColor: 'rgba(239,68,68,0.35)' }]}>
+                    <Ionicons name="alert-circle" size={16} color="#F87171" />
+                    <Text style={styles.sigRequiredText}>Signature required before printing. Please have the client sign below.</Text>
+                  </View>
+                )}
                 {ticket.signatureUri ? (
                   <>
                     <View style={[styles.sigWrap, { borderColor: border, backgroundColor: '#FFFFFF' }]}>
@@ -340,7 +340,7 @@ export default function ServiceSummarySheet({ visible, ticket, onClose, onSignat
                     </Text>
                     <TouchableOpacity
                       style={[styles.signBtn, { backgroundColor: blue }]}
-                      onPress={() => setShowSigPad(true)}
+                      onPress={() => { setSigRequired(false); setShowSigPad(true); }}
                       activeOpacity={0.85}
                     >
                       <Ionicons name="create-outline" size={18} color="#fff" />
@@ -459,7 +459,8 @@ const styles = StyleSheet.create({
   scroll: { paddingHorizontal: 20, paddingBottom: 8 },
 
   // Diagnostic row
-  diagRow: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 8, marginBottom: 10 },
+  diagRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, borderWidth: 1, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 8, marginBottom: 10 },
+  diagLabel: { fontSize: 11, fontWeight: '800', letterSpacing: 0.4, marginBottom: 3 },
   diagText: { fontSize: 13, fontWeight: '700' },
 
   // Findings
@@ -485,7 +486,8 @@ const styles = StyleSheet.create({
 
   // Signature
   sigWrap:    { borderWidth: 1, borderRadius: 10, overflow: 'hidden', marginBottom: 6 },
-  sigImage:   { width: '100%', height: 130 },
+  sigRequiredBanner: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, borderWidth: 1, borderRadius: 10, padding: 10, marginBottom: 12 },
+  sigRequiredText: { flex: 1, fontSize: 12, color: '#F87171', fontWeight: '600', lineHeight: 17 },  sigImage:   { width: '100%', height: 130 },
   sigDoneRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 2 },
   sigCaption: { fontSize: 11 },
   sigPrompt:  { fontSize: 13, marginBottom: 12, lineHeight: 18 },

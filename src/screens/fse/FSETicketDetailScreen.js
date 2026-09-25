@@ -415,61 +415,90 @@ export default function FSETicketDetailScreen({ route, navigation }) {
           </>
         )}
 
-        {/* ── Parts Requests List ── */}
-        {(ticket.partsRequests?.length > 0) && (
+        {/* ── Parts Requests List (includes backup parts from checklist) ── */}
+        {((ticket.partsRequests?.length > 0) || (ticket.backupParts?.length > 0)) && (
           <View style={styles.card}>
             <View style={styles.cardHeader}>
               <Ionicons name="construct-outline" size={17} color={colors.warning} />
               <Text style={styles.cardTitle}>Parts Requests</Text>
             </View>
-            <Text style={[styles.reqHint, { color: colors.textMuted }]}>
-              Tap ☐ to mark parts actually used on-site
-            </Text>
-            {ticket.partsRequests.map((req, i) => (
-              <View key={req.id} style={[styles.reqItem, i < ticket.partsRequests.length - 1 && styles.reqItemBorder]}>
+
+            {/* Backup parts from checklist — shown at the top */}
+            {(ticket.backupParts?.length > 0) && (
+              <View style={[styles.reqItem, ticket.partsRequests?.length > 0 && styles.reqItemBorder]}>
                 <View style={{ flex: 1 }}>
-                  {req.parts.map(p => (
-                    <TouchableOpacity
-                      key={p.code}
-                      style={styles.reqPartCheckRow}
-                      activeOpacity={0.7}
-                      onPress={() => {
-                        const updatedReqs = ticket.partsRequests.map(r => {
-                          if (r.id !== req.id) return r;
-                          return {
-                            ...r,
-                            parts: r.parts.map(pt =>
-                              pt.code === p.code ? { ...pt, usedOnSite: !pt.usedOnSite } : pt
-                            ),
-                          };
-                        });
-                        updateTicket(ticketId, { partsRequests: updatedReqs }, null);
-                      }}
-                    >
-                      <View style={[
-                        styles.reqCheckBox,
-                        { borderColor: p.usedOnSite ? colors.success : colors.border },
-                        p.usedOnSite && { backgroundColor: colors.success },
-                      ]}>
-                        {p.usedOnSite && <Ionicons name="checkmark" size={11} color="#fff" />}
-                      </View>
-                      <Text style={[styles.reqPartRow, p.usedOnSite && { color: colors.success }]}>
-                        <Text style={styles.reqPartCode}>{p.name}</Text>
-                        {' '}× {p.qty}
-                        {p.usedOnSite ? '  ✓ used' : ''}
-                      </Text>
-                    </TouchableOpacity>
-                  ))}
-                  {req.reason ? <Text style={styles.reqReason}>"{req.reason}"</Text> : null}
-                  <Text style={styles.reqMeta}>
-                    {req.requestedBy} · {new Date(req.requestedAt).toLocaleString('en-PH', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                  <Text style={[styles.reqHint, { color: colors.textMuted, marginBottom: 6 }]}>
+                    Backup parts brought from checklist
                   </Text>
+                  {ticket.backupParts.map(p => (
+                    <View key={p.code} style={styles.reqPartCheckRow}>
+                      <Ionicons name="archive-outline" size={14} color={colors.warning} />
+                      <Text style={[styles.reqPartRow, { color: colors.warning }]}>
+                        <Text style={styles.reqPartCode}>{p.name}</Text>
+                        {'  '}<Text style={{ fontSize: 11, fontWeight: '400' }}>{p.code}</Text>
+                      </Text>
+                    </View>
+                  ))}
                 </View>
                 <View style={[styles.reqStatusPill, { backgroundColor: colors.warningBg }]}>
-                  <Text style={[styles.reqStatusText, { color: colors.warning }]}>{req.status}</Text>
+                  <Text style={[styles.reqStatusText, { color: colors.warning }]}>BACKUP</Text>
                 </View>
               </View>
-            ))}
+            )}
+
+            {/* Requisitioned parts */}
+            {(ticket.partsRequests?.length > 0) && (
+              <>
+                <Text style={[styles.reqHint, { color: colors.textMuted }]}>
+                  Tap ☐ to mark parts actually used on-site
+                </Text>
+                {ticket.partsRequests.map((req, i) => (
+                  <View key={req.id} style={[styles.reqItem, i < ticket.partsRequests.length - 1 && styles.reqItemBorder]}>
+                    <View style={{ flex: 1 }}>
+                      {req.parts.map(p => (
+                        <TouchableOpacity
+                          key={p.code}
+                          style={styles.reqPartCheckRow}
+                          activeOpacity={0.7}
+                          onPress={() => {
+                            const updatedReqs = ticket.partsRequests.map(r => {
+                              if (r.id !== req.id) return r;
+                              return {
+                                ...r,
+                                parts: r.parts.map(pt =>
+                                  pt.code === p.code ? { ...pt, usedOnSite: !pt.usedOnSite } : pt
+                                ),
+                              };
+                            });
+                            updateTicket(ticketId, { partsRequests: updatedReqs }, null);
+                          }}
+                        >
+                          <View style={[
+                            styles.reqCheckBox,
+                            { borderColor: p.usedOnSite ? colors.success : colors.border },
+                            p.usedOnSite && { backgroundColor: colors.success },
+                          ]}>
+                            {p.usedOnSite && <Ionicons name="checkmark" size={11} color="#fff" />}
+                          </View>
+                          <Text style={[styles.reqPartRow, p.usedOnSite && { color: colors.success }]}>
+                            <Text style={styles.reqPartCode}>{p.name}</Text>
+                            {' '}× {p.qty}
+                            {p.usedOnSite ? '  ✓ used' : ''}
+                          </Text>
+                        </TouchableOpacity>
+                      ))}
+                      {req.reason ? <Text style={styles.reqReason}>"{req.reason}"</Text> : null}
+                      <Text style={styles.reqMeta}>
+                        {req.requestedBy} · {new Date(req.requestedAt).toLocaleString('en-PH', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                      </Text>
+                    </View>
+                    <View style={[styles.reqStatusPill, { backgroundColor: colors.warningBg }]}>
+                      <Text style={[styles.reqStatusText, { color: colors.warning }]}>{req.status}</Text>
+                    </View>
+                  </View>
+                ))}
+              </>
+            )}
           </View>
         )}
 
@@ -499,29 +528,11 @@ export default function FSETicketDetailScreen({ route, navigation }) {
           </View>
         )}
 
-        {/* ── Backup Parts from Checklist ── */}
-        {(ticket.backupParts || []).length > 0 && (
-          <View style={styles.card}>
-            <View style={styles.cardHeader}>
-              <Ionicons name="archive-outline" size={17} color={colors.warning} />
-              <Text style={styles.cardTitle}>Backup Parts Brought</Text>
-            </View>
-            {ticket.backupParts.map((p, i) => (
-              <View key={p.code} style={[styles.row, i < ticket.backupParts.length - 1 && styles.rowBorder]}>
-                <View style={[styles.requestBtnIcon, { backgroundColor: colors.warningBg, width: 28, height: 28, borderRadius: 7 }]}>
-                  <Ionicons name="cube-outline" size={14} color={colors.warning} />
-                </View>
-                <Text style={[styles.rowValue, { textAlign: 'left', flex: 1, marginLeft: 8 }]}>{p.name}</Text>
-                <Text style={[styles.rowLabel, { fontSize: 11 }]}>{p.code}</Text>
-              </View>
-            ))}
-          </View>
-        )}
-
         {/* ── Site & Contact Information ── */}
         <Card styles={styles} colors={colors} icon="business-outline" title="Site & Contact Information" accent={ACCENT}>
           <Row styles={styles} label="Facility" value={ticket.clientName} />
-          <Row styles={styles} label="Contact" value={ticket.clientContact} />
+          {ticket.contactPerson && <Row styles={styles} label="Contact Person" value={ticket.contactPerson} />}
+          <Row styles={styles} label="Phone" value={ticket.clientContact} />
           <Row styles={styles} label="Address" value={ticket.clientAddress || 'N/A'} last />
         </Card>
 
