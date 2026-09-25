@@ -423,21 +423,38 @@ export default function FSETicketDetailScreen({ route, navigation }) {
               <Text style={styles.cardTitle}>Parts Requests</Text>
             </View>
 
-            {/* Backup parts from checklist — shown at the top */}
+            {/* Backup parts from checklist — checkboxes to mark used */}
             {(ticket.backupParts?.length > 0) && (
               <View style={[styles.reqItem, ticket.partsRequests?.length > 0 && styles.reqItemBorder]}>
                 <View style={{ flex: 1 }}>
                   <Text style={[styles.reqHint, { color: colors.textMuted, marginBottom: 6 }]}>
-                    Backup parts brought from checklist
+                    Backup parts brought · tap ☐ to mark used
                   </Text>
                   {ticket.backupParts.map(p => (
-                    <View key={p.code} style={styles.reqPartCheckRow}>
-                      <Ionicons name="archive-outline" size={14} color={colors.warning} />
-                      <Text style={[styles.reqPartRow, { color: colors.warning }]}>
+                    <TouchableOpacity
+                      key={p.code}
+                      style={styles.reqPartCheckRow}
+                      activeOpacity={0.7}
+                      onPress={() => {
+                        const updated = ticket.backupParts.map(bp =>
+                          bp.code === p.code ? { ...bp, usedOnSite: !bp.usedOnSite } : bp
+                        );
+                        updateTicket(ticketId, { backupParts: updated }, null);
+                      }}
+                    >
+                      <View style={[
+                        styles.reqCheckBox,
+                        { borderColor: p.usedOnSite ? colors.success : colors.warning },
+                        p.usedOnSite && { backgroundColor: colors.success },
+                      ]}>
+                        {p.usedOnSite && <Ionicons name="checkmark" size={11} color="#fff" />}
+                      </View>
+                      <Text style={[styles.reqPartRow, p.usedOnSite && { color: colors.success }]}>
                         <Text style={styles.reqPartCode}>{p.name}</Text>
-                        {'  '}<Text style={{ fontSize: 11, fontWeight: '400' }}>{p.code}</Text>
+                        {'  '}<Text style={{ fontSize: 11, fontWeight: '400', color: colors.textMuted }}>{p.code}</Text>
+                        {p.usedOnSite ? '  ✓ used' : ''}
                       </Text>
-                    </View>
+                    </TouchableOpacity>
                   ))}
                 </View>
                 <View style={[styles.reqStatusPill, { backgroundColor: colors.warningBg }]}>
