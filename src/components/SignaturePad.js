@@ -24,7 +24,7 @@ import Svg, { Path, Rect } from 'react-native-svg';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
 
-/** Build a URL-encoded SVG data URI from path strings. */
+/** Build a Base64-encoded SVG data URI from path strings (safe for React Native Web & HTML img/CSS). */
 function buildSvgUri(pathStrings, w, h) {
   const pathEls = pathStrings
     .map(
@@ -39,8 +39,22 @@ function buildSvgUri(pathStrings, w, h) {
     pathEls +
     `</svg>`;
 
-  // URL-encode instead of btoa — safe on all Android versions
-  return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  try {
+    let b64;
+    if (typeof btoa === 'function') {
+      b64 = btoa(unescape(encodeURIComponent(svg)));
+    } else if (typeof Buffer !== 'undefined') {
+      b64 = Buffer.from(svg).toString('base64');
+    }
+    if (b64) {
+      return 'data:image/svg+xml;base64,' + b64;
+    }
+  } catch (e) {
+    console.warn('SignaturePad base64 encoding failed:', e);
+  }
+
+  // Fallback: replace '#' with '%23' so CSS url() does not break
+  return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg).replace(/#/g, '%23');
 }
 
 export default function SignaturePad({ visible, onConfirm, onCancel }) {

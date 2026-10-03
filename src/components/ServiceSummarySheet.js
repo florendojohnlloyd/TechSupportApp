@@ -2,42 +2,115 @@
  * ServiceSummarySheet — service report after Mark as Done.
  *
  * Flow:
- *  1. Summary sheet — all service details, no signature.
- *  2. "Sign & Print" → opens PrintPreviewModal.
- *  3. Client signs in PrintPreviewModal, signature saved to ticket.
- *  4. Print / Share PDF includes signature.
- *
- * Key fix: SignaturePad is lifted to the TOP level (ServiceSummarySheet),
- * not nested inside PrintPreviewModal, to avoid Android double-modal bug
- * where the signature confirms but never shows because the state update
- * is lost behind the stacked modals.
+ *  1. Summary sheet — all service details. No inline signature capture.
+ *  2. "Send Email" → opens PrintPreviewModal where the report PDF (with client
+ *     signature) is emailed via the device's native share/email sheet.
+ *  3. PrintPreviewModal also has Share PDF and Print buttons.
  */
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity,
-  Modal, Image, ActivityIndicator,
+  Modal, Image, ActivityIndicator, Platform, Alert, TextInput,
 } from 'react-native';
+
+// ── Vercel deployment URL ──────────────────────────────────────
+const ESIGN_BASE_URL = 'https://esign-server.vercel.app';
 import { Ionicons } from '@expo/vector-icons';
+import { SvgXml } from 'react-native-svg';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
+import * as FileSystem from 'expo-file-system';
 import { useTheme } from '../context/ThemeContext';
-import SignaturePad from './SignaturePad';
+import { useTickets } from '../context/TicketContext';
+
+/** Formats any signature URI (SVG/PNG data URI or local path) into a base64 SVG/PNG data URI for <Image> component */
+function formatSigUri(uri) {
+  if (!uri) return null;
+  if (uri.startsWith('data:image/svg+xml;base64,') || uri.startsWith('data:image/png;base64,')) {
+    return uri;
+  }
+  if (uri.startsWith('data:image/svg+xml')) {
+    try {
+      const rawSvg = decodeURIComponent(uri.replace(/^data:image\/svg\+xml;(charset=utf-8,)?/, ''));
+      let b64;
+      if (typeof btoa === 'function') {
+        b64 = btoa(unescape(encodeURIComponent(rawSvg)));
+      } else if (typeof Buffer !== 'undefined') {
+        b64 = Buffer.from(rawSvg).toString('base64');
+      }
+      if (b64) return 'data:image/svg+xml;base64,' + b64;
+    } catch (e) {
+      return uri.replace(/#/g, '%23');
+    }
+  }
+  return uri;
+}
+
+/** Extracts raw <svg> XML string for direct inline embedding in HTML print view or SvgXml component */
+function getRawSvg(uri) {
+  if (!uri) return null;
+  if (uri.startsWith('data:image/svg+xml')) {
+    try {
+      if (uri.includes(';base64,')) {
+        const b64 = uri.split(';base64,')[1];
+        if (typeof atob === 'function') {
+          return decodeURIComponent(escape(atob(b64)));
+        } else if (typeof Buffer !== 'undefined') {
+          return Buffer.from(b64, 'base64').toString('utf8');
+        }
+      } else {
+        return decodeURIComponent(uri.replace(/^data:image\/svg\+xml;(charset=utf-8,)?/, ''));
+      }
+    } catch (e) {
+      console.warn('Failed to extract raw SVG:', e);
+    }
+  }
+  return null;
+}
+
+/** Signature display component — renders SVG natively using SvgXml or falls back to <Image> */
+function SignatureImage({ uri, style, resizeMode = 'contain' }) {
+  if (!uri) return null;
+  const rawSvg = getRawSvg(uri);
+  if (rawSvg) {
+    return (
+      <View style={[style, { justifyContent: 'center', alignItems: 'center', overflow: 'hidden' }]}>
+        <SvgXml xml={rawSvg} width="100%" height="100%" />
+      </View>
+    );
+  }
+  const formatted = formatSigUri(uri);
+  return <Image source={{ uri: formatted }} style={style} resizeMode={resizeMode} />;
+}
 
 // ─────────────────────────────────────────────────────────────
-// PrintPreviewModal — receives sigUri as a PROP, no local sig state
+// PrintPreviewModal — always white/light document view.
+// Header: title + ticket info. Footer: Send Email | Share PDF | Print | Close
 // ─────────────────────────────────────────────────────────────
-function PrintPreviewModal({ visible, ticket, sigUri, onRequestSign, onClose }) {
-  const { isDark } = useTheme();
-  const [printing, setPrinting] = useState(false);
-  const [sharing,  setSharing]  = useState(false);
+function PrintPreviewModal({ visible, ticket, sigUri, onClose }) {
+  const [printing,  setPrinting]  = useState(false);
+  const [sharing,   setSharing]   = useState(false);
+  const [emailing,  setEmailing]  = useState(false);
+  const [sigBase64, setSigBase64] = useState(null);
 
-  const bgSheet  = isDark ? '#0B1424' : '#FFFFFF';
-  const cardBg   = isDark ? '#131F33' : '#F8FAFC';
-  const border   = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.08)';
-  const textMain = isDark ? '#F8FAFC' : '#0F172A';
-  const textMuted= isDark ? '#94A3B8' : '#64748B';
-  const green    = '#10B981';
-  const blue     = '#3B82F6';
+  // Convert local file URI → base64 data URL so it renders in web/print
+  useEffect(() => {
+    if (!sigUri) { setSigBase64(null); return; }
+    if (sigUri.startsWith('data:')) {
+      setSigBase64(formatSigUri(sigUri));
+      return;
+    }
+    (async () => {
+      try {
+        const b64 = await FileSystem.readAsStringAsync(sigUri, { encoding: FileSystem.EncodingType.Base64 });
+        setSigBase64(`data:image/png;base64,${b64}`);
+      } catch {
+        setSigBase64(formatSigUri(sigUri)); // fallback to raw formatted uri
+      }
+    })();
+  }, [sigUri]);
+  const green = '#10B981';
+  const blue  = '#3B82F6';
 
   if (!ticket) return null;
 
@@ -46,61 +119,80 @@ function PrintPreviewModal({ visible, ticket, sigUri, onRequestSign, onClose }) 
   const allUsed    = [...usedBackup, ...usedParts];
 
   const buildHtml = () => {
+    const closedAt = ticket.closedAt
+      ? new Date(ticket.closedAt).toLocaleString('en-PH', { year:'numeric', month:'long', day:'numeric', hour:'2-digit', minute:'2-digit' }) : '—';
+    const diagRow = ticket.diagnosticDone
+      ? `<tr><td>Diagnostic Done</td><td>${ticket.diagnosticDone}</td></tr>` : '';
+    const findingsRow = `<tr><td>Findings</td><td>${ticket.serviceFindings || 'No findings recorded.'}</td></tr>`;
+    const recRow = ticket.recommendation
+      ? `<tr><td>Recommendation</td><td>${ticket.recommendation}</td></tr>` : '';
+
     const partsRows = allUsed.length > 0
       ? allUsed.map(p => `<tr><td>${p.name}</td><td style="text-align:center">${p.qty || '—'}</td></tr>`).join('')
       : '<tr><td colspan="2" style="text-align:center;color:#888">No parts used</td></tr>';
-
-    const allPartsRows = (ticket.partsRequests || []).flatMap(r => r.parts || []).length > 0
-      ? (ticket.partsRequests || []).flatMap(r => r.parts || []).map(p =>
-          `<tr><td>${p.name}</td><td style="text-align:center">${p.qty}</td><td style="text-align:center">${p.usedOnSite ? '✓' : '—'}</td></tr>`
-        ).join('') : '<tr><td colspan="3" style="text-align:center;color:#888">No parts requested</td></tr>';
-
+    const allBackupRows = (ticket.backupParts || []).map(p =>
+      `<tr><td>${p.name}</td><td style="text-align:center">—</td><td style="text-align:center">${p.usedOnSite ? '✓' : '—'}</td></tr>`
+    ).join('');
+    const allReqRows = (ticket.partsRequests || []).flatMap(r => r.parts || []).map(p =>
+      `<tr><td>${p.name}</td><td style="text-align:center">${p.qty}</td><td style="text-align:center">${p.usedOnSite ? '✓' : '—'}</td></tr>`
+    ).join('');
+    const allPartsRows = (allBackupRows + allReqRows) || '<tr><td colspan="3" style="text-align:center;color:#888">No parts requested</td></tr>';
     const budgetRows = (ticket.budgetRequests || []).length > 0
-      ? ticket.budgetRequests.map(b =>
-          `<tr><td>${b.purpose}</td><td>₱${parseFloat(b.amount).toFixed(2)}</td><td>${b.status}</td></tr>`
-        ).join('') : '<tr><td colspan="3" style="text-align:center;color:#888">No budget requests</td></tr>';
+      ? ticket.budgetRequests.map(b => `<tr><td>${b.purpose}</td><td>₱${parseFloat(b.amount).toFixed(2)}</td><td>${b.status}</td></tr>`).join('')
+      : '<tr><td colspan="3" style="text-align:center;color:#888">No budget requests</td></tr>';
+    
+    const rawSvg = getRawSvg(sigUri || sigBase64);
+    const formattedSig = formatSigUri(sigUri || sigBase64);
+    const sigHtml = rawSvg
+      ? `<div style="width:280px;height:110px;border:1px solid #ccc;border-radius:6px;background:#fff;margin-top:8px;display:flex;align-items:center;justify-content:center;overflow:hidden">${rawSvg}</div>`
+      : formattedSig
+        ? `<img src="${formattedSig}" style="width:280px;height:110px;border:1px solid #ccc;border-radius:6px;object-fit:contain;background:#fff;margin-top:8px;display:block"/>`
+        : '<p style="color:#888;font-style:italic;margin-top:8px">No signature captured</p>';
 
-    const diagRow  = ticket.diagnosticDone ? `<tr><td><strong>Diagnostic Done</strong></td><td>${ticket.diagnosticDone}</td></tr>` : '';
-    const recBlock = ticket.recommendation
-      ? `<div class="findings-box" style="margin-top:8px;border-color:#fde68a;background:#fffbeb"><strong style="color:#92400e">Recommendation:</strong><br/>${ticket.recommendation}</div>` : '';
-    const sigHtml  = sigUri
-      ? `<div style="margin-top:12px"><img src="${sigUri}" style="width:280px;height:110px;border:1px solid #ccc;border-radius:6px;object-fit:contain;background:#fff"/></div>`
-      : '<p style="color:#888;font-style:italic">No signature captured</p>';
-    const closedAt = ticket.closedAt
-      ? new Date(ticket.closedAt).toLocaleString('en-PH', { year:'numeric', month:'long', day:'numeric', hour:'2-digit', minute:'2-digit' }) : '—';
-
+    const feeDisplay = ticket.feeType === 'warranty' ? 'Warranty'
+      : ticket.feeType === 'no_fee' ? 'No Service Fee (Free)'
+      : `₱${parseFloat(ticket.serviceFee || 0).toLocaleString('en-PH', { minimumFractionDigits: 2 })}`;
+    const feeNote = ticket.feeType === 'warranty' ? 'Covered under warranty'
+      : ticket.feeType === 'no_fee' ? 'No charge applied' : 'Total service charge';
     return `<!DOCTYPE html><html><head><meta charset="utf-8"/>
 <style>
-body{font-family:Arial,sans-serif;font-size:13px;color:#1a1a2e;margin:0;padding:20px}
-h1{font-size:20px;color:#0f172a;margin-bottom:4px}
-h2{font-size:14px;color:#3B82F6;border-bottom:1px solid #e2e8f0;padding-bottom:4px;margin-top:20px}
-.badge{display:inline-block;background:#dcfce7;color:#166534;border-radius:20px;padding:2px 12px;font-size:11px;font-weight:700}
-.meta{color:#64748b;font-size:12px;margin-top:4px}
+@media print {
+  @page { margin: 12mm; size: portrait; }
+  body { margin: 0; padding: 0; background: #fff; }
+}
+body{font-family:Arial,sans-serif;font-size:13px;color:#1a1a2e;margin:0;padding:24px;background:#fff}
+h1{font-size:20px;color:#0f172a;margin:0 0 4px 0}
+h2{font-size:12px;color:#3B82F6;border-bottom:2px solid #e2e8f0;padding-bottom:4px;margin-top:22px;margin-bottom:0;text-transform:uppercase;letter-spacing:0.5px}
+.badge{display:inline-block;background:#dcfce7;color:#166534;border-radius:20px;padding:2px 12px;font-size:11px;font-weight:700;margin-bottom:4px}
+.meta{color:#64748b;font-size:12px;margin:2px 0 16px 0}
 table{width:100%;border-collapse:collapse;margin-top:8px}
-th{background:#f1f5f9;text-align:left;padding:8px;font-size:12px}
-td{padding:7px 8px;border-bottom:1px solid #f1f5f9;font-size:12px}
-.fee-box{background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:12px 16px;margin-top:8px}
-.fee-amount{font-size:26px;font-weight:800;color:#166534}
-.findings-box{background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:12px;margin-top:8px;line-height:1.6}
-.sig-label{font-size:11px;color:#94a3b8;margin-top:4px}
-.footer{margin-top:30px;border-top:1px solid #e2e8f0;padding-top:12px;color:#94a3b8;font-size:11px;text-align:center}
+th{background:#f1f5f9;text-align:left;padding:8px 10px;font-size:11px;color:#475569}
+td{padding:7px 10px;border-bottom:1px solid #f1f5f9;font-size:12px;vertical-align:top}
+td:first-child{color:#64748b;width:38%}
+.fee-box{background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:14px 18px;margin-top:8px}
+.fee-amount{font-size:28px;font-weight:800;color:#166534}
+.fee-note{color:#166534;font-size:12px;margin-top:2px}
+.sig-label{font-size:11px;color:#94a3b8;margin-top:6px}
+.doc-footer{margin-top:36px;border-top:1px solid #e2e8f0;padding-top:12px;color:#94a3b8;font-size:11px;text-align:center}
 </style></head><body>
-<h1>ES PRINT — Service Report</h1>
+<h1>SERVICE REPORT</h1>
 <span class="badge">COMPLETED</span>
 <p class="meta">Ticket: <strong>${ticket.ticketNo}</strong> &nbsp;|&nbsp; Closed: ${closedAt}</p>
 <h2>Client Information</h2>
 <table>
-  <tr><td><strong>Client</strong></td><td>${ticket.clientName}</td></tr>
-  ${ticket.contactPerson ? `<tr><td><strong>Contact Person</strong></td><td>${ticket.contactPerson}</td></tr>` : ''}
-  <tr><td><strong>Phone</strong></td><td>${ticket.clientContact}</td></tr>
-  <tr><td><strong>Address</strong></td><td>${ticket.clientAddress || '—'}</td></tr>
-  <tr><td><strong>Equipment</strong></td><td>${ticket.productModel || '—'} (S/N: ${ticket.serialNo || '—'})</td></tr>
-  <tr><td><strong>Concern</strong></td><td>${ticket.concernType}</td></tr>
+  <tr><td>Client</td><td><strong>${ticket.clientName}</strong></td></tr>
+  ${ticket.contactPerson ? `<tr><td>Contact Person</td><td>${ticket.contactPerson}</td></tr>` : ''}
+  <tr><td>Phone</td><td>${ticket.clientContact || '—'}</td></tr>
+  <tr><td>Address</td><td>${ticket.clientAddress || '—'}</td></tr>
+  <tr><td>Equipment</td><td>${ticket.productModel || '—'} S/N: ${ticket.serialNo || '—'}</td></tr>
+  <tr><td>Concern</td><td>${ticket.concernType || '—'}</td></tr>
 </table>
 <h2>Service Findings</h2>
-<table>${diagRow}</table>
-<div class="findings-box">${ticket.serviceFindings || 'No findings recorded.'}</div>
-${recBlock}
+<table>
+  ${diagRow}
+  ${findingsRow}
+  ${recRow}
+</table>
 <h2>Parts Used On-Site</h2>
 <table><tr><th>Part Name</th><th style="text-align:center">Qty</th></tr>${partsRows}</table>
 <h2>All Parts Requested</h2>
@@ -108,28 +200,51 @@ ${recBlock}
 <h2>Budget Requests</h2>
 <table><tr><th>Purpose</th><th>Amount</th><th>Status</th></tr>${budgetRows}</table>
 <h2>Service Fee</h2>
-<div class="fee-box">
-  <div class="fee-amount">${ticket.feeType==='warranty'?'Warranty':ticket.feeType==='no_fee'?'No Service Fee (Free)':`₱${parseFloat(ticket.serviceFee||0).toLocaleString('en-PH',{minimumFractionDigits:2})}`}</div>
-  <div style="color:#166534;font-size:12px;margin-top:2px">${ticket.feeType==='warranty'?'Covered under warranty':ticket.feeType==='no_fee'?'No charge applied':'Total service charge'}</div>
-</div>
+<div class="fee-box"><div class="fee-amount">${feeDisplay}</div><div class="fee-note">${feeNote}</div></div>
 <h2>Client Signature</h2>
 ${sigHtml}
-<div class="sig-label">× Client acknowledged service completion</div>
+<p class="sig-label">× Client acknowledged service completion</p>
 <h2>Service Personnel</h2>
 <table>
-  <tr><td><strong>Technician</strong></td><td>${ticket.closedBy||'—'}</td></tr>
-  <tr><td><strong>Arrival Location</strong></td><td>${ticket.arrivalLocation||'—'}</td></tr>
-  <tr><td><strong>Closed Location</strong></td><td>${ticket.closedLocation||'—'}</td></tr>
+  <tr><td>Technician</td><td>${ticket.closedBy || '—'}</td></tr>
+  <tr><td>Arrival Location</td><td>${ticket.arrivalLocation || '—'}</td></tr>
+  <tr><td>Closed Location</td><td>${ticket.closedLocation || '—'}</td></tr>
 </table>
-<div class="footer">ES PRINT Technical Support &nbsp;|&nbsp; Report generated ${new Date().toLocaleString('en-PH')}</div>
+<div class="doc-footer">ES PRINT Technical Support | Report generated ${new Date().toLocaleString('en-PH')}</div>
 </body></html>`;
   };
 
   const handlePrint = async () => {
     setPrinting(true);
-    try { await Print.printAsync({ html: buildHtml() }); }
-    catch (e) { console.warn('Print error:', e); }
-    finally   { setPrinting(false); }
+    try {
+      if (Platform.OS === 'web' && typeof document !== 'undefined') {
+        const iframe = document.createElement('iframe');
+        iframe.style.position = 'fixed';
+        iframe.style.right = '0';
+        iframe.style.bottom = '0';
+        iframe.style.width = '0';
+        iframe.style.height = '0';
+        iframe.style.border = '0';
+        document.body.appendChild(iframe);
+        const doc = iframe.contentWindow.document;
+        doc.open();
+        doc.write(buildHtml());
+        doc.close();
+        iframe.contentWindow.focus();
+        setTimeout(() => {
+          iframe.contentWindow.print();
+          setTimeout(() => {
+            try { document.body.removeChild(iframe); } catch {}
+          }, 1000);
+        }, 300);
+      } else {
+        await Print.printAsync({ html: buildHtml() });
+      }
+    } catch (e) {
+      console.warn('Print error:', e);
+    } finally {
+      setPrinting(false);
+    }
   };
 
   const handleShare = async () => {
@@ -141,119 +256,138 @@ ${sigHtml}
     finally      { setSharing(false); }
   };
 
+  const handleEmail = async () => {
+    setEmailing(true);
+    try {
+      const { uri } = await Print.printToFileAsync({ html: buildHtml() });
+      // Share as PDF — user picks their email app from the native share sheet
+      await Sharing.shareAsync(uri, {
+        mimeType: 'application/pdf',
+        dialogTitle: `Email Service Report — ${ticket.ticketNo}`,
+        UTI: 'com.adobe.pdf',
+      });
+    } catch (e) { console.warn('Email error:', e); }
+    finally      { setEmailing(false); }
+  };
+
   const closedAt = ticket.closedAt
     ? new Date(ticket.closedAt).toLocaleString('en-PH', { month: 'long', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—';
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <View style={pStyles.overlay}>
-        <View style={[pStyles.sheet, { backgroundColor: bgSheet }]}>
+        <View style={pStyles.sheet}>
 
-          <View style={pStyles.handle} />
-          <View style={[pStyles.header, { borderBottomColor: border }]}>
+          {/* Header with Title & Close X */}
+          <View style={pStyles.header}>
             <View style={{ flex: 1 }}>
-              <Text style={[pStyles.title, { color: textMain }]}>Sign & Print Preview</Text>
-              <Text style={[pStyles.sub, { color: textMuted }]}>{ticket.ticketNo} · {closedAt}</Text>
+              <Text style={pStyles.title}>SERVICE REPORT</Text>
+              <Text style={pStyles.sub}>{ticket.ticketNo} · {closedAt}</Text>
             </View>
-            <TouchableOpacity onPress={onClose} style={[pStyles.closeBtn, { backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)' }]}>
-              <Ionicons name="close" size={18} color={textMuted} />
+            <TouchableOpacity style={pStyles.closeBtn} onPress={onClose} activeOpacity={0.7}>
+              <Ionicons name="close" size={18} color="#64748B" />
             </TouchableOpacity>
           </View>
 
-          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={pStyles.scroll}>
+          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={pStyles.scroll} style={{ flex: 1 }}>
 
             {/* Client info */}
-            <View style={[pStyles.infoCard, { backgroundColor: cardBg, borderColor: border }]}>
-              <Text style={[pStyles.infoCardTitle, { color: textMuted }]}>CLIENT INFORMATION</Text>
-              <PRow label="Client"    value={ticket.clientName}    textMain={textMain} textMuted={textMuted} border={border} />
-              {ticket.contactPerson && <PRow label="Contact" value={ticket.contactPerson} textMain={textMain} textMuted={textMuted} border={border} />}
-              <PRow label="Phone"     value={ticket.clientContact || '—'} textMain={textMain} textMuted={textMuted} border={border} />
-              <PRow label="Address"   value={ticket.clientAddress || '—'} textMain={textMain} textMuted={textMuted} border={border} />
-              <PRow label="Equipment" value={`${ticket.productModel || '—'} · ${ticket.serialNo || '—'}`} textMain={textMain} textMuted={textMuted} border={border} />
-              <PRow label="Concern"   value={ticket.concernType}   textMain={textMain} textMuted={textMuted} border={border} last />
+            <View style={pStyles.infoCard}>
+              <Text style={pStyles.sectionTitle}>CLIENT INFORMATION</Text>
+              <PRow label="Client"    value={ticket.clientName} />
+              {ticket.contactPerson && <PRow label="Contact" value={ticket.contactPerson} />}
+              <PRow label="Phone"     value={ticket.clientContact || '—'} />
+              <PRow label="Address"   value={ticket.clientAddress || '—'} />
+              <PRow label="Equipment" value={`${ticket.productModel || '—'} · ${ticket.serialNo || '—'}`} />
+              <PRow label="Concern"   value={ticket.concernType || '—'} last />
             </View>
 
             {/* Findings */}
-            <View style={[pStyles.infoCard, { backgroundColor: cardBg, borderColor: border }]}>
-              <Text style={[pStyles.infoCardTitle, { color: textMuted }]}>SERVICE FINDINGS</Text>
-              {ticket.diagnosticDone ? <PRow label="Diagnostic" value={ticket.diagnosticDone} textMain={textMain} textMuted={textMuted} border={border} /> : null}
-              <PRow label="Findings" value={ticket.serviceFindings || '—'} textMain={textMain} textMuted={textMuted} border={border} multiline />
+            <View style={pStyles.infoCard}>
+              <Text style={pStyles.sectionTitle}>SERVICE FINDINGS</Text>
+              {ticket.diagnosticDone ? <PRow label="Diagnostic" value={ticket.diagnosticDone} /> : null}
+              <PRow label="Findings" value={ticket.serviceFindings || '—'} multiline />
               {ticket.recommendation
-                ? <PRow label="Recommendation" value={ticket.recommendation} textMain={textMain} textMuted={textMuted} border={border} multiline last />
+                ? <PRow label="Recommendation" value={ticket.recommendation} multiline last />
                 : null}
             </View>
 
             {/* Parts used */}
             {allUsed.length > 0 && (
-              <View style={[pStyles.infoCard, { backgroundColor: cardBg, borderColor: border }]}>
-                <Text style={[pStyles.infoCardTitle, { color: textMuted }]}>PARTS USED ON-SITE</Text>
+              <View style={pStyles.infoCard}>
+                <Text style={pStyles.sectionTitle}>PARTS USED ON-SITE</Text>
                 {allUsed.map((p, i) => (
-                  <View key={i} style={[pStyles.partRow, i < allUsed.length - 1 && { borderBottomWidth: 1, borderBottomColor: border }]}>
+                  <View key={i} style={[pStyles.partRow, i < allUsed.length - 1 && pStyles.rowBorder]}>
                     <Ionicons name="checkmark-circle" size={13} color={green} />
-                    <Text style={[pStyles.partName, { color: textMain }]}>{p.name}</Text>
-                    {p.qty && <Text style={[pStyles.partQty, { color: textMuted }]}>×{p.qty}</Text>}
+                    <Text style={pStyles.partName}>{p.name}</Text>
+                    {p.qty ? <Text style={pStyles.partQty}>×{p.qty}</Text> : null}
                   </View>
                 ))}
               </View>
             )}
 
             {/* Fee */}
-            <View style={[pStyles.feeRow, { backgroundColor: 'rgba(16,185,129,0.10)', borderColor: 'rgba(16,185,129,0.25)' }]}>
+            <View style={pStyles.feeCard}>
               <View>
                 <Text style={[pStyles.feeLabel, { color: green }]}>
                   {ticket.feeType === 'warranty' ? 'WARRANTY' : ticket.feeType === 'no_fee' ? 'NO SERVICE FEE' : 'SERVICE FEE'}
                 </Text>
-                <Text style={[pStyles.feeAmt, { color: textMain }]}>
+                <Text style={pStyles.feeAmt}>
                   {ticket.feeType === 'warranty' ? 'Warranty' : ticket.feeType === 'no_fee' ? 'Free'
                     : `₱${parseFloat(ticket.serviceFee || 0).toLocaleString('en-PH', { minimumFractionDigits: 2 })}`}
                 </Text>
               </View>
-              <Ionicons name={ticket.feeType === 'warranty' ? 'shield-checkmark' : ticket.feeType === 'no_fee' ? 'gift' : 'cash'} size={28} color={green} style={{ opacity: 0.5 }} />
+              <Ionicons
+                name={ticket.feeType === 'warranty' ? 'shield-checkmark' : ticket.feeType === 'no_fee' ? 'gift' : 'cash'}
+                size={28} color={green} style={{ opacity: 0.35 }}
+              />
             </View>
 
             {/* Technician */}
-            <View style={[pStyles.infoCard, { backgroundColor: cardBg, borderColor: border }]}>
-              <Text style={[pStyles.infoCardTitle, { color: textMuted }]}>SERVICE PERSONNEL</Text>
-              <PRow label="Technician" value={ticket.closedBy || '—'} textMain={textMain} textMuted={textMuted} border={border} />
-              <PRow label="Arrival"    value={ticket.arrivalLocation || '—'} textMain={textMain} textMuted={textMuted} border={border} />
-              <PRow label="Closed At"  value={ticket.closedLocation || '—'}  textMain={textMain} textMuted={textMuted} border={border} last />
+            <View style={pStyles.infoCard}>
+              <Text style={pStyles.sectionTitle}>SERVICE PERSONNEL</Text>
+              <PRow label="Technician" value={ticket.closedBy || '—'} />
+              <PRow label="Arrival"    value={ticket.arrivalLocation || '—'} />
+              <PRow label="Closed At"  value={ticket.closedLocation || '—'} last />
             </View>
 
-            {/* Signature — calls onRequestSign which opens SignaturePad at the TOP level */}
-            <View style={[pStyles.sigCard, { backgroundColor: cardBg, borderColor: sigUri ? 'rgba(16,185,129,0.4)' : 'rgba(59,130,246,0.4)' }]}>
-              <View style={pStyles.sigCardHeader}>
-                <Ionicons name="create-outline" size={16} color={sigUri ? green : blue} />
-                <Text style={[pStyles.sigCardTitle, { color: textMain }]}>Client Signature</Text>
-                {sigUri && (
-                  <TouchableOpacity onPress={onRequestSign}>
-                    <Text style={[pStyles.reSignText, { color: blue }]}>Re-sign</Text>
-                  </TouchableOpacity>
-                )}
-              </View>
-
-              {sigUri ? (
-                <View style={[pStyles.sigWrap, { borderColor: border, backgroundColor: '#fff' }]}>
-                  <Image source={{ uri: sigUri }} style={pStyles.sigImage} resizeMode="contain" />
+            {/* Signature */}
+            <View style={[pStyles.infoCard, { borderColor: sigBase64 ? 'rgba(16,185,129,0.35)' : 'rgba(0,0,0,0.08)' }]}>
+              <Text style={pStyles.sectionTitle}>CLIENT SIGNATURE</Text>
+              {sigBase64 ? (
+                <View style={pStyles.sigWrap}>
+                  <SignatureImage uri={sigBase64} style={pStyles.sigImage} resizeMode="contain" />
                 </View>
               ) : (
-                <TouchableOpacity style={[pStyles.signBtn, { backgroundColor: blue }]} onPress={onRequestSign} activeOpacity={0.85}>
-                  <Ionicons name="create-outline" size={18} color="#fff" />
-                  <Text style={pStyles.signBtnText}>Client Signs Here</Text>
-                </TouchableOpacity>
+                <View style={pStyles.sigEmptyBox}>
+                  <Text style={pStyles.sigEmptyLine}>_________________________________</Text>
+                  <Text style={pStyles.sigEmptyLabel}>Client Signature over Printed Name</Text>
+                </View>
               )}
-              <Text style={[pStyles.sigCaption, { color: textMuted }]}>× Client acknowledges service completion</Text>
+              <Text style={pStyles.sigCaption}>× Client acknowledges service completion</Text>
             </View>
 
             <View style={{ height: 16 }} />
           </ScrollView>
 
-          <View style={[pStyles.footer, { borderTopColor: border }]}>
-            <TouchableOpacity style={[pStyles.shareBtn, { borderColor: border }]} onPress={handleShare} disabled={sharing} activeOpacity={0.8}>
-              {sharing ? <ActivityIndicator size="small" color={blue} /> : <Ionicons name="share-outline" size={18} color={blue} />}
-              <Text style={[pStyles.shareBtnText, { color: blue }]}>Share PDF</Text>
+          {/* Footer buttons INSIDE the modal sheet — always visible */}
+          <View style={pStyles.footer}>
+            <TouchableOpacity style={pStyles.emailBtn} onPress={handleEmail} disabled={emailing} activeOpacity={0.8}>
+              {emailing
+                ? <ActivityIndicator size="small" color="#10B981" />
+                : <Ionicons name="mail-outline" size={18} color="#10B981" />}
+              <Text style={pStyles.emailBtnText}>Send Email</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={pStyles.shareBtn} onPress={handleShare} disabled={sharing} activeOpacity={0.8}>
+              {sharing
+                ? <ActivityIndicator size="small" color="#3B82F6" />
+                : <Ionicons name="share-outline" size={18} color="#3B82F6" />}
+              <Text style={pStyles.shareBtnText}>Share PDF</Text>
             </TouchableOpacity>
             <TouchableOpacity style={pStyles.printBtn} onPress={handlePrint} disabled={printing} activeOpacity={0.85}>
-              {printing ? <ActivityIndicator size="small" color="#fff" /> : <Ionicons name="print-outline" size={18} color="#fff" />}
+              {printing
+                ? <ActivityIndicator size="small" color="#fff" />
+                : <Ionicons name="print-outline" size={18} color="#fff" />}
               <Text style={pStyles.printBtnText}>Print</Text>
             </TouchableOpacity>
           </View>
@@ -263,68 +397,194 @@ ${sigHtml}
   );
 }
 
-function PRow({ label, value, textMain, textMuted, border, multiline, last }) {
+function PRow({ label, value, multiline, last }) {
   return (
-    <View style={[pStyles.pRow, !last && { borderBottomWidth: 1, borderBottomColor: border }]}>
-      <Text style={[pStyles.pLabel, { color: textMuted }]}>{label}</Text>
-      <Text style={[pStyles.pValue, { color: textMain }]} numberOfLines={multiline ? 6 : 1}>{value}</Text>
+    <View style={[pStyles.pRow, !last && pStyles.rowBorder]}>
+      <Text style={pStyles.pLabel}>{label}</Text>
+      <Text style={pStyles.pValue} numberOfLines={multiline ? 8 : 2}>{value}</Text>
     </View>
   );
 }
 
 const pStyles = StyleSheet.create({
-  overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.7)', justifyContent: 'flex-end' },
-  sheet:   { borderTopLeftRadius: 28, borderTopRightRadius: 28, maxHeight: '95%' },
-  handle:  { width: 40, height: 4, borderRadius: 2, backgroundColor: 'rgba(150,150,150,0.4)', alignSelf: 'center', marginTop: 12, marginBottom: 0 },
-  header:  { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 20, paddingVertical: 14, borderBottomWidth: 1 },
-  closeBtn:{ width: 34, height: 34, borderRadius: 17, justifyContent: 'center', alignItems: 'center' },
-  title:   { fontSize: 18, fontWeight: '800' },
-  sub:     { fontSize: 11, marginTop: 2 },
-  scroll:  { paddingHorizontal: 16, paddingTop: 14, paddingBottom: 8 },
-  infoCard:      { borderRadius: 12, borderWidth: 1, padding: 14, marginBottom: 10 },
-  infoCardTitle: { fontSize: 10, fontWeight: '800', letterSpacing: 0.7, marginBottom: 10 },
-  pRow:   { flexDirection: 'row', alignItems: 'flex-start', gap: 8, paddingVertical: 8 },
-  pLabel: { fontSize: 12, fontWeight: '600', width: 96, paddingTop: 1, flexShrink: 0 },
-  pValue: { fontSize: 13, fontWeight: '500', flex: 1 },
-  feeRow:  { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderWidth: 1, borderRadius: 12, paddingHorizontal: 16, paddingVertical: 14, marginBottom: 10 },
-  feeLabel:{ fontSize: 10, fontWeight: '800', letterSpacing: 0.6, marginBottom: 4 },
-  feeAmt:  { fontSize: 24, fontWeight: '800' },
-  partRow:  { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 7 },
-  partName: { flex: 1, fontSize: 13, fontWeight: '600' },
-  partQty:  { fontSize: 12, fontWeight: '700' },
-  sigCard:       { borderWidth: 1.5, borderRadius: 14, padding: 14, marginBottom: 8 },
-  sigCardHeader: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 12 },
-  sigCardTitle:  { fontSize: 14, fontWeight: '700', flex: 1 },
-  reSignText:    { fontSize: 12, fontWeight: '700' },
-  sigWrap:       { borderWidth: 1, borderRadius: 10, overflow: 'hidden', marginBottom: 8 },
-  sigImage:      { width: '100%', height: 150 },
-  signBtn:       { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: 12, paddingVertical: 16, marginBottom: 8 },
-  signBtnText:   { color: '#fff', fontSize: 15, fontWeight: '800' },
-  sigCaption:    { fontSize: 11 },
-  footer:       { flexDirection: 'row', gap: 10, paddingHorizontal: 16, paddingVertical: 14, borderTopWidth: 1 },
-  shareBtn:     { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, borderRadius: 12, borderWidth: 1.5, paddingVertical: 14 },
-  shareBtnText: { fontSize: 13, fontWeight: '700' },
-  printBtn:     { flex: 2, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, backgroundColor: '#3B82F6', borderRadius: 12, paddingVertical: 14 },
-  printBtnText: { color: '#fff', fontSize: 14, fontWeight: '800' },
+  overlay:     { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', justifyContent: 'flex-end' },
+  sheet:       { borderTopLeftRadius: 28, borderTopRightRadius: 28, flex: 1, maxHeight: '94%', backgroundColor: '#FFFFFF' },
+  header:      { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingTop: 16, paddingBottom: 14, borderBottomWidth: 1, borderBottomColor: 'rgba(0,0,0,0.08)' },
+  closeBtn:    { width: 32, height: 32, borderRadius: 16, backgroundColor: 'rgba(0,0,0,0.05)', justifyContent: 'center', alignItems: 'center' },
+  title:       { fontSize: 18, fontWeight: '800', color: '#0F172A' },
+  sub:         { fontSize: 11, marginTop: 2, color: '#64748B' },
+  scroll:      { paddingHorizontal: 16, paddingTop: 14, paddingBottom: 8 },
+  infoCard:    { borderRadius: 12, borderWidth: 1, borderColor: 'rgba(0,0,0,0.08)', padding: 14, marginBottom: 10, backgroundColor: '#F8FAFC' },
+  sectionTitle:{ fontSize: 10, fontWeight: '800', letterSpacing: 0.7, marginBottom: 10, color: '#94A3B8' },
+  pRow:        { flexDirection: 'row', alignItems: 'flex-start', paddingVertical: 8, gap: 8 },
+  rowBorder:   { borderBottomWidth: 1, borderBottomColor: 'rgba(0,0,0,0.06)' },
+  pLabel:      { fontSize: 12, fontWeight: '600', width: 100, paddingTop: 1, flexShrink: 0, color: '#64748B' },
+  pValue:      { fontSize: 13, fontWeight: '500', flex: 1, color: '#0F172A' },
+  feeCard:     { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderWidth: 1, borderColor: 'rgba(16,185,129,0.25)', borderRadius: 12, paddingHorizontal: 16, paddingVertical: 14, marginBottom: 10, backgroundColor: 'rgba(16,185,129,0.06)' },
+  feeLabel:    { fontSize: 10, fontWeight: '800', letterSpacing: 0.6, marginBottom: 4 },
+  feeAmt:      { fontSize: 26, fontWeight: '800', color: '#166534' },
+  partRow:     { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 7 },
+  partName:    { flex: 1, fontSize: 13, fontWeight: '600', color: '#0F172A' },
+  partQty:     { fontSize: 12, fontWeight: '700', color: '#64748B' },
+  sigWrap:        { borderWidth: 1, borderColor: 'rgba(0,0,0,0.08)', borderRadius: 10, overflow: 'hidden', marginTop: 4, marginBottom: 6, backgroundColor: '#fff' },
+  sigImage:       { width: '100%', height: 150 },
+  sigEmptyBox:    { borderWidth: 1.5, borderColor: 'rgba(0,0,0,0.10)', borderRadius: 8, marginTop: 4, marginBottom: 6, paddingVertical: 28, paddingHorizontal: 16, alignItems: 'center', backgroundColor: '#fff', borderStyle: 'dashed' },
+  sigEmptyLine:   { fontSize: 22, color: '#CBD5E1', letterSpacing: 4, marginBottom: 6 },
+  sigEmptyLabel:  { fontSize: 11, color: '#94A3B8' },
+  sigCaption:     { fontSize: 11, color: '#94A3B8', marginTop: 4 },
+  footer:         { flexDirection: 'row', gap: 10, paddingHorizontal: 16, paddingVertical: 14, backgroundColor: '#fff', borderTopWidth: 1, borderTopColor: 'rgba(0,0,0,0.08)' },
+  emailBtn:       { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, borderRadius: 12, borderWidth: 1.5, borderColor: '#10B981', paddingVertical: 14 },
+  emailBtnText:   { fontSize: 13, fontWeight: '700', color: '#10B981' },
+  shareBtn:       { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, borderRadius: 12, borderWidth: 1.5, borderColor: '#3B82F6', paddingVertical: 14 },
+  shareBtnText:   { fontSize: 14, fontWeight: '700', color: '#3B82F6' },
+  printBtn:       { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: '#3B82F6', borderRadius: 12, paddingVertical: 14 },
+  printBtnText:   { color: '#fff', fontSize: 14, fontWeight: '800' },
 });
 
 // ─────────────────────────────────────────────────────────────
-// ServiceSummarySheet — owns sig state + SignaturePad at top level
+// ServiceSummarySheet — shows service summary + email/print report
 // ─────────────────────────────────────────────────────────────
-export default function ServiceSummarySheet({ visible, ticket, onClose, onSignatureConfirm }) {
+export default function ServiceSummarySheet({ visible, ticket, onClose }) {
   const { isDark } = useTheme();
+  const { updateTicket } = useTickets();
 
-  // Signature state lives HERE — at the top level, never inside a nested Modal
-  const [sigUri,          setSigUri]          = useState(null);
-  const [showSigPad,      setShowSigPad]      = useState(false);
+  const [sigUri,           setSigUri]          = useState(null);
   const [showPrintPreview, setShowPrintPreview] = useState(false);
+  const [sendingEmail,     setSendingEmail]     = useState(false);
+  const [emailSent,        setEmailSent]        = useState(false);
+  const [showEmailModal,   setShowEmailModal]   = useState(false);
+  const [emailInput,       setEmailInput]       = useState('');
+  const [pendingToken,     setPendingToken]     = useState(null);
+  const [signedByClient,   setSignedByClient]   = useState(false);
+  const pollRef = React.useRef(null);
 
-  // Sync sig from ticket when sheet opens
   React.useEffect(() => {
-    if (visible) setSigUri(ticket?.signatureUri || null);
-  }, [visible, ticket?.signatureUri]);
+    if (visible) {
+      setSigUri(ticket?.signatureUri || null);
+      setEmailSent(!!ticket?.esignToken);
+      setSignedByClient(!!ticket?.signatureUri);
+      // Restore token from ticket so polling continues even after re-open
+      setPendingToken(ticket?.signatureUri ? null : (ticket?.esignToken || null));
+    } else {
+      if (pollRef.current) { clearInterval(pollRef.current); pollRef.current = null; }
+    }
+  }, [visible, ticket?.signatureUri, ticket?.esignToken]);
+
+  // ── Poll for client signature every 30 seconds ────────────────
+  React.useEffect(() => {
+    if (!pendingToken || signedByClient) return;
+
+    const poll = async () => {
+      try {
+        const res  = await fetch(`${ESIGN_BASE_URL}/api/get-signature?token=${pendingToken}`);
+        const data = await res.json();
+        if (data.signed && data.signatureDataUrl) {
+          // Client has signed — save to ticket and update UI
+          clearInterval(pollRef.current);
+          pollRef.current = null;
+          setSigUri(data.signatureDataUrl);
+          setSignedByClient(true);
+          if (ticket?.id) {
+            updateTicket(ticket.id, { signatureUri: data.signatureDataUrl }, null);
+          }
+          Alert.alert(
+            '✅ Client Signed!',
+            `${ticket?.clientName || 'The client'} has signed the service report.`,
+            [{ text: 'Great!' }]
+          );
+        }
+      } catch (e) {
+        // Silent fail — keep polling
+      }
+    };
+
+    // Poll immediately then every 30 seconds
+    poll();
+    pollRef.current = setInterval(poll, 30000);
+    return () => { if (pollRef.current) { clearInterval(pollRef.current); pollRef.current = null; } };
+  }, [pendingToken, signedByClient]);
 
   if (!ticket) return null;
+
+  // ── Early return AFTER all hooks ─────────────────────────────
+  if (!ticket) return null;
+
+  // ── Manual check now ─────────────────────────────────────────
+  const handleCheckNow = async () => {
+    const token = pendingToken || ticket?.esignToken;
+    if (!token) return;
+    try {
+      const res  = await fetch(`${ESIGN_BASE_URL}/api/get-signature?token=${token}`);
+      const data = await res.json();
+      if (data.signed && data.signatureDataUrl) {
+        setSigUri(data.signatureDataUrl);
+        setSignedByClient(true);
+        setPendingToken(null);
+        updateTicket(ticket.id, { signatureUri: data.signatureDataUrl }, null);
+        Alert.alert('✅ Client Signed!', `${ticket.clientName} has signed the service report.`, [{ text: 'Great!' }]);
+      } else {
+        Alert.alert('Not Yet Signed', 'The client has not signed yet. Try again later.', [{ text: 'OK' }]);
+      }
+    } catch {
+      Alert.alert('Error', 'Could not check signature status.', [{ text: 'OK' }]);
+    }
+  };
+  const handleSendEmail = () => {
+    // Pre-fill with existing email if available
+    setEmailInput(ticket.clientEmail || '');
+    setShowEmailModal(true);
+  };
+
+  const handleConfirmSendEmail = async () => {
+    const email = emailInput.trim();
+    if (!email || !email.includes('@')) {
+      Alert.alert('Invalid Email', 'Please enter a valid email address.', [{ text: 'OK' }]);
+      return;
+    }
+    setShowEmailModal(false);
+    setSendingEmail(true);
+    try {
+      const feeDisplay = ticket.feeType === 'warranty' ? 'Warranty'
+        : ticket.feeType === 'no_fee' ? 'No Service Fee (Free)'
+        : `₱${parseFloat(ticket.serviceFee || 0).toLocaleString('en-PH', { minimumFractionDigits: 2 })}`;
+
+      const res = await fetch(`${ESIGN_BASE_URL}/api/send-sign-request`, {
+        method:  'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ticketNo:    ticket.ticketNo,
+          clientName:  ticket.clientName,
+          clientEmail: email,
+          techName:    ticket.closedBy,
+          findings:    ticket.serviceFindings || 'See service report.',
+          closedAt:    ticket.closedAt,
+          feeDisplay,
+        }),
+      });
+
+      const data = await res.json();
+
+      if (data.success) {
+        setEmailSent(true);
+        setPendingToken(data.token);
+        // Save token to ticket so it persists if sheet is closed/reopened
+        if (ticket?.id) {
+          updateTicket(ticket.id, { esignToken: data.token }, null);
+        }
+        Alert.alert(
+          '📧 Email Sent!',
+          `Signing request sent to:\n${email}\n\nThe client will receive a link to sign the service report. This screen will update automatically when they sign.`,
+          [{ text: 'OK' }]
+        );
+      } else {
+        throw new Error(data.error || 'Failed to send email.');
+      }
+    } catch (err) {
+      Alert.alert('Send Failed', err.message || 'Could not send the signing email. Please check your connection.', [{ text: 'OK' }]);
+    } finally {
+      setSendingEmail(false);
+    }
+  };
 
   const bgSheet  = isDark ? '#0F1A2E' : '#F8FAFC';
   const cardBg   = isDark ? '#1A2640' : '#FFFFFF';
@@ -339,15 +599,9 @@ export default function ServiceSummarySheet({ visible, ticket, onClose, onSignat
   const usedBackup = (ticket.backupParts   || []).filter(p => p.usedOnSite);
   const allUsed    = [...usedBackup, ...usedParts];
 
-  // All parts in one flat list (backup + requisitioned)
   const backupParts = ticket.backupParts || [];
   const reqParts    = (ticket.partsRequests || []).flatMap(r => r.parts || []);
 
-  const handleSigConfirm = (uri) => {
-    setShowSigPad(false);
-    setSigUri(uri);                            // update immediately in this component's state
-    if (onSignatureConfirm) onSignatureConfirm(uri);
-  };
 
   return (
     <>
@@ -394,7 +648,7 @@ export default function ServiceSummarySheet({ visible, ticket, onClose, onSignat
                 )}
               </SectionCard>
 
-              {/* Parts — all in one card, backup + requisitioned together */}
+              {/* Parts used on-site */}
               {(backupParts.length > 0 || reqParts.length > 0) && (
                 <SectionCard title={`Parts Used On-Site (${allUsed.length})`} icon="construct-outline" iconColor={amber} cardBg={cardBg} border={border} textMain={textMain}>
                   {allUsed.length === 0
@@ -446,39 +700,57 @@ export default function ServiceSummarySheet({ visible, ticket, onClose, onSignat
                 <InfoLine label="Closed"     value={ticket.closedLocation || '—'}  textMain={textMain} textMuted={textMuted} last />
               </SectionCard>
 
-              {/* ── Client Signature (visible directly on summary) ── */}
-              <View style={[styles.sigCard, {
+              {/* Client Signature info — captured via email signing flow */}
+              <View style={[styles.sigInfoCard, {
                 backgroundColor: cardBg,
-                borderColor: sigUri ? 'rgba(16,185,129,0.45)' : 'rgba(59,130,246,0.45)',
+                borderColor: signedByClient ? 'rgba(16,185,129,0.45)' : emailSent ? 'rgba(245,158,11,0.45)' : border,
               }]}>
-                <View style={styles.sigCardHeader}>
-                  <Ionicons name="create-outline" size={16} color={sigUri ? green : blue} />
-                  <Text style={[styles.sigCardTitle, { color: textMain }]}>Client Signature</Text>
-                  {sigUri && (
-                    <TouchableOpacity onPress={() => setShowSigPad(true)}>
-                      <Text style={[styles.reSignText, { color: blue }]}>Re-sign</Text>
+                <Ionicons
+                  name={signedByClient ? 'checkmark-circle' : emailSent ? 'time-outline' : 'mail-outline'}
+                  size={15}
+                  color={signedByClient ? green : emailSent ? amber : blue}
+                />
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.sigInfoText, { color: textMuted }]}>
+                    {signedByClient
+                      ? `✅ ${ticket.clientName} has signed the service report.`
+                      : emailSent
+                      ? 'Waiting for client signature... Polling every 30s.'
+                      : 'Send a signing link to the client via email.'
+                    }
+                  </Text>
+                  {emailSent && !signedByClient && (
+                    <TouchableOpacity onPress={handleCheckNow} style={styles.checkNowBtn} activeOpacity={0.7}>
+                      <Ionicons name="refresh-outline" size={13} color={amber} />
+                      <Text style={[styles.checkNowText, { color: amber }]}>Check Now</Text>
                     </TouchableOpacity>
                   )}
                 </View>
-
-                {sigUri ? (
-                  <View style={[styles.sigWrap, { borderColor: border, backgroundColor: '#fff' }]}>
-                    <Image source={{ uri: sigUri }} style={styles.sigImage} resizeMode="contain" />
-                  </View>
-                ) : (
-                  <TouchableOpacity
-                    style={[styles.signBtn, { backgroundColor: blue }]}
-                    onPress={() => setShowSigPad(true)}
-                    activeOpacity={0.85}
-                  >
-                    <Ionicons name="create-outline" size={18} color="#fff" />
-                    <Text style={styles.signBtnText}>Client Signs Here</Text>
-                  </TouchableOpacity>
-                )}
-                <Text style={[styles.sigCaption, { color: textMuted }]}>
-                  × Client acknowledges service completion
-                </Text>
               </View>
+
+              {/* Show signature image if client has signed */}
+              {signedByClient && sigUri && (
+                <View style={[styles.sigCard, { backgroundColor: cardBg, borderColor: 'rgba(16,185,129,0.45)' }]}>
+                  <Text style={[styles.sigCardLabel, { color: green }]}>CLIENT SIGNATURE</Text>
+                  <View style={[styles.sigWrap, { borderColor: 'rgba(16,185,129,0.25)', backgroundColor: '#fff', minHeight: 120 }]}>
+                    {Platform.OS === 'web' ? (
+                      // eslint-disable-next-line react-native/no-inline-styles
+                      <img
+                        src={sigUri}
+                        alt="Client Signature"
+                        style={{ width: '100%', height: 120, objectFit: 'contain', display: 'block' }}
+                      />
+                    ) : (
+                      <Image
+                        source={{ uri: sigUri }}
+                        style={styles.sigImage}
+                        resizeMode="contain"
+                      />
+                    )}
+                  </View>
+                  <Text style={[styles.sigCaption, { color: textMuted }]}>× Client acknowledged service completion</Text>
+                </View>
+              )}
 
               <View style={{ height: 16 }} />
             </ScrollView>
@@ -488,30 +760,80 @@ export default function ServiceSummarySheet({ visible, ticket, onClose, onSignat
                 <Ionicons name="checkmark" size={18} color={green} />
                 <Text style={[styles.doneBtnText, { color: green }]}>Done</Text>
               </TouchableOpacity>
-              <TouchableOpacity style={styles.signPrintBtn} onPress={() => setShowPrintPreview(true)} activeOpacity={0.85}>
-                <Ionicons name="print-outline" size={18} color="#fff" />
-                <Text style={styles.signPrintBtnText}>Print Preview</Text>
+              <TouchableOpacity
+                style={[styles.emailBtn,
+                  signedByClient && { backgroundColor: green },
+                  sendingEmail && { opacity: 0.7 },
+                ]}
+                onPress={signedByClient ? () => setShowPrintPreview(true) : handleSendEmail}
+                disabled={sendingEmail}
+                activeOpacity={0.85}
+              >
+                {sendingEmail
+                  ? <ActivityIndicator size="small" color="#fff" />
+                  : <Ionicons name={signedByClient ? 'document-text-outline' : emailSent ? 'refresh-outline' : 'mail-outline'} size={18} color="#fff" />
+                }
+                <Text style={styles.emailBtnText}>
+                  {sendingEmail ? 'Sending…' : signedByClient ? 'View Signed Report' : emailSent ? 'Resend Email' : 'Send Email'}
+                </Text>
               </TouchableOpacity>
             </View>
           </View>
         </View>
       </Modal>
 
-      {/* ── Print Preview Modal — receives sigUri as prop ── */}
+      {/* Print Preview / Email Modal — always white document view */}
       <PrintPreviewModal
         visible={showPrintPreview}
         ticket={ticket}
         sigUri={sigUri}
-        onRequestSign={() => setShowSigPad(true)}   // tells top level to open sig pad
         onClose={() => setShowPrintPreview(false)}
       />
 
-      {/* ── SignaturePad — at the very top level, NOT inside any Modal ── */}
-      <SignaturePad
-        visible={showSigPad}
-        onConfirm={handleSigConfirm}
-        onCancel={() => setShowSigPad(false)}
-      />
+      {/* ── Email Input Modal ── */}
+      <Modal visible={showEmailModal} transparent animationType="fade" onRequestClose={() => setShowEmailModal(false)}>
+        <View style={styles.emailOverlay}>
+          <View style={[styles.emailModal, { backgroundColor: isDark ? '#1A2640' : '#FFFFFF' }]}>
+            <Text style={[styles.emailModalTitle, { color: isDark ? '#F8FAFC' : '#0F172A' }]}>
+              📧 Send Signing Request
+            </Text>
+            <Text style={[styles.emailModalSub, { color: isDark ? '#94A3B8' : '#64748B' }]}>
+              Enter the client's email address. They will receive a link to sign the service report.
+            </Text>
+            <View style={[styles.emailInputWrap, { backgroundColor: isDark ? '#0F172A' : '#F1F5F9', borderColor: isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)' }]}>
+              <Ionicons name="mail-outline" size={18} color={isDark ? '#94A3B8' : '#64748B'} />
+              <TextInput
+                value={emailInput}
+                onChangeText={setEmailInput}
+                placeholder="client@example.com"
+                placeholderTextColor={isDark ? '#475569' : '#94A3B8'}
+                style={[styles.emailInputField, { color: isDark ? '#F8FAFC' : '#0F172A' }]}
+                keyboardType="email-address"
+                autoCapitalize="none"
+                autoCorrect={false}
+                autoFocus
+              />
+            </View>
+            <View style={styles.emailModalBtns}>
+              <TouchableOpacity
+                style={[styles.emailModalCancel, { borderColor: isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)' }]}
+                onPress={() => setShowEmailModal(false)}
+                activeOpacity={0.7}
+              >
+                <Text style={[styles.emailModalCancelText, { color: isDark ? '#94A3B8' : '#64748B' }]}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.emailModalSend}
+                onPress={handleConfirmSendEmail}
+                activeOpacity={0.85}
+              >
+                <Ionicons name="send" size={16} color="#fff" />
+                <Text style={styles.emailModalSendText}>Send Email</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </>
   );
 }
@@ -530,7 +852,7 @@ function SectionCard({ title, icon, iconColor, cardBg, border, textMain, childre
 
 function InfoLine({ label, value, textMain, textMuted, last }) {
   return (
-    <View style={[sStyles.infoLine, !last && { borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.06)' }]}>
+    <View style={[sStyles.infoLine, !last && { borderBottomWidth: 1, borderBottomColor: 'rgba(0,0,0,0.06)' }]}>
       <Text style={[sStyles.infoLabel, { color: textMuted }]}>{label}</Text>
       <Text style={[sStyles.infoValue, { color: textMain }]}>{value}</Text>
     </View>
@@ -556,7 +878,7 @@ const styles = StyleSheet.create({
   sheetTitle:    { fontSize: 22, fontWeight: '800' },
   ticketNo:      { fontSize: 12, marginTop: 2 },
   closeBtn:      { width: 34, height: 34, borderRadius: 17, justifyContent: 'center', alignItems: 'center' },
-  scroll: { paddingHorizontal: 20, paddingBottom: 8 },
+  scroll:        { paddingHorizontal: 20, paddingBottom: 8 },
   diagRow:       { flexDirection: 'row', alignItems: 'flex-start', gap: 8, borderWidth: 1, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 8, marginBottom: 10 },
   diagLabel:     { fontSize: 11, fontWeight: '800', letterSpacing: 0.4, marginBottom: 3 },
   findingsLabel: { fontSize: 11, fontWeight: '700', letterSpacing: 0.5, marginBottom: 4 },
@@ -575,16 +897,28 @@ const styles = StyleSheet.create({
   footer:        { flexDirection: 'row', gap: 10, paddingHorizontal: 20, paddingVertical: 14, borderTopWidth: 1 },
   doneBtn:       { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, borderRadius: 12, borderWidth: 1.5, paddingVertical: 14 },
   doneBtnText:   { fontSize: 13, fontWeight: '700' },
-  signPrintBtn:  { flex: 2, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: '#3B82F6', borderRadius: 12, paddingVertical: 14 },
-  signPrintBtnText: { color: '#fff', fontSize: 14, fontWeight: '800' },
-  // Signature card (on main summary sheet)
+  emailBtn:      { flex: 2, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: '#10B981', borderRadius: 12, paddingVertical: 14 },
+  emailBtnText:  { color: '#fff', fontSize: 14, fontWeight: '800' },
+  // Signature info hint
+  sigInfoCard:   { flexDirection: 'row', alignItems: 'flex-start', gap: 10, borderWidth: 1, borderRadius: 12, padding: 12, marginBottom: 12 },
+  sigInfoText:   { fontSize: 12, flex: 1, lineHeight: 18 },
+  checkNowBtn:   { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 6 },
+  checkNowText:  { fontSize: 12, fontWeight: '700' },
   sigCard:       { borderWidth: 1.5, borderRadius: 14, padding: 14, marginBottom: 12 },
-  sigCardHeader: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 12 },
-  sigCardTitle:  { fontSize: 14, fontWeight: '700', flex: 1 },
-  reSignText:    { fontSize: 12, fontWeight: '700' },
-  sigWrap:       { borderWidth: 1, borderRadius: 10, overflow: 'hidden', marginBottom: 8 },
-  sigImage:      { width: '100%', height: 150 },
-  signBtn:       { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: 12, paddingVertical: 16, marginBottom: 8 },
-  signBtnText:   { color: '#fff', fontSize: 15, fontWeight: '800' },
+  sigCardLabel:  { fontSize: 10, fontWeight: '800', letterSpacing: 0.7, marginBottom: 8 },
+  sigWrap:       { borderWidth: 1, borderRadius: 10, overflow: 'hidden', marginBottom: 6 },
+  sigImage:      { width: '100%', height: 120 },
   sigCaption:    { fontSize: 11 },
+  // Email modal
+  emailOverlay:      { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', justifyContent: 'center', alignItems: 'center', padding: 24 },
+  emailModal:        { width: '100%', borderRadius: 20, padding: 24, shadowColor: '#000', shadowOpacity: 0.2, shadowRadius: 20, elevation: 10 },
+  emailModalTitle:   { fontSize: 17, fontWeight: '800', marginBottom: 6 },
+  emailModalSub:     { fontSize: 13, lineHeight: 19, marginBottom: 18 },
+  emailInputWrap:    { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 4, marginBottom: 20 },
+  emailInputField:   { flex: 1, fontSize: 15, paddingVertical: 12 },
+  emailModalBtns:    { flexDirection: 'row', gap: 10 },
+  emailModalCancel:  { flex: 1, borderWidth: 1.5, borderRadius: 12, paddingVertical: 14, alignItems: 'center', justifyContent: 'center' },
+  emailModalCancelText: { fontSize: 14, fontWeight: '700' },
+  emailModalSend:    { flex: 2, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: '#10B981', borderRadius: 12, paddingVertical: 14 },
+  emailModalSendText:{ fontSize: 14, fontWeight: '800', color: '#fff' },
 });

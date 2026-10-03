@@ -22,7 +22,7 @@ export default function CreateTicketScreen({ navigation }) {
   const { user } = useAuth();
   const { addTicket } = useTickets();
   const [form, setForm] = useState({
-    clientName: '', clientContact: '', clientAddress: '',
+    clientName: '', clientContact: '', clientEmail: '', clientAddress: '',
     channel: 'Support Hotline', concernType: 'Hardware Issue',
     concern: '', serialNo: '', productModel: '',
   });
@@ -52,6 +52,7 @@ export default function CreateTicketScreen({ navigation }) {
       ticketNo: genTicketNo(),
       clientName: form.clientName.trim(),
       clientContact: form.clientContact.trim(),
+      clientEmail: form.clientEmail.trim(),
       clientAddress: form.clientAddress.trim(),
       channel: form.channel,
       concernType: form.concernType,
@@ -91,6 +92,7 @@ export default function CreateTicketScreen({ navigation }) {
           <Section styles={styles} colors={colors} icon="person-circle-outline" title="Client Information">
             <Field styles={styles} colors={colors} label="Client Name" value={form.clientName} onChangeText={v => set('clientName', v)} error={errors.clientName} placeholder="e.g. ABC Corporation" />
             <Field styles={styles} colors={colors} label="Contact Number" value={form.clientContact} onChangeText={v => set('clientContact', v)} error={errors.clientContact} placeholder="09XX XXX XXXX" keyboardType="phone-pad" />
+            <Field styles={styles} colors={colors} label="Email Address" value={form.clientEmail} onChangeText={v => set('clientEmail', v)} placeholder="client@example.com" keyboardType="email-address" autoCapitalize="none" />
             <Field styles={styles} colors={colors} label="Address" value={form.clientAddress} onChangeText={v => set('clientAddress', v)} placeholder="Complete address" multiline />
           </Section>
         </AnimatedCard>

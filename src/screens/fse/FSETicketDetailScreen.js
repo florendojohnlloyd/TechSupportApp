@@ -415,7 +415,7 @@ export default function FSETicketDetailScreen({ route, navigation }) {
           </>
         )}
 
-        {/* ── Parts Requests List (includes backup parts from checklist) ── */}
+        {/* ── Parts Requests List — backup + requisitioned unified ── */}
         {((ticket.partsRequests?.length > 0) || (ticket.backupParts?.length > 0)) && (
           <View style={styles.card}>
             <View style={styles.cardHeader}>
@@ -423,18 +423,24 @@ export default function FSETicketDetailScreen({ route, navigation }) {
               <Text style={styles.cardTitle}>Parts Requests</Text>
             </View>
 
-            {/* Hint at the top, above everything */}
             <Text style={[styles.reqHint, { color: colors.textMuted, marginBottom: 6 }]}>
               Tap ☐ to mark parts actually used on-site
             </Text>
 
-            {/* Backup parts from checklist — checkboxes to mark used */}
-            {(ticket.backupParts?.length > 0) && (
-              <View style={[styles.reqItem, ticket.partsRequests?.length > 0 && styles.reqItemBorder]}>
-                <View style={{ flex: 1 }}>
-                  {ticket.backupParts.map(p => (
+            {/* Backup parts — same row style as requisitioned, PENDING pill */}
+            {(ticket.backupParts?.length > 0) && ticket.backupParts.map((p, bi) => {
+              const isLastBackup = bi === ticket.backupParts.length - 1;
+              const hasReqs = ticket.partsRequests?.length > 0;
+              return (
+                <View
+                  key={p.code}
+                  style={[
+                    styles.reqItem,
+                    (!isLastBackup || hasReqs) && styles.reqItemBorder,
+                  ]}
+                >
+                  <View style={{ flex: 1 }}>
                     <TouchableOpacity
-                      key={p.code}
                       style={styles.reqPartCheckRow}
                       activeOpacity={0.7}
                       onPress={() => {
@@ -446,7 +452,7 @@ export default function FSETicketDetailScreen({ route, navigation }) {
                     >
                       <View style={[
                         styles.reqCheckBox,
-                        { borderColor: p.usedOnSite ? colors.success : colors.warning },
+                        { borderColor: p.usedOnSite ? colors.success : colors.border },
                         p.usedOnSite && { backgroundColor: colors.success },
                       ]}>
                         {p.usedOnSite && <Ionicons name="checkmark" size={11} color="#fff" />}
@@ -457,22 +463,23 @@ export default function FSETicketDetailScreen({ route, navigation }) {
                         {p.usedOnSite ? '  ✓ used' : ''}
                       </Text>
                     </TouchableOpacity>
-                  ))}
+                  </View>
+                  <View style={[styles.reqStatusPill, { backgroundColor: colors.warningBg }]}>
+                    <Text style={[styles.reqStatusText, { color: colors.warning }]}>PENDING</Text>
+                  </View>
                 </View>
-                <View style={[styles.reqStatusPill, { backgroundColor: colors.warningBg }]}>
-                  <Text style={[styles.reqStatusText, { color: colors.warning }]}>BACKUP</Text>
-                </View>
-              </View>
-            )}
+              );
+            })}
 
-            {/* Requisitioned parts */}
+            {/* Requisitioned parts — each part as its own row with PENDING pill */}
             {(ticket.partsRequests?.length > 0) && (
-              <>{ticket.partsRequests.map((req, i) => (
-                  <View key={req.id} style={[styles.reqItem, i < ticket.partsRequests.length - 1 && styles.reqItemBorder]}>
-                    <View style={{ flex: 1 }}>
-                      {req.parts.map(p => (
+              <>{ticket.partsRequests.map((req, ri) =>
+                  req.parts.map((p, pi) => {
+                    const isLast = ri === ticket.partsRequests.length - 1 && pi === req.parts.length - 1;
+                    return (
+                    <View key={`${req.id}-${p.code}`} style={[styles.reqItem, !isLast && styles.reqItemBorder]}>
+                      <View style={{ flex: 1 }}>
                         <TouchableOpacity
-                          key={p.code}
                           style={styles.reqPartCheckRow}
                           activeOpacity={0.7}
                           onPress={() => {
@@ -501,17 +508,17 @@ export default function FSETicketDetailScreen({ route, navigation }) {
                             {p.usedOnSite ? '  ✓ used' : ''}
                           </Text>
                         </TouchableOpacity>
-                      ))}
-                      {req.reason ? <Text style={styles.reqReason}>"{req.reason}"</Text> : null}
-                      <Text style={styles.reqMeta}>
-                        {req.requestedBy} · {new Date(req.requestedAt).toLocaleString('en-PH', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
-                      </Text>
+                        <Text style={styles.reqMeta}>
+                          {req.requestedBy} · {new Date(req.requestedAt).toLocaleString('en-PH', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                        </Text>
+                      </View>
+                      <View style={[styles.reqStatusPill, { backgroundColor: colors.warningBg }]}>
+                        <Text style={[styles.reqStatusText, { color: colors.warning }]}>PENDING</Text>
+                      </View>
                     </View>
-                    <View style={[styles.reqStatusPill, { backgroundColor: colors.warningBg }]}>
-                      <Text style={[styles.reqStatusText, { color: colors.warning }]}>{req.status}</Text>
-                    </View>
-                  </View>
-                ))}
+                    );
+                  })
+                )}
               </>
             )}
           </View>
@@ -640,14 +647,11 @@ export default function FSETicketDetailScreen({ route, navigation }) {
         onCancel={() => { setShowFindings(false); setPendingCloseLocation(''); }}
       />
 
-      {/* ─── Service Summary Sheet (shown after Mark as Done — client signs here) ─── */}
+      {/* ─── Service Summary Sheet (shown after Mark as Done) ─── */}
       <ServiceSummarySheet
         visible={showSummary}
         ticket={ticket}
         onClose={() => setShowSummary(false)}
-        onSignatureConfirm={(signatureUri) => {
-          updateTicket(ticketId, { signatureUri }, null);
-        }}
       />
 
       {/* ─── Confirm / Success modals ─── */}

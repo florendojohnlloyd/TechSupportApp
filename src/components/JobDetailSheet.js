@@ -1,128 +1,95 @@
 /**
  * JobDetailSheet — ES PRINT accept-ticket bottom sheet.
- *
- * Flow:
- *   1. FSE taps "Accept Ticket" on the Home screen → sheet opens in VIEW mode
- *   2. FSE taps "Accept Ticket" → sheet switches to CHECKLIST mode
- *      • Job Ticket (required) — text input for ticket number
- *      • Accounting Approval (required)
- *      • Budget Request (optional)
- *      • Back Up Part (required) — when checked, shows a dropdown list
- *        of parts from PARTS_CATALOG; FSE can select one or more parts.
- *        Selected parts are stored as backupParts: [{ code, name }] on the ticket.
- *   3. All required items done → "Done — Open Ticket" unlocked
  */
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
   View, Text, StyleSheet, ScrollView,
-  TouchableOpacity, TextInput, FlatList,
+  TouchableOpacity, TextInput,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
-import { useTickets, PARTS_CATALOG } from '../context/TicketContext';
+import { useTickets } from '../context/TicketContext';
 import { getStatusLabel } from '../utils/ticketUtils';
 import BlurBottomSheet from './BlurBottomSheet';
 import { PressableScale } from './Animated';
 
-export default function JobDetailSheet({ visible, ticket, onClose, onOpenFull }) {
-  const { isDark } = useTheme();
-  const { user } = useAuth();
-  const { updateTicket } = useTickets();
+const PARTS_LIST = [
+  '3 FLAT CABLE', 'AIR FILTER', 'AERODEV', 'ANALOG DIGITAL HEATER',
+  'BEARING FOR TWO LEVEL SYNCROWHEEL', 'BRACKET PROTON', 'BRACKET XAAR 128',
+  'CAPACITOR', 'CARRIAGE BOARD V.1.2', 'CARRIAGE BELT', 'CARRIAGE BOARD V.1.2D',
+  'CARRIAGE BOARD V.1.3', 'CARRIAGE BOARD V.1.4', 'CARRIAGE BOARD V.1.5A',
+  'CARRIAGE BOARD V.1.6', 'CARRIAGE CHAIN', 'DC AIR PUMP', 'DC INK PUMP',
+  'DRYING FAN', 'ELECTROMAGNETIC VALVE (SOLENOID)', 'EMERGENCY STOP', 'EMI FILTER',
+  'ENCODER SENSOR', 'ENCODER STRIP/RASTER BAR', 'FAN SMALL', 'FIBER OPTIC BLACK',
+  'FIBER OPTIC BLUE', 'FIVE CABLE', 'FLEX CABLE KONIKA', 'FLEX CABLE OLD KONIKA',
+  'FLEX CABLE PROTONS', 'FLEX CABLE XAAR 128', 'FRONT TAKE UP ROLLER MOTOR GEAR',
+  'FUSE 10A', 'FUSE 20A', 'FUSE 2A', 'FUSE 3A', 'FUSE 5A',
+  'FUSE BOX (KLDM30-32)', 'FUSE BOX (RT18-32)', 'FUSE BOX (RT14-20)',
+  'FUSE BOX (RT28N-32) 500V', 'FUSE HOLDER', 'GREEN BUTTON', 'HEATER',
+  'HEATER BAND', 'HEATER BOARD', 'HOSE', 'HOSE CONNECTOR', 'HOSE CONNECTOR FULL SET',
+  'HOSE LID', 'INK BAG', 'INK FILTER', 'INK PUMP WITH INK BAG', 'INK SUPPLY CABLE',
+  'INTERFACE BOARD BLUE', 'INTERFACE BOARD GREEN', 'INTERFACE BOARD RED',
+  'INTERFACE BOARD XAAR', 'L BEARING', 'LEADSHINE SERVO MOTOR',
+  'LIMIT SWITCH 2 TERMINAL', 'LIMIT SWITCH 3 TERMINAL', 'LOCK FOR CARRIAGE BELT',
+  'LOCK FOR RING', 'LOCK FOR TENSION WHEEL', 'MAIN POWER BREAKER',
+  'MAIN POWER BREAKER BLUE', 'MEDIA SENSOR', 'MOTOR WITH GEAR', 'MEDIA CLIP',
+  'MEDIA CLIP XAAR', 'MEDIA LEVER', 'MEDIA TAKE UP SENSOR', 'PAPER ROLLER',
+  'PCI BOARD V.1.1A', 'PCI BOARD V.1.2', 'PCI BOARD V.1.1', 'PCI BOARD V.2.3',
+  'PCI CABLE XAAR', 'PITMAN SERVO MOTOR', 'POWER ADAPTOR', 'POWER CONVERTER',
+  'POWER CORD', 'POWER SUPPLY A-100-36V', 'POWER SUPPLY A-100-35V',
+  'POWER SUPPLY A-120-36V', 'POWER SUPPLY A-250-24V', 'POWER SUPPLY A-250-30V',
+  'POWER SUPPLY A-300-28V', 'POWER SUPPLY A-35-12V', 'POWER SUPPLY A-400-24V',
+  'POWER SUPPLY A-400-36V', 'POWER SUPPLY A-70-24V', 'POWER SUPPLY S-120-24',
+  'PRESS WHEEL', 'PRESS WHEEL XAAR 128', 'PULLEY', 'PURGING BUTTON BLACK',
+  'PURGING BUTTON CYAN', 'PURGING BUTTON MAGENTA', 'PURGING BUTTON SOLVENT',
+  'PURGING BUTTON GREEN', 'PURGING BUTTON YELLOW', 'PURGING BUTTON WHITE',
+  'PURGING BUTTON BLACK 6PINS', 'PURGING BUTTON MAGENTA 6PINS',
+  'PURGING BUTTON CYAN 6PINS', 'PURGING BUTTON YELLOW 6PINS',
+  'RED BUTTON', 'ROLLER ASSEMBLY', 'ROLLER HOLDER A&B', 'SERVO BOARD V.1.2',
+  'SERVO DRIVER ACS606', 'SERVO DRIVER DCS810', 'SERVO DRIVER DB810A',
+  'SERVO DRIVER DC810SE', 'SERVO MOTOR 57BL180', 'SERVO DRIVER DB810',
+  'SERVO MOTOR WITH SERVO DRIVER', 'SLIDING PLATE', 'SOFT TUBE WITH CONNECTOR',
+  'SOLE PLATE PROTON', 'SOLE PLATE XAAR', 'SOLENOID', 'SOLID STATE RELAY',
+  'SOLID STATE RELAY (FOTEK)', 'SOLID STATE RELAY (IMAGER)', 'STOPPER',
+  'SUBTANK 4 HOLES', 'SUBTANK 6 HOLES', 'SUBTANK BLACK', 'SWITCH 3 TERMINAL',
+  'SWITCH FOR DRYING FAN', 'TAKE UP HOLDER A&B', 'TAKE UP MOTOR', 'TAKE UP ROLLER',
+  'TENSIONING PULLEY', 'TENSIONING PULLEY SMALL', 'TENSIONING PULLEY BIG',
+  'THERMAL PROTECTOR', 'THERMO COUPLES', 'TWO LEVEL SYNCROWHEEL',
+  'UMC BOARD V.1.4', 'UMC BOARD V.1.4B', 'UMC BOARD V.1.4D', 'UMC BOARD V.1.9',
+  'UMC BOARD WITH DONGLE', 'MYJET PARTS - UMC BOARD V.1.4E (Blue or Green)',
+  'MYJET PARTS GEAR SERVO MOTOR X', 'MYJET PARTS - DIODE', 'MYJET PARTS - GRITTER RODS',
+  'VACUUM RELAY', 'VACUUM SUCTION', 'VACUUM FAN', 'WIRE CONNECTING ROW',
+  'WIRE FOR HEATER', 'X AXIS BELT 320', 'X AXIS BELT 376', 'Y AXIS BELT',
+  'PHOTO PRINT (GETHRAY)', 'C-LOCK', 'SPRING',
+  'SOLVENT DISPENSER (SPARE-NON MOVING)', 'GEAR SERVO MOTOR Y',
+  'FRONT TAKE UP ROLLER MOTOR GEAR SMALL', 'FRONT TAKE UP ROLLER MOTOR GEAR MEDIUM',
+  'FRONT TAKE UP ROLLER MOTOR GEAR BIG', 'FRONT TAKE UP ROLLER',
+  'SENSOR FOR HEATER BOARD SET',
+];
 
-  const [phase, setPhase] = useState('view');
+// ── Defined OUTSIDE main component — prevents unmount/remount on re-render ──
 
-  // Checklist state
-  const [jobTicket, setJobTicket]       = useState(false);
-  const [jobTicketNo, setJobTicketNo]   = useState('');
-  const [accounting, setAccounting]     = useState(false);
-  const [budget, setBudget]             = useState(false);
-  const [backupPart, setBackupPart]     = useState(false);
-  // Parts selection
-  const [selectedParts, setSelectedParts] = useState([]); // [{ code, name }]
-  const [partsSearch, setPartsSearch]     = useState('');
-
-  const reset = () => {
-    setPhase('view');
-    setJobTicket(false); setJobTicketNo('');
-    setAccounting(false); setBudget(false);
-    setBackupPart(false); setSelectedParts([]); setPartsSearch('');
-  };
-
-  useEffect(() => {
-    if (visible) reset();
-  }, [visible, ticket?.id]);
-
-  if (!ticket) return null;
-
-  // Back Up Part requires at least 1 part selected
-  const canStart =
-    jobTicket && jobTicketNo.trim().length > 0 &&
-    accounting &&
-    backupPart && selectedParts.length > 0;
-
-  const handleStartOnsite = () => {
-    if (!canStart) return;
-    const parts = [
-      `Job Ticket #${jobTicketNo.trim()}`,
-      'Accounting Approval ✓',
-      budget ? 'Budget Request ✓' : null,
-      `Back Up Part ✓ (${selectedParts.map(p => p.name).join(', ')})`,
-    ].filter(Boolean).join(', ');
-
-    updateTicket(
-      ticket.id,
-      {
-        checklistDone: true,
-        jobTicketNo: jobTicketNo.trim(),
-        checklist: {
-          jobTicketNo: jobTicketNo.trim(),
-          accounting,
-          budget,
-          backupPart,
-          backupParts: selectedParts,
-        },
-        backupParts: selectedParts,
-      },
-      {
-        status: ticket.status,
-        note: `${user.name} completed pre-onsite checklist. ${parts}.`,
-        by: user.name,
-        at: new Date().toISOString(),
-      }
-    );
-    reset();
-    onClose();
-    if (onOpenFull) setTimeout(onOpenFull, 120);
-  };
-
-  const togglePart = (part) => {
-    setSelectedParts(prev => {
-      const exists = prev.find(p => p.code === part.code);
-      if (exists) return prev.filter(p => p.code !== part.code);
-      return [...prev, { code: part.code, name: part.name }];
-    });
-  };
-
-  const filteredParts = PARTS_CATALOG.filter(p =>
-    partsSearch.trim() === '' ||
-    p.name.toLowerCase().includes(partsSearch.toLowerCase()) ||
-    p.code.toLowerCase().includes(partsSearch.toLowerCase())
+const StableSearchInput = React.memo(function StableSearchInput({
+  value, onChangeText, onFocus, placeholder, placeholderTextColor, style,
+}) {
+  return (
+    <TextInput
+      value={value}
+      onChangeText={onChangeText}
+      onFocus={onFocus}
+      placeholder={placeholder}
+      placeholderTextColor={placeholderTextColor}
+      style={style}
+      autoCorrect={false}
+      autoCapitalize="none"
+      blurOnSubmit={false}
+    />
   );
+});
 
-  // ── colours ──────────────────────────────────────────────────
-  const cardBg   = isDark ? '#1A2640' : '#E8EEF8';
-  const inputBg  = isDark ? '#0D1829' : '#DDEAF8';
-  const border   = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)';
-  const textMain = isDark ? '#F8FAFC' : '#0F172A';
-  const textMuted= isDark ? '#94A3B8' : '#64748B';
-  const blue     = '#3B82F6';
-  const blueTxt  = '#60A5FA';
-  const blueBg   = isDark ? 'rgba(59,130,246,0.15)' : 'rgba(59,130,246,0.1)';
-  const statusLabel = getStatusLabel(ticket.status).toUpperCase();
-
-  // ── Sub-component ─────────────────────────────────────────────
-  const CheckItem = ({ checked, onToggle, label, required, children }) => (
+function CheckItem({ checked, onToggle, label, required, children, blue, isDark, textMain, textMuted }) {
+  return (
     <View>
       <TouchableOpacity style={styles.checkRow} onPress={onToggle} activeOpacity={0.75}>
         <View style={[
@@ -146,6 +113,134 @@ export default function JobDetailSheet({ visible, ticket, onClose, onOpenFull })
       {children}
     </View>
   );
+}
+
+function InfoRow({ label, value, textMain, textMuted, last }) {
+  return (
+    <View style={[styles.infoRow, !last && styles.infoRowBorder]}>
+      <Text style={[styles.infoLabel, { color: textMuted }]}>{label}:</Text>
+      <Text style={[styles.infoValue, { color: textMain }]}>{value}</Text>
+    </View>
+  );
+}
+
+// ── Main Component ────────────────────────────────────────────
+export default function JobDetailSheet({ visible, ticket, onClose, onOpenFull }) {
+  const { isDark } = useTheme();
+  const { user } = useAuth();
+  const { updateTicket } = useTickets();
+
+  const [phase, setPhase]               = useState('view');
+  const [jobTicket, setJobTicket]       = useState(false);
+  const [jobTicketNo, setJobTicketNo]   = useState('');
+  const [accounting, setAccounting]     = useState(false);
+  const [budget, setBudget]             = useState(false);
+  const [backupPart, setBackupPart]     = useState(false);
+  const [selectedParts, setSelectedParts] = useState([]);
+  const [partsSearch, setPartsSearch]     = useState('');
+  const [showPartsDropdown, setShowPartsDropdown] = useState(true);
+
+  const reset = useCallback(() => {
+    setPhase('view');
+    setJobTicket(false); setJobTicketNo('');
+    setAccounting(false); setBudget(false);
+    setBackupPart(false); setSelectedParts([]);
+    setPartsSearch(''); setShowPartsDropdown(true);
+  }, []);
+
+  useEffect(() => {
+    if (visible) reset();
+  }, [visible, ticket?.id]);
+
+  const addPart = useCallback((name) => {
+    setSelectedParts(prev => {
+      const existing = prev.find(p => p.name === name);
+      if (existing) return prev.map(p => p.name === name ? { ...p, qty: p.qty + 1 } : p);
+      return [...prev, { name, qty: 1 }];
+    });
+    setPartsSearch('');
+    setShowPartsDropdown(false);
+  }, []);
+
+  const removePart = useCallback((name) => {
+    setSelectedParts(prev => prev.filter(p => p.name !== name));
+  }, []);
+
+  const updateQty = useCallback((name, delta) => {
+    setSelectedParts(prev => prev.map(p => {
+      if (p.name !== name) return p;
+      const next = p.qty + delta;
+      return next < 1 ? null : { ...p, qty: next };
+    }).filter(Boolean));
+  }, []);
+
+  const handlePartsSearchChange = useCallback((v) => {
+    setPartsSearch(v);
+    setShowPartsDropdown(true);
+  }, []);
+
+  const handlePartsSearchFocus  = useCallback(() => setShowPartsDropdown(true), []);
+  const handlePartsSearchClear  = useCallback(() => { setPartsSearch(''); setShowPartsDropdown(true); }, []);
+  const handleCloseDropdown     = useCallback(() => setShowPartsDropdown(false), []);
+  const handleOpenDropdown      = useCallback(() => setShowPartsDropdown(true), []);
+
+  const filteredParts = useMemo(() =>
+    partsSearch.trim() === ''
+      ? PARTS_LIST.slice(0, 30)
+      : PARTS_LIST.filter(p => p.toLowerCase().includes(partsSearch.toLowerCase())).slice(0, 40),
+  [partsSearch]);
+
+  // ── Early return AFTER all hooks ──────────────────────────────
+  if (!ticket) return null;
+
+  const canStart =
+    jobTicket && jobTicketNo.trim().length > 0 &&
+    accounting &&
+    backupPart && selectedParts.length > 0;
+
+  const handleStartOnsite = () => {
+    if (!canStart) return;
+    const parts = [
+      `Job Ticket #${jobTicketNo.trim()}`,
+      'Accounting Approval ✓',
+      budget ? 'Budget Request ✓' : null,
+      `Back Up Part ✓ (${selectedParts.map(p => `${p.name} x${p.qty}`).join(', ')})`,
+    ].filter(Boolean).join(', ');
+
+    updateTicket(
+      ticket.id,
+      {
+        checklistDone: true,
+        jobTicketNo: jobTicketNo.trim(),
+        checklist: {
+          jobTicketNo: jobTicketNo.trim(),
+          accounting, budget, backupPart,
+          backupParts: selectedParts.map(p => ({ code: p.name, name: p.name, qty: p.qty })),
+        },
+        backupParts: selectedParts.map(p => ({ code: p.name, name: p.name, qty: p.qty })),
+      },
+      {
+        status: ticket.status,
+        note: `${user.name} completed pre-onsite checklist. ${parts}.`,
+        by: user.name,
+        at: new Date().toISOString(),
+      }
+    );
+    reset();
+    onClose();
+    if (onOpenFull) setTimeout(onOpenFull, 120);
+  };
+
+  // colours
+  const cardBg   = isDark ? '#1A2640' : '#E8EEF8';
+  const inputBg  = isDark ? '#0D1829' : '#DDEAF8';
+  const border   = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)';
+  const textMain = isDark ? '#F8FAFC' : '#0F172A';
+  const textMuted= isDark ? '#94A3B8' : '#64748B';
+  const blue     = '#3B82F6';
+  const blueTxt  = '#60A5FA';
+  const blueBg   = isDark ? 'rgba(59,130,246,0.15)' : 'rgba(59,130,246,0.1)';
+  const statusLabel = getStatusLabel(ticket.status).toUpperCase();
 
   return (
     <BlurBottomSheet visible={visible} onClose={onClose} maxHeight={0.92}>
@@ -154,7 +249,7 @@ export default function JobDetailSheet({ visible, ticket, onClose, onOpenFull })
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
-        {/* ── Header ── */}
+        {/* Header */}
         <View style={styles.header}>
           <View style={{ flex: 1, gap: 6 }}>
             <View style={[styles.badge, { backgroundColor: blueBg, borderColor: 'rgba(59,130,246,0.3)' }]}>
@@ -171,23 +266,21 @@ export default function JobDetailSheet({ visible, ticket, onClose, onOpenFull })
           </TouchableOpacity>
         </View>
 
-        {/* ── Ticket Details (always visible) ── */}
+        {/* Ticket Details */}
         <View style={[styles.card, { backgroundColor: cardBg, borderColor: border }]}>
           <Text style={[styles.cardTitle, { color: blueTxt }]}>SITE & CONTACT INFORMATION</Text>
           <InfoRow label="Facility"  value={ticket.clientName}             textMain={textMain} textMuted={textMuted} />
           <InfoRow label="Address"   value={ticket.clientAddress || 'N/A'} textMain={textMain} textMuted={textMuted} />
-          {ticket.contactPerson && (
-            <InfoRow label="Contact Person" value={ticket.contactPerson} textMain={textMain} textMuted={textMuted} />
-          )}
+          {ticket.contactPerson && <InfoRow label="Contact" value={ticket.contactPerson} textMain={textMain} textMuted={textMuted} />}
           <InfoRow label="Phone"     value={ticket.clientContact || 'N/A'} textMain={textMain} textMuted={textMuted} last />
         </View>
 
         <View style={[styles.card, { backgroundColor: cardBg, borderColor: border }]}>
           <Text style={[styles.cardTitle, { color: blueTxt }]}>CONCERN</Text>
-          <InfoRow label="Type"    value={ticket.concernType || 'N/A'}   textMain={textMain} textMuted={textMuted} />
-          <InfoRow label="Details" value={ticket.concern || 'N/A'}       textMain={textMain} textMuted={textMuted} />
-          <InfoRow label="Model"   value={ticket.productModel || 'N/A'}  textMain={textMain} textMuted={textMuted} />
-          <InfoRow label="Serial"  value={ticket.serialNo || 'N/A'}      textMain={textMain} textMuted={textMuted} last />
+          <InfoRow label="Type"    value={ticket.concernType || 'N/A'}  textMain={textMain} textMuted={textMuted} />
+          <InfoRow label="Details" value={ticket.concern || 'N/A'}      textMain={textMain} textMuted={textMuted} />
+          <InfoRow label="Model"   value={ticket.productModel || 'N/A'} textMain={textMain} textMuted={textMuted} />
+          <InfoRow label="Serial"  value={ticket.serialNo || 'N/A'}     textMain={textMain} textMuted={textMuted} last />
         </View>
 
         {ticket.scheduledDate && (
@@ -197,25 +290,18 @@ export default function JobDetailSheet({ visible, ticket, onClose, onOpenFull })
           </View>
         )}
 
-        {/* ── PHASE 1: View mode — Show "Accept Ticket" button ── */}
+        {/* Phase 1 — View */}
         {phase === 'view' && (
-          <PressableScale
-            style={[styles.startTicketBtn, { backgroundColor: '#EF4444' }]}
-            onPress={() => setPhase('checklist')}
-          >
+          <PressableScale style={[styles.startTicketBtn, { backgroundColor: '#EF4444' }]} onPress={() => setPhase('checklist')}>
             <Ionicons name="flash" size={18} color="#fff" />
             <Text style={styles.startTicketBtnText}>Accept Ticket</Text>
           </PressableScale>
         )}
 
-        {/* ── PHASE 2: Checklist mode ── */}
+        {/* Phase 2 — Checklist */}
         {phase === 'checklist' && (
           <>
-            <TouchableOpacity
-              style={[styles.backBtn, { borderColor: border }]}
-              onPress={() => setPhase('view')}
-              activeOpacity={0.75}
-            >
+            <TouchableOpacity style={[styles.backBtn, { borderColor: border }]} onPress={() => setPhase('view')} activeOpacity={0.75}>
               <Ionicons name="arrow-back" size={16} color={textMuted} />
               <Text style={[styles.backBtnText, { color: textMuted }]}>Back to Details</Text>
             </TouchableOpacity>
@@ -225,10 +311,9 @@ export default function JobDetailSheet({ visible, ticket, onClose, onOpenFull })
 
               {/* 1. Job Ticket */}
               <CheckItem
-                checked={jobTicket}
-                onToggle={() => setJobTicket(v => !v)}
-                label="Job Ticket"
-                required
+                checked={jobTicket} onToggle={() => setJobTicket(v => !v)}
+                label="Job Ticket" required
+                blue={blue} isDark={isDark} textMain={textMain} textMuted={textMuted}
               >
                 {jobTicket && (
                   <View style={[styles.numberBox, { backgroundColor: inputBg, borderColor: border }]}>
@@ -247,104 +332,112 @@ export default function JobDetailSheet({ visible, ticket, onClose, onOpenFull })
 
               {/* 2. Accounting Approval */}
               <CheckItem
-                checked={accounting}
-                onToggle={() => setAccounting(v => !v)}
-                label="Accounting Approval"
-                required
+                checked={accounting} onToggle={() => setAccounting(v => !v)}
+                label="Accounting Approval" required
+                blue={blue} isDark={isDark} textMain={textMain} textMuted={textMuted}
               />
 
-              {/* 3. Budget Request (optional) */}
+              {/* 3. Budget Request */}
               <CheckItem
-                checked={budget}
-                onToggle={() => setBudget(v => !v)}
-                label="Budget Request"
-                required={false}
+                checked={budget} onToggle={() => setBudget(v => !v)}
+                label="Budget Request" required={false}
+                blue={blue} isDark={isDark} textMain={textMain} textMuted={textMuted}
               />
 
-              {/* 4. Back Up Part — with parts dropdown */}
+              {/* 4. Back Up Part */}
               <CheckItem
                 checked={backupPart}
                 onToggle={() => {
                   const next = !backupPart;
                   setBackupPart(next);
-                  if (!next) { setSelectedParts([]); setPartsSearch(''); }
+                  if (!next) { setSelectedParts([]); setPartsSearch(''); setShowPartsDropdown(true); }
                 }}
-                label="Back Up Part"
-                required
+                label="Back Up Part" required
+                blue={blue} isDark={isDark} textMain={textMain} textMuted={textMuted}
               >
                 {backupPart && (
                   <View style={[styles.partsDropdown, { backgroundColor: isDark ? '#0D1829' : '#F0F6FF', borderColor: border }]}>
+
                     {/* Search */}
-                    <View style={[styles.partsSearchRow, { backgroundColor: isDark ? '#141F33' : '#FFFFFF', borderColor: border }]}>
+                    <View style={[styles.partsSearchRow, { backgroundColor: isDark ? '#141F33' : '#FFFFFF', borderColor: showPartsDropdown ? blue : border }]}>
                       <Ionicons name="search-outline" size={15} color={textMuted} />
-                      <TextInput
+                      <StableSearchInput
                         value={partsSearch}
-                        onChangeText={setPartsSearch}
-                        placeholder="Search parts..."
+                        onChangeText={handlePartsSearchChange}
+                        onFocus={handlePartsSearchFocus}
+                        placeholder="Type to search parts..."
                         placeholderTextColor={textMuted}
                         style={[styles.partsSearchInput, { color: textMain }]}
                       />
                       {partsSearch.length > 0 && (
-                        <TouchableOpacity onPress={() => setPartsSearch('')}>
+                        <TouchableOpacity onPress={handlePartsSearchClear}>
                           <Ionicons name="close-circle" size={15} color={textMuted} />
                         </TouchableOpacity>
                       )}
                     </View>
 
-                    {/* Selected count badge */}
+                    {/* Dropdown list */}
+                    {showPartsDropdown && (
+                      <ScrollView nestedScrollEnabled style={{ maxHeight: 200 }} keyboardShouldPersistTaps="handled">
+                        {filteredParts.length === 0
+                          ? <Text style={[styles.noPartsText, { color: textMuted }]}>No parts found</Text>
+                          : filteredParts.map((part, i) => {
+                            const alreadyAdded = selectedParts.some(p => p.name === part);
+                            return (
+                              <TouchableOpacity
+                                key={i}
+                                style={[styles.partDropdownItem, { borderBottomColor: border }, alreadyAdded && { backgroundColor: blueBg }]}
+                                onPress={() => addPart(part)}
+                                activeOpacity={0.75}
+                              >
+                                <Text style={[styles.partDropdownText, { color: alreadyAdded ? blueTxt : textMain }]} numberOfLines={1}>
+                                  {part}
+                                </Text>
+                                {alreadyAdded
+                                  ? <Ionicons name="checkmark-circle" size={16} color={blueTxt} />
+                                  : <Ionicons name="add-circle-outline" size={16} color={textMuted} />}
+                              </TouchableOpacity>
+                            );
+                          })
+                        }
+                      </ScrollView>
+                    )}
+
+                    {showPartsDropdown && filteredParts.length > 0 && (
+                      <TouchableOpacity style={[styles.closeDropdownRow, { borderTopColor: border }]} onPress={handleCloseDropdown}>
+                        <Text style={[styles.closeDropdownText, { color: textMuted }]}>Close</Text>
+                      </TouchableOpacity>
+                    )}
+
+                    {/* Selected parts */}
                     {selectedParts.length > 0 && (
-                      <View style={styles.selectedBadgeRow}>
-                        <View style={[styles.selectedBadge, { backgroundColor: 'rgba(59,130,246,0.15)', borderColor: 'rgba(59,130,246,0.3)' }]}>
-                          <Ionicons name="checkmark-circle" size={12} color={blue} />
-                          <Text style={[styles.selectedBadgeText, { color: blue }]}>
-                            {selectedParts.length} part{selectedParts.length > 1 ? 's' : ''} selected
-                          </Text>
-                        </View>
-                        <TouchableOpacity onPress={() => setSelectedParts([])}>
-                          <Text style={[styles.clearPartsText, { color: '#F87171' }]}>Clear all</Text>
+                      <View style={[styles.addedPartsCard, { borderTopColor: border }]}>
+                        <TouchableOpacity style={styles.openDropdownRow} onPress={handleOpenDropdown}>
+                          <Ionicons name="add-circle-outline" size={14} color={blue} />
+                          <Text style={[styles.openDropdownText, { color: blue }]}>Add more parts</Text>
                         </TouchableOpacity>
+                        {selectedParts.map((part, i) => (
+                          <View key={part.name} style={[styles.addedPartRow, i < selectedParts.length - 1 && { borderBottomWidth: 1, borderBottomColor: border }]}>
+                            <View style={{ flex: 1 }}>
+                              <Text style={[styles.addedPartName, { color: textMain }]} numberOfLines={2}>{part.name}</Text>
+                            </View>
+                            <View style={[styles.stepper, { backgroundColor: inputBg, borderColor: border }]}>
+                              <TouchableOpacity onPress={() => updateQty(part.name, -1)} style={styles.stepBtn} activeOpacity={0.7}>
+                                <Text style={[styles.stepBtnText, { color: blueTxt }]}>−</Text>
+                              </TouchableOpacity>
+                              <Text style={[styles.qtyText, { color: textMain }]}>{part.qty}</Text>
+                              <TouchableOpacity onPress={() => updateQty(part.name, 1)} style={styles.stepBtn} activeOpacity={0.7}>
+                                <Text style={[styles.stepBtnText, { color: blueTxt }]}>+</Text>
+                              </TouchableOpacity>
+                            </View>
+                            <TouchableOpacity onPress={() => removePart(part.name)} style={styles.removeBtn} activeOpacity={0.75}>
+                              <Ionicons name="trash-outline" size={15} color="#F87171" />
+                            </TouchableOpacity>
+                          </View>
+                        ))}
                       </View>
                     )}
 
-                    {/* Parts list */}
-                    <View style={styles.partsList}>
-                      {filteredParts.length === 0 ? (
-                        <Text style={[styles.noPartsText, { color: textMuted }]}>No parts found</Text>
-                      ) : filteredParts.map(part => {
-                        const isSelected = !!selectedParts.find(p => p.code === part.code);
-                        return (
-                          <TouchableOpacity
-                            key={part.code}
-                            style={[
-                              styles.partItem,
-                              { borderColor: isSelected ? blue : border },
-                              isSelected && { backgroundColor: isDark ? 'rgba(59,130,246,0.15)' : 'rgba(59,130,246,0.08)' },
-                            ]}
-                            onPress={() => togglePart(part)}
-                            activeOpacity={0.75}
-                          >
-                            <View style={[
-                              styles.partCheckbox,
-                              { borderColor: isSelected ? blue : (isDark ? 'rgba(255,255,255,0.25)' : 'rgba(0,0,0,0.2)') },
-                              isSelected && { backgroundColor: blue },
-                            ]}>
-                              {isSelected && <Ionicons name="checkmark" size={11} color="#fff" />}
-                            </View>
-                            <View style={{ flex: 1 }}>
-                              <Text style={[styles.partItemName, { color: isSelected ? blue : textMain }]} numberOfLines={1}>
-                                {part.name}
-                              </Text>
-                              <Text style={[styles.partItemCode, { color: textMuted }]}>
-                                {part.code} · {part.category}
-                              </Text>
-                            </View>
-                            <Text style={[styles.partItemUnit, { color: textMuted }]}>{part.unit}</Text>
-                          </TouchableOpacity>
-                        );
-                      })}
-                    </View>
-
-                    {/* Validation hint */}
                     {selectedParts.length === 0 && (
                       <View style={styles.partsHintRow}>
                         <Ionicons name="alert-circle-outline" size={13} color="#F87171" />
@@ -360,20 +453,12 @@ export default function JobDetailSheet({ visible, ticket, onClose, onOpenFull })
               </Text>
             </View>
 
-            {/* Submit */}
             <PressableScale
-              style={[
-                styles.acceptBtn,
-                { backgroundColor: canStart ? '#3B82F6' : (isDark ? '#1E293B' : '#CBD5E1') },
-              ]}
+              style={[styles.acceptBtn, { backgroundColor: canStart ? '#3B82F6' : (isDark ? '#1E293B' : '#CBD5E1') }]}
               onPress={handleStartOnsite}
               disabled={!canStart}
             >
-              <Ionicons
-                name={canStart ? 'arrow-forward-circle' : 'lock-closed'}
-                size={17}
-                color={canStart ? '#fff' : textMuted}
-              />
+              <Ionicons name={canStart ? 'arrow-forward-circle' : 'lock-closed'} size={17} color={canStart ? '#fff' : textMuted} />
               <Text style={[styles.acceptBtnText, { color: canStart ? '#fff' : textMuted }]}>
                 {canStart ? 'Done — Open Ticket' : 'Complete Checklist First'}
               </Text>
@@ -387,97 +472,54 @@ export default function JobDetailSheet({ visible, ticket, onClose, onOpenFull })
   );
 }
 
-function InfoRow({ label, value, textMain, textMuted, last }) {
-  return (
-    <View style={[styles.infoRow, !last && styles.infoRowBorder]}>
-      <Text style={[styles.infoLabel, { color: textMuted }]}>{label}:</Text>
-      <Text style={[styles.infoValue, { color: textMain }]}>{value}</Text>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   scroll: { paddingHorizontal: 20, paddingTop: 8, paddingBottom: 20 },
-
   header: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 16, gap: 12 },
   badge: { alignSelf: 'flex-start', borderWidth: 1, borderRadius: 6, paddingHorizontal: 10, paddingVertical: 4 },
   badgeText: { fontSize: 10, fontWeight: '800', letterSpacing: 0.6 },
   title: { fontSize: 20, fontWeight: '800', lineHeight: 26 },
   woId: { fontSize: 12, fontWeight: '600' },
   closeBtn: { width: 34, height: 34, borderRadius: 17, justifyContent: 'center', alignItems: 'center', marginTop: 2 },
-
   card: { borderRadius: 14, padding: 16, marginBottom: 12, borderWidth: 1 },
   cardTitle: { fontSize: 11, fontWeight: '800', letterSpacing: 0.7, marginBottom: 12 },
-
   infoRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, paddingVertical: 7 },
   infoRowBorder: { borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.06)' },
   infoLabel: { fontSize: 13, fontWeight: '600', width: 76 },
   infoValue: { fontSize: 13, flex: 1, lineHeight: 18 },
-
   scheduleBanner: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderRadius: 12, padding: 12, marginBottom: 12 },
   scheduleText: { fontSize: 13, fontWeight: '700' },
-
   startTicketBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: 14, paddingVertical: 16, marginTop: 4 },
   startTicketBtnText: { color: '#fff', fontSize: 16, fontWeight: '800', letterSpacing: 0.3 },
-
   backBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 10, alignSelf: 'flex-start', marginBottom: 12 },
   backBtnText: { fontSize: 13, fontWeight: '600' },
-
   checkRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 11 },
   checkbox: { width: 22, height: 22, borderRadius: 6, borderWidth: 2, justifyContent: 'center', alignItems: 'center' },
   checkLabel: { fontSize: 14, fontWeight: '600', flex: 1 },
   tag: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999 },
   tagText: { fontSize: 9, fontWeight: '800', letterSpacing: 0.4 },
-
   numberBox: { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 10, borderWidth: 1, paddingHorizontal: 12, marginLeft: 34, marginBottom: 6, marginTop: 2 },
   numberInput: { flex: 1, fontSize: 14, paddingVertical: 11 },
-
   hint: { fontSize: 11, marginTop: 8, fontStyle: 'italic' },
-
   acceptBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: 14, paddingVertical: 16 },
   acceptBtnText: { fontSize: 16, fontWeight: '800', letterSpacing: 0.3 },
-
-  // ── Parts dropdown ────────────────────────────────────────────
-  partsDropdown: {
-    marginLeft: 34, marginBottom: 8, marginTop: 4,
-    borderRadius: 12, borderWidth: 1, overflow: 'hidden',
-  },
-  partsSearchRow: {
-    flexDirection: 'row', alignItems: 'center', gap: 8,
-    borderBottomWidth: 1, paddingHorizontal: 12, paddingVertical: 8,
-  },
+  partsDropdown: { marginLeft: 34, marginBottom: 8, marginTop: 4, borderRadius: 12, borderWidth: 1, overflow: 'hidden' },
+  partsSearchRow: { flexDirection: 'row', alignItems: 'center', gap: 8, borderBottomWidth: 1, paddingHorizontal: 12, paddingVertical: 8 },
   partsSearchInput: { flex: 1, fontSize: 13, paddingVertical: 4 },
-
-  selectedBadgeRow: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    paddingHorizontal: 12, paddingVertical: 6,
-  },
-  selectedBadge: {
-    flexDirection: 'row', alignItems: 'center', gap: 4,
-    borderWidth: 1, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3,
-  },
-  selectedBadgeText: { fontSize: 11, fontWeight: '700' },
-  clearPartsText: { fontSize: 11, fontWeight: '600' },
-
-  partsList: { maxHeight: 260 },
-  partItem: {
-    flexDirection: 'row', alignItems: 'center', gap: 10,
-    paddingHorizontal: 12, paddingVertical: 10,
-    borderBottomWidth: 1,
-  },
-  partCheckbox: {
-    width: 20, height: 20, borderRadius: 5, borderWidth: 2,
-    justifyContent: 'center', alignItems: 'center',
-  },
-  partItemName: { fontSize: 13, fontWeight: '600' },
-  partItemCode: { fontSize: 11, marginTop: 1 },
-  partItemUnit: { fontSize: 11, fontWeight: '600' },
-
-  noPartsText: { fontSize: 13, textAlign: 'center', paddingVertical: 16 },
-
-  partsHintRow: {
-    flexDirection: 'row', alignItems: 'center', gap: 5,
-    paddingHorizontal: 12, paddingVertical: 8,
-  },
+  partDropdownItem: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 12, paddingVertical: 13, borderBottomWidth: 1 },
+  partDropdownText: { fontSize: 13, flex: 1, marginRight: 8 },
+  closeDropdownRow: { paddingVertical: 11, alignItems: 'center', borderTopWidth: 1 },
+  closeDropdownText: { fontSize: 13, fontWeight: '600' },
+  addedPartsCard: { borderTopWidth: 1, paddingTop: 4 },
+  openDropdownRow: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 10 },
+  openDropdownText: { fontSize: 12, fontWeight: '700' },
+  addedPartRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 10, gap: 8 },
+  addedPartName: { fontSize: 13, fontWeight: '600', lineHeight: 18 },
+  stepper: { flexDirection: 'row', alignItems: 'center', borderRadius: 10, borderWidth: 1, overflow: 'hidden' },
+  stepBtn: { width: 32, height: 34, justifyContent: 'center', alignItems: 'center' },
+  stepBtnText: { fontSize: 18, fontWeight: '700', lineHeight: 22 },
+  qtyText: { width: 28, textAlign: 'center', fontSize: 14, fontWeight: '800' },
+  removeBtn: { width: 30, height: 30, justifyContent: 'center', alignItems: 'center' },
+  noPartsText: { fontSize: 13, textAlign: 'center', paddingVertical: 14 },
+  partsHintRow: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 12, paddingVertical: 8 },
   partsHintText: { color: '#F87171', fontSize: 11 },
 });

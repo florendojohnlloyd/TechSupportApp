@@ -2,7 +2,7 @@
  * PartsRequestSheet — ES PRINT parts requisition bottom sheet.
  * Searchable dropdown list of parts, add multiple, submit.
  */
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useCallback, useRef } from 'react';
 import {
   View, Text, StyleSheet, TextInput, TouchableOpacity,
   ScrollView, FlatList,
@@ -70,6 +70,23 @@ const PARTS_LIST = [
   'SENSOR FOR HEATER BOARD SET',
 ];
 
+// ── Stable search input — never loses focus on parent re-render ──
+const StableSearchInput = React.memo(function StableSearchInput({ value, onChangeText, onFocus, placeholder, placeholderTextColor, style }) {
+  return (
+    <TextInput
+      value={value}
+      onChangeText={onChangeText}
+      onFocus={onFocus}
+      placeholder={placeholder}
+      placeholderTextColor={placeholderTextColor}
+      style={style}
+      autoCorrect={false}
+      autoCapitalize="none"
+      blurOnSubmit={false}
+    />
+  );
+});
+
 export default function PartsRequestSheet({ visible, ticket, onClose }) {
   const { isDark } = useTheme();
   const { user } = useAuth();
@@ -80,11 +97,6 @@ export default function PartsRequestSheet({ visible, ticket, onClose }) {
   const [selectedParts, setSelectedParts] = useState([]); // [{ name, qty, usedOnSite }]
   const [submitting, setSubmitting] = useState(false);
   const [successModal, setSuccessModal] = useState({ visible: false, message: '', isWarning: false });
-
-  if (!ticket) return null;
-
-  // Flatten all previously submitted parts for reference
-  const existingParts = (ticket.partsRequests || []).flatMap(r => r.parts || []);
 
   // colours
   const sheetBg  = isDark ? '#141F33' : '#F0F4FF';
@@ -100,48 +112,69 @@ export default function PartsRequestSheet({ visible, ticket, onClose }) {
 
   // Filtered list based on search
   const filtered = useMemo(() => {
-    if (!search.trim()) return PARTS_LIST.slice(0, 30); // show first 30 when empty
+    if (!search.trim()) return PARTS_LIST.slice(0, 30);
     return PARTS_LIST.filter(p =>
       p.toLowerCase().includes(search.toLowerCase())
     ).slice(0, 40);
   }, [search]);
 
-  const addPart = (name) => {
-    const existing = selectedParts.find(p => p.name === name);
-    if (existing) {
-      setSelectedParts(prev => prev.map(p => p.name === name ? { ...p, qty: p.qty + 1 } : p));
-    } else {
-      setSelectedParts(prev => [...prev, { name, qty: 1, usedOnSite: false }]);
-    }
+  const addPart = useCallback((name) => {
+    setSelectedParts(prev => {
+      const existing = prev.find(p => p.name === name);
+      if (existing) return prev.map(p => p.name === name ? { ...p, qty: p.qty + 1 } : p);
+      return [...prev, { name, qty: 1, usedOnSite: false }];
+    });
     setSearch('');
     setShowDropdown(false);
-  };
+  }, []);
 
-  const removePart = (name) => {
+  const removePart = useCallback((name) => {
     setSelectedParts(prev => prev.filter(p => p.name !== name));
-  };
+  }, []);
 
-  const updateQty = (name, delta) => {
+  const updateQty = useCallback((name, delta) => {
     setSelectedParts(prev => prev.map(p => {
       if (p.name !== name) return p;
       const next = p.qty + delta;
       return next < 1 ? null : { ...p, qty: next };
     }).filter(Boolean));
-  };
+  }, []);
 
-  const toggleUsed = (name) => {
+  const toggleUsed = useCallback((name) => {
     setSelectedParts(prev => prev.map(p =>
       p.name === name ? { ...p, usedOnSite: !p.usedOnSite } : p
     ));
-  };
+  }, []);
 
-  const reset = () => {
+  const reset = useCallback(() => {
     setSearch('');
     setShowDropdown(false);
     setSelectedParts([]);
     setSubmitting(false);
     setSuccessModal({ visible: false, message: '', isWarning: false });
-  };
+  }, []);
+
+  const handleSearchChange = useCallback((v) => {
+    setSearch(v);
+    setShowDropdown(true);
+  }, []);
+
+  const handleSearchFocus = useCallback(() => {
+    setShowDropdown(true);
+  }, []);
+
+  const handleSearchClear = useCallback(() => {
+    setSearch('');
+    setShowDropdown(true);
+  }, []);
+
+  const closeDropdown = useCallback(() => setShowDropdown(false), []);
+
+  // ── Early return AFTER all hooks ─────────────────────────────
+  if (!ticket) return null;
+
+  // Flatten all previously submitted parts for reference
+  const existingParts = (ticket.partsRequests || []).flatMap(r => r.parts || []);
 
   const submit = () => {
     if (selectedParts.length === 0) {
@@ -242,16 +275,16 @@ export default function PartsRequestSheet({ visible, ticket, onClose }) {
         <View style={{ zIndex: 99 }}>
           <View style={[styles.searchBox, { backgroundColor: inputBg, borderColor: showDropdown ? blue : border }]}>
             <Ionicons name="search-outline" size={18} color={textMuted} />
-            <TextInput
+            <StableSearchInput
               value={search}
-              onChangeText={v => { setSearch(v); setShowDropdown(true); }}
-              onFocus={() => setShowDropdown(true)}
+              onChangeText={handleSearchChange}
+              onFocus={handleSearchFocus}
               placeholder="Type to search parts..."
               placeholderTextColor={textMuted}
               style={[styles.searchInput, { color: textMain }]}
             />
             {search.length > 0 && (
-              <TouchableOpacity onPress={() => { setSearch(''); setShowDropdown(true); }}>
+              <TouchableOpacity onPress={handleSearchClear}>
                 <Ionicons name="close-circle" size={18} color={textMuted} />
               </TouchableOpacity>
             )}
@@ -302,7 +335,7 @@ export default function PartsRequestSheet({ visible, ticket, onClose }) {
               </ScrollView>
               <TouchableOpacity
                 style={[styles.closeDropdown, { borderTopColor: border }]}
-                onPress={() => setShowDropdown(false)}
+                onPress={closeDropdown}
               >
                 <Text style={[styles.closeDropdownText, { color: textMuted }]}>Close</Text>
               </TouchableOpacity>
