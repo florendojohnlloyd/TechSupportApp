@@ -1,30 +1,40 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import {
   View, Text, StyleSheet, TouchableOpacity,
-  KeyboardAvoidingView, Platform, ScrollView, TextInput, Image,
+  KeyboardAvoidingView, Platform, ScrollView,
+  TextInput, Image, Animated, Easing, Dimensions,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useAuth } from '../../context/AuthContext';
-import { useTheme } from '../../context/ThemeContext';
-import { AnimatedCard, PressableScale, FadeIn } from '../../components/Animated';
+import { PressableScale } from '../../components/Animated';
+
+const { width: W } = Dimensions.get('window');
+
+const RED      = '#E53E3E';
+const WHITE    = '#FFFFFF';
+const BLACK    = '#111111';
+const GRAY     = '#94A3B8';
+const INPUT_BG = '#F8FAFC';
+const BORDER   = '#E2E8F0';
 
 export default function LoginScreen() {
-  const { colors, spacing, radius, shadow, isDark, toggleTheme } = useTheme();
-  const styles = React.useMemo(() => makeStyles(colors, spacing, radius, shadow), [colors]);
-
-  const DEMO_ACCOUNTS = [
-    { role: 'Support', email: 'support@demo.com', icon: 'headset', color: colors.support },
-    { role: 'Branch Manager', email: 'manager@demo.com', icon: 'briefcase', color: colors.manager },
-    { role: 'Field Engineer', email: 'fse@demo.com', icon: 'construct', color: colors.fse },
-  ];
-
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
-  const [error, setError] = useState('');
-  const [loading, setLoading] = useState(false);
   const { login } = useAuth();
+
+  const [email,        setEmail]        = useState('');
+  const [password,     setPassword]     = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [error,        setError]        = useState('');
+  const [loading,      setLoading]      = useState(false);
+
+  const logoAnim = useRef(new Animated.Value(0)).current;
+  const formAnim = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    Animated.sequence([
+      Animated.timing(logoAnim, { toValue: 1, duration: 600, easing: Easing.out(Easing.ease), useNativeDriver: true }),
+      Animated.timing(formAnim, { toValue: 1, duration: 500, easing: Easing.out(Easing.ease), useNativeDriver: true }),
+    ]).start();
+  }, []);
 
   const handleLogin = async () => {
     if (!email.trim() || !password.trim()) {
@@ -38,166 +48,244 @@ export default function LoginScreen() {
     if (!result.success) setError(result.message);
   };
 
-  const quickFill = (acc) => {
-    setEmail(acc.email);
-    setPassword('demo123');
-    setError('');
-  };
+  const quickFill = (e) => { setEmail(e); setPassword('demo123'); setError(''); };
+
+  const DEMO_ACCOUNTS = [
+    { role: 'Support',        email: 'support@demo.com', icon: 'headset-outline'   },
+    { role: 'Branch Manager', email: 'manager@demo.com', icon: 'briefcase-outline' },
+    { role: 'Field Engineer', email: 'fse@demo.com',     icon: 'construct-outline' },
+  ];
+
+  const logoSlide = logoAnim.interpolate({ inputRange: [0, 1], outputRange: [-24, 0] });
+  const formSlide = formAnim.interpolate({ inputRange: [0, 1], outputRange: [24,  0] });
 
   return (
-    <KeyboardAvoidingView
-      style={styles.container}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-    >
-      {/* Theme toggle */}
-      <TouchableOpacity style={styles.themeToggle} onPress={toggleTheme} activeOpacity={0.8}>
-        <Ionicons name={isDark ? 'sunny' : 'moon'} size={20} color={colors.text} />
-      </TouchableOpacity>
+    <View style={styles.container}>
+      <KeyboardAvoidingView
+        style={styles.kav}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      >
+        <ScrollView
+          contentContainerStyle={styles.scroll}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+          style={styles.scrollView}
+        >
 
-      <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
-        {/* Brand */}
-        <FadeIn delay={80}>
-          <View style={styles.brand}>
+          {/* ── Logo ── */}
+          <Animated.View
+            style={[
+              styles.logoSection,
+              { opacity: logoAnim, transform: [{ translateY: logoSlide }] },
+            ]}
+          >
             <Image
-              source={require('../../../assets/es-red-black.png')}
+              source={require('../../../assets/es-logo.png')}
               style={styles.logoImg}
               resizeMode="contain"
             />
-            <Text style={styles.brandSub}>Fast Help. Better Support.</Text>
-          </View>
-        </FadeIn>
-
-        {/* Card */}
-        <AnimatedCard index={1} style={styles.card}>
-          <Text style={styles.cardTitle}>Welcome back</Text>
-          <Text style={styles.cardSubtitle}>Sign in to your account</Text>
-
-          {/* Email */}
-          <View style={styles.inputWrapper}>
-            <Ionicons name="mail-outline" size={20} color={colors.textLight} style={styles.inputIcon} />
-            <TextInput
-              placeholder="Email address"
-              placeholderTextColor={colors.textLight}
-              value={email}
-              onChangeText={setEmail}
-              keyboardType="email-address"
-              autoCapitalize="none"
-              style={styles.input}
-            />
-          </View>
-
-          {/* Password */}
-          <View style={styles.inputWrapper}>
-            <Ionicons name="lock-closed-outline" size={20} color={colors.textLight} style={styles.inputIcon} />
-            <TextInput
-              placeholder="Password"
-              placeholderTextColor={colors.textLight}
-              value={password}
-              onChangeText={setPassword}
-              secureTextEntry={!showPassword}
-              style={styles.input}
-            />
-            <TouchableOpacity onPress={() => setShowPassword(!showPassword)} style={styles.eyeBtn}>
-              <Ionicons name={showPassword ? 'eye-off-outline' : 'eye-outline'} size={20} color={colors.textLight} />
-            </TouchableOpacity>
-          </View>
-
-          {error ? (
-            <View style={styles.errorBox}>
-              <Ionicons name="alert-circle" size={16} color={colors.danger} />
-              <Text style={styles.errorText}>{error}</Text>
+            <View style={styles.titleRow}>
+              <Text style={styles.titleBlack}>TECHNICAL </Text>
+              <Text style={styles.titleRed}>SUPPORT</Text>
             </View>
-          ) : null}
+            <Text style={styles.tagline}>SOLVE  •  SUPPORT  •  KEEP YOU CONNECTED</Text>
+          </Animated.View>
 
-          <PressableScale onPress={handleLogin} disabled={loading}>
-            <LinearGradient
-              colors={colors.gradientPrimary}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 0 }}
-              style={[styles.loginBtn, loading && { opacity: 0.7 }]}
-            >
-              <Text style={styles.loginBtnText}>{loading ? 'Signing in...' : 'Sign In'}</Text>
-              {!loading && <Ionicons name="arrow-forward" size={18} color="#fff" />}
-            </LinearGradient>
-          </PressableScale>
-        </AnimatedCard>
+          {/* ── Form card ── */}
+          <Animated.View
+            style={[
+              styles.card,
+              { opacity: formAnim, transform: [{ translateY: formSlide }] },
+            ]}
+          >
+            {/* Username */}
+            <View style={styles.inputWrap}>
+              <Ionicons name="person-outline" size={20} color={GRAY} style={styles.inputIcon} />
+              <TextInput
+                placeholder="Username"
+                placeholderTextColor={GRAY}
+                value={email}
+                onChangeText={setEmail}
+                keyboardType="email-address"
+                autoCapitalize="none"
+                style={styles.input}
+              />
+            </View>
 
-        {/* Demo Accounts */}
-        <AnimatedCard index={2} style={styles.demoSection}>
-          <Text style={styles.demoLabel}>Quick login · demo accounts</Text>
-          {DEMO_ACCOUNTS.map((acc, i) => (
-            <AnimatedCard key={acc.email} index={3 + i}>
-              <PressableScale style={styles.demoRow} onPress={() => quickFill(acc)}>
-                <View style={[styles.demoIcon, { backgroundColor: acc.color }]}>
-                  <Ionicons name={acc.icon} size={18} color="#fff" />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.demoRole}>{acc.role}</Text>
-                  <Text style={styles.demoEmail}>{acc.email}</Text>
-                </View>
-                <Ionicons name="chevron-forward" size={18} color={colors.textLight} />
-              </PressableScale>
-            </AnimatedCard>
-          ))}
-          <Text style={styles.demoHint}>Password for all: demo123</Text>
-        </AnimatedCard>
-      </ScrollView>
-    </KeyboardAvoidingView>
+            {/* Password */}
+            <View style={styles.inputWrap}>
+              <Ionicons name="lock-closed-outline" size={20} color={GRAY} style={styles.inputIcon} />
+              <TextInput
+                placeholder="Password"
+                placeholderTextColor={GRAY}
+                value={password}
+                onChangeText={setPassword}
+                secureTextEntry={!showPassword}
+                style={styles.input}
+              />
+              <TouchableOpacity onPress={() => setShowPassword(!showPassword)} style={styles.eyeBtn}>
+                <Ionicons name={showPassword ? 'eye-off-outline' : 'eye-outline'} size={20} color={GRAY} />
+              </TouchableOpacity>
+            </View>
+
+            {/* Remember + Forgot */}
+            <View style={styles.optionRow}>
+              <View style={styles.rememberRow}>
+                <View style={styles.checkbox} />
+                <Text style={styles.rememberText}>Remember me</Text>
+              </View>
+              <TouchableOpacity>
+                <Text style={styles.forgotText}>Forgot Password?</Text>
+              </TouchableOpacity>
+            </View>
+
+            {/* Error */}
+            {!!error && (
+              <View style={styles.errorBox}>
+                <Ionicons name="alert-circle" size={15} color={RED} />
+                <Text style={styles.errorText}>{error}</Text>
+              </View>
+            )}
+
+            {/* Login button */}
+            <PressableScale onPress={handleLogin} disabled={loading}>
+              <View style={[styles.loginBtn, loading && { opacity: 0.75 }]}>
+                <Text style={styles.loginBtnText}>{loading ? 'Signing in...' : 'Login'}</Text>
+                {!loading && <Ionicons name="arrow-forward" size={18} color={WHITE} />}
+              </View>
+            </PressableScale>
+
+            {/* Demo quick login */}
+            <View style={styles.demoWrap}>
+              <Text style={styles.demoLabel}>Quick Login</Text>
+              <View style={styles.demoRow}>
+                {DEMO_ACCOUNTS.map((acc) => (
+                  <TouchableOpacity
+                    key={acc.email}
+                    style={styles.demoChip}
+                    onPress={() => quickFill(acc.email)}
+                    activeOpacity={0.75}
+                  >
+                    <Ionicons name={acc.icon} size={13} color={RED} />
+                    <Text style={styles.demoChipText}>{acc.role}</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            </View>
+          </Animated.View>
+
+          {/* ── Need Help ── */}
+          <View style={styles.helpRow}>
+            <View style={styles.helpIconWrap}>
+              <Ionicons name="headset-outline" size={20} color={RED} />
+            </View>
+            <View>
+              <Text style={styles.helpTitle}>Need Help?</Text>
+              <Text style={styles.helpSub}>Contact Technical Support</Text>
+            </View>
+          </View>
+
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </View>
   );
 }
 
-const makeStyles = (colors, spacing, radius, shadow) => StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.bg },
-  themeToggle: {
-    position: 'absolute', top: 52, right: 20, zIndex: 10,
-    width: 42, height: 42, borderRadius: radius.full,
-    backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border,
-    justifyContent: 'center', alignItems: 'center', ...shadow.sm,
+const styles = StyleSheet.create({
+  container:  { flex: 1, backgroundColor: WHITE },
+  kav:        { flex: 1, width: '100%' },
+  scrollView: { flex: 1, width: '100%' },
+
+  scroll: {
+    flexGrow: 1,
+    paddingHorizontal: 28,
+    paddingTop: 60,
+    paddingBottom: 40,
+    alignItems: 'center',
+    maxWidth: 480,
+    alignSelf: 'center',
+    width: '100%',
   },
-  scroll: { flexGrow: 1, justifyContent: 'center', padding: spacing.xxl },
-  brand: { alignItems: 'center', marginBottom: spacing.xxxl },
-  logoImg: { width: 220, height: 220, marginBottom: spacing.sm },
-  brandSub: { fontSize: 14, color: colors.textMuted, marginTop: 4 },
+
+  // Logo
+  logoSection: { alignItems: 'center', marginBottom: 32, width: '100%' },
+  logoImg:     { width: 150, height: 150, marginBottom: 14 },
+  titleRow:    { flexDirection: 'row', alignItems: 'center', marginBottom: 6 },
+  titleBlack:  { fontSize: 22, fontWeight: '800', color: BLACK, letterSpacing: 3 },
+  titleRed:    { fontSize: 22, fontWeight: '800', color: RED,   letterSpacing: 3 },
+  tagline:     { fontSize: 9,  color: GRAY, letterSpacing: 2, fontWeight: '600' },
+
+  // Card
   card: {
-    backgroundColor: colors.surface, borderRadius: radius.xxl, padding: spacing.xxl,
-    borderWidth: 1, borderColor: colors.border, ...shadow.md,
+    width: '100%',
+    backgroundColor: WHITE,
+    borderRadius: 20,
+    padding: 24,
+    shadowColor: '#000',
+    shadowOpacity: 0.08,
+    shadowRadius: 20,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 6,
+    borderWidth: 1,
+    borderColor: BORDER,
+    marginBottom: 24,
   },
-  cardTitle: { fontSize: 22, fontWeight: '700', color: colors.text },
-  cardSubtitle: { fontSize: 14, color: colors.textMuted, marginTop: 2, marginBottom: spacing.xl },
-  inputWrapper: {
+
+  // Inputs
+  inputWrap: {
     flexDirection: 'row', alignItems: 'center',
-    backgroundColor: colors.surfaceAlt, borderRadius: radius.md,
-    borderWidth: 1, borderColor: colors.border,
-    paddingHorizontal: spacing.md, marginBottom: spacing.md,
+    backgroundColor: INPUT_BG,
+    borderRadius: 12, borderWidth: 1.5, borderColor: BORDER,
+    paddingHorizontal: 14, marginBottom: 14,
   },
-  inputIcon: { marginRight: spacing.sm },
-  input: { flex: 1, paddingVertical: 14, fontSize: 15, color: colors.text },
-  eyeBtn: { padding: spacing.xs },
+  inputIcon: { marginRight: 10 },
+  input:     { flex: 1, paddingVertical: 15, fontSize: 15, color: BLACK },
+  eyeBtn:    { padding: 4 },
+
+  // Options
+  optionRow:    { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 },
+  rememberRow:  { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  checkbox:     { width: 18, height: 18, borderRadius: 4, borderWidth: 1.5, borderColor: BORDER },
+  rememberText: { fontSize: 13, color: GRAY },
+  forgotText:   { fontSize: 13, color: RED, fontWeight: '600' },
+
+  // Error
   errorBox: {
     flexDirection: 'row', alignItems: 'center', gap: 6,
-    backgroundColor: colors.dangerBg, borderRadius: radius.sm,
-    padding: spacing.sm, marginBottom: spacing.md,
+    backgroundColor: '#FEF2F2',
+    borderRadius: 10, padding: 10, marginBottom: 12,
+    borderWidth: 1, borderColor: '#FECACA',
   },
-  errorText: { color: colors.danger, fontSize: 13, flex: 1 },
+  errorText: { color: RED, fontSize: 13, flex: 1 },
+
+  // Login button
   loginBtn: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
-    borderRadius: radius.md, paddingVertical: 16, marginTop: spacing.sm,
-    ...shadow.glow(colors.primary),
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10,
+    backgroundColor: RED, borderRadius: 12, paddingVertical: 17, marginBottom: 20,
+    shadowColor: RED, shadowOpacity: 0.35, shadowRadius: 12, elevation: 6,
   },
-  loginBtnText: { color: '#fff', fontSize: 16, fontWeight: '700' },
-  demoSection: { marginTop: spacing.xxl },
-  demoLabel: {
-    fontSize: 12, fontWeight: '600', color: colors.textMuted,
-    textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: spacing.md, textAlign: 'center',
+  loginBtnText: { color: WHITE, fontSize: 16, fontWeight: '800', letterSpacing: 0.5 },
+
+  // Demo
+  demoWrap:     { alignItems: 'center' },
+  demoLabel:    { fontSize: 10, color: GRAY, letterSpacing: 2, fontWeight: '600', marginBottom: 10, textTransform: 'uppercase' },
+  demoRow:      { flexDirection: 'row', gap: 8, flexWrap: 'wrap', justifyContent: 'center' },
+  demoChip: {
+    flexDirection: 'row', alignItems: 'center', gap: 5,
+    backgroundColor: '#FEF2F2',
+    borderWidth: 1, borderColor: '#FECACA',
+    borderRadius: 20, paddingHorizontal: 12, paddingVertical: 7,
   },
-  demoRow: {
-    flexDirection: 'row', alignItems: 'center', gap: spacing.md,
-    backgroundColor: colors.surface, borderRadius: radius.lg,
-    padding: spacing.md, marginBottom: spacing.sm,
-    borderWidth: 1, borderColor: colors.border, ...shadow.sm,
+  demoChipText: { fontSize: 11, color: BLACK, fontWeight: '600' },
+
+  // Help
+  helpRow:      { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  helpIconWrap: {
+    width: 42, height: 42, borderRadius: 21,
+    backgroundColor: '#FEF2F2',
+    borderWidth: 1, borderColor: '#FECACA',
+    justifyContent: 'center', alignItems: 'center',
   },
-  demoIcon: { width: 40, height: 40, borderRadius: radius.md, justifyContent: 'center', alignItems: 'center' },
-  demoRole: { fontSize: 15, fontWeight: '600', color: colors.text },
-  demoEmail: { fontSize: 12, color: colors.textMuted },
-  demoHint: { textAlign: 'center', fontSize: 12, color: colors.textLight, marginTop: spacing.sm },
+  helpTitle: { fontSize: 14, fontWeight: '700', color: BLACK },
+  helpSub:   { fontSize: 12, color: GRAY, marginTop: 1 },
 });
