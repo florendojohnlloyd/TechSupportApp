@@ -16,12 +16,12 @@ const svg = `
 <svg width="${SIZE}" height="${SIZE}" viewBox="0 0 ${SIZE} ${SIZE}" xmlns="http://www.w3.org/2000/svg">
   <defs>
     <linearGradient id="bgGrad" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%"   stop-color="#E53E3E"/>
-      <stop offset="100%" stop-color="#9B0000"/>
+      <stop offset="0%"   stop-color="#CC0000"/>
+      <stop offset="100%" stop-color="#7A0000"/>
     </linearGradient>
-    <radialGradient id="shine" cx="35%" cy="28%" r="50%">
-      <stop offset="0%"   stop-color="#FF6666" stop-opacity="0.45"/>
-      <stop offset="100%" stop-color="#FF0000" stop-opacity="0"/>
+    <radialGradient id="shine" cx="35%" cy="25%" r="55%">
+      <stop offset="0%"   stop-color="#FF6666" stop-opacity="0.5"/>
+      <stop offset="100%" stop-color="#CC0000" stop-opacity="0"/>
     </radialGradient>
     <clipPath id="rounded">
       <rect x="0" y="0" width="${SIZE}" height="${SIZE}" rx="230" ry="230"/>
@@ -29,50 +29,55 @@ const svg = `
   </defs>
 
   <g clip-path="url(#rounded)">
-    <!-- Background -->
+    <!-- Red background full bleed -->
     <rect x="0" y="0" width="${SIZE}" height="${SIZE}" fill="url(#bgGrad)"/>
     <rect x="0" y="0" width="${SIZE}" height="${SIZE}" fill="url(#shine)"/>
 
-    <!-- ── LAPTOP ── -->
+    <!-- ══ LAPTOP — fills most of the icon ══ -->
 
-    <!-- Screen body -->
-    <rect x="212" y="250" width="600" height="380" rx="32" fill="white"/>
+    <!-- Screen frame (outer) -->
+    <rect x="80" y="120" width="864" height="560" rx="48"
+      fill="white"/>
 
-    <!-- Screen inner (display area) -->
-    <rect x="248" y="282" width="528" height="312" rx="16" fill="url(#bgGrad)"/>
+    <!-- Screen display area -->
+    <rect x="120" y="158" width="784" height="484" rx="24"
+      fill="url(#bgGrad)"/>
 
-    <!-- Screen content — 3 lines like a UI -->
-    <rect x="296" y="330" width="360" height="28" rx="10" fill="white" opacity="0.5"/>
-    <rect x="296" y="382" width="280" height="22" rx="8"  fill="white" opacity="0.35"/>
-    <rect x="296" y="428" width="320" height="22" rx="8"  fill="white" opacity="0.35"/>
+    <!-- Hinge -->
+    <rect x="432" y="680" width="160" height="40" rx="10"
+      fill="white" opacity="0.9"/>
 
-    <!-- Checkmark/tick on screen — support resolved icon -->
-    <circle cx="512" cy="480" r="72" fill="white" opacity="0.15"/>
-    <polyline points="476,480 504,508 556,452"
-      fill="none" stroke="white" stroke-width="22"
-      stroke-linecap="round" stroke-linejoin="round"/>
-
-    <!-- Screen hinge/notch -->
-    <rect x="488" y="628" width="48" height="16" rx="8" fill="white" opacity="0.5"/>
-
-    <!-- Laptop base/keyboard -->
-    <rect x="162" y="644" width="700" height="112" rx="28" fill="white"/>
-
-    <!-- Keyboard rows -->
-    <!-- Row 1 -->
-    ${Array.from({length: 9}, (_, i) =>
-      `<rect x="${230 + i * 66}" y="664" width="50" height="28" rx="6" fill="url(#bgGrad)" opacity="0.35"/>`
-    ).join('\n    ')}
-    <!-- Row 2 -->
-    ${Array.from({length: 8}, (_, i) =>
-      `<rect x="${246 + i * 66}" y="702" width="50" height="28" rx="6" fill="url(#bgGrad)" opacity="0.35"/>`
-    ).join('\n    ')}
+    <!-- Base -->
+    <path d="M 40 720 Q 40 800 120 800 L 904 800 Q 984 800 984 720 Z"
+      fill="white"/>
 
     <!-- Trackpad -->
-    <rect x="430" y="716" width="164" height="28" rx="10" fill="url(#bgGrad)" opacity="0.25"/>
+    <rect x="412" y="732" width="200" height="50" rx="12"
+      fill="url(#bgGrad)" opacity="0.35"/>
 
-    <!-- Base shadow line -->
-    <rect x="162" y="750" width="700" height="6" rx="3" fill="url(#bgGrad)" opacity="0.2"/>
+    <!-- ══ LARGE GEAR — center of screen ══ -->
+    ${Array.from({length: 8}, (_, i) => {
+      const a = (i * 45) * Math.PI / 180;
+      const cx = 420, cy = 430, r = 160;
+      const tx = cx + Math.cos(a) * r;
+      const ty = cy + Math.sin(a) * r;
+      return `<rect x="${tx-30}" y="${ty-46}" width="60" height="92" rx="14"
+        fill="white" transform="rotate(${i*45} ${tx} ${ty})"/>`;
+    }).join('\n    ')}
+    <circle cx="420" cy="430" r="122" fill="white"/>
+    <circle cx="420" cy="430" r="56"  fill="url(#bgGrad)"/>
+
+    <!-- ══ SMALL GEAR — top right overlapping ══ -->
+    ${Array.from({length: 8}, (_, i) => {
+      const a = (i * 45 + 22.5) * Math.PI / 180;
+      const cx = 720, cy = 230, r = 90;
+      const tx = cx + Math.cos(a) * r;
+      const ty = cy + Math.sin(a) * r;
+      return `<rect x="${tx-18}" y="${ty-28}" width="36" height="56" rx="10"
+        fill="white" opacity="0.9" transform="rotate(${i*45+22.5} ${tx} ${ty})"/>`;
+    }).join('\n    ')}
+    <circle cx="720" cy="230" r="68"  fill="white" opacity="0.9"/>
+    <circle cx="720" cy="230" r="30"  fill="url(#bgGrad)"/>
 
   </g>
 </svg>
