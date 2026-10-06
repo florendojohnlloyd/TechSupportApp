@@ -7,7 +7,7 @@ const STORAGE_KEY = '@techsupport_theme_mode';
 const ThemeContext = createContext({});
 
 export const ThemeProvider = ({ children }) => {
-  const [mode, setMode] = useState('dark'); // default to dark (matches design)
+  const [mode, setMode] = useState('light'); // default to light
   const [hydrated, setHydrated] = useState(false);
 
   // Load saved preference on mount
@@ -15,7 +15,13 @@ export const ThemeProvider = ({ children }) => {
     (async () => {
       try {
         const saved = await AsyncStorage.getItem(STORAGE_KEY);
-        if (saved === 'light' || saved === 'dark') setMode(saved);
+        // Force light mode — ignore any saved dark preference
+        if (saved === 'light') {
+          setMode('light');
+        } else {
+          setMode('light');
+          await AsyncStorage.setItem(STORAGE_KEY, 'light');
+        }
       } catch (e) {
         // ignore, fall back to default
       } finally {
