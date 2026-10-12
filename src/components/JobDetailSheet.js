@@ -190,6 +190,22 @@ export default function JobDetailSheet({ visible, ticket, onClose, onOpenFull })
       : PARTS_LIST.filter(p => p.toLowerCase().includes(partsSearch.toLowerCase())).slice(0, 40),
   [partsSearch]);
 
+  const handlePhoneSupport = () => {
+    updateTicket(
+      ticket.id,
+      { serviceType: 'phone_support' },
+      {
+        status: ticket.status,
+        note: `FSE selected Phone Support — resolving remotely`,
+        by: user.name,
+        at: new Date().toISOString(),
+      }
+    );
+    reset();
+    onClose();
+    if (onOpenFull) setTimeout(onOpenFull, 120);
+  };
+
   // ── Early return AFTER all hooks ──────────────────────────────
   if (!ticket) return null;
 
@@ -210,6 +226,7 @@ export default function JobDetailSheet({ visible, ticket, onClose, onOpenFull })
     updateTicket(
       ticket.id,
       {
+        serviceType: 'onsite',
         checklistDone: true,
         jobTicketNo: jobTicketNo.trim(),
         checklist: {
@@ -292,16 +309,66 @@ export default function JobDetailSheet({ visible, ticket, onClose, onOpenFull })
 
         {/* Phase 1 — View */}
         {phase === 'view' && (
-          <PressableScale style={[styles.startTicketBtn, { backgroundColor: '#EF4444' }]} onPress={() => setPhase('checklist')}>
+          <PressableScale style={[styles.startTicketBtn, { backgroundColor: '#EF4444' }]} onPress={() => setPhase('select_type')}>
             <Ionicons name="flash" size={18} color="#fff" />
             <Text style={styles.startTicketBtnText}>Accept Ticket</Text>
           </PressableScale>
         )}
 
+        {/* Phase 1.5 — Select Service Type */}
+        {phase === 'select_type' && (
+          <>
+            <TouchableOpacity style={[styles.backBtn, { borderColor: border }]} onPress={() => setPhase('view')} activeOpacity={0.75}>
+              <Ionicons name="arrow-back" size={16} color={textMuted} />
+              <Text style={[styles.backBtnText, { color: textMuted }]}>Back to Details</Text>
+            </TouchableOpacity>
+
+            <Text style={[styles.cardTitle, { color: blueTxt, marginBottom: 12, marginTop: 4 }]}>SELECT SERVICE TYPE</Text>
+
+            <View style={{ flexDirection: 'row', gap: 12 }}>
+              <PressableScale
+                style={{
+                  backgroundColor: isDark ? 'rgba(34,197,94,0.15)' : 'rgba(34,197,94,0.1)',
+                  borderColor: 'rgba(34,197,94,0.4)',
+                  borderWidth: 1,
+                  borderRadius: 14,
+                  padding: 18,
+                  flex: 1,
+                  alignItems: 'center',
+                  gap: 8,
+                }}
+                onPress={handlePhoneSupport}
+              >
+                <Ionicons name="call-outline" size={32} color="#22C55E" />
+                <Text style={{ fontSize: 14, fontWeight: '800', color: '#22C55E' }}>Phone Support</Text>
+                <Text style={{ fontSize: 11, textAlign: 'center', color: textMuted }}>Resolve remotely via phone call</Text>
+              </PressableScale>
+
+              <PressableScale
+                style={{
+                  backgroundColor: isDark ? 'rgba(239,68,68,0.15)' : 'rgba(239,68,68,0.1)',
+                  borderColor: 'rgba(239,68,68,0.4)',
+                  borderWidth: 1,
+                  borderRadius: 14,
+                  padding: 18,
+                  flex: 1,
+                  alignItems: 'center',
+                  gap: 8,
+                }}
+                onPress={() => setPhase('checklist')}
+              >
+                <Ionicons name="car-outline" size={32} color="#EF4444" />
+                <Text style={{ fontSize: 14, fontWeight: '800', color: '#EF4444' }}>Onsite</Text>
+                <Text style={{ fontSize: 11, textAlign: 'center', color: textMuted }}>Travel to client site</Text>
+              </PressableScale>
+            </View>
+          </>
+        )}
+
         {/* Phase 2 — Checklist */}
         {phase === 'checklist' && (
           <>
-            <TouchableOpacity style={[styles.backBtn, { borderColor: border }]} onPress={() => setPhase('view')} activeOpacity={0.75}>
+            <TouchableOpacity style={[styles.backBtn, { borderColor: border }]} onPress={() => setPhase('select_type')} activeOpacity={0.75}>
               <Ionicons name="arrow-back" size={16} color={textMuted} />
               <Text style={[styles.backBtnText, { color: textMuted }]}>Back to Details</Text>
             </TouchableOpacity>
