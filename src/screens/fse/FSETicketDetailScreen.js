@@ -196,20 +196,28 @@ export default function FSETicketDetailScreen({ route, navigation }) {
   const canRequest = isOnsite || isPending;
 
   // ─── Service phase (drives sequential buttons) ───────────────
+  // Phone support skips all onsite steps → goes directly to done
+  const isPhoneSupport = ticket.serviceType === 'phone_support';
+
   // ASSIGNED → start | onsite w/o ongoing → ongoing | ongoing w/o arrival → arrival | arrival → done
   let phase = null;
-  if (isAssigned) phase = 'start';
+  if (isPhoneSupport && isAssigned) phase = 'done';  // skip all onsite steps
+  else if (isAssigned) phase = 'start';
   else if (isOnsite && !ticket.ongoingAt) phase = 'ongoing';
   else if (isOnsite && ticket.ongoingAt && !ticket.arrivalAt) phase = 'arrival';
   else if (isOnsite && ticket.arrivalAt) phase = 'done';
   else if (isPending) phase = 'done';
 
-  const STEPS = [
-    { key: 'start', label: 'Start Onsite', done: isOnsite || isPending || isClosed },
-    { key: 'ongoing', label: 'Ongoing', done: !!ticket.ongoingAt },
-    { key: 'arrival', label: 'Arrival', done: !!ticket.arrivalAt },
-    { key: 'done', label: 'Done', done: isClosed },
-  ];
+  const STEPS = isPhoneSupport
+    ? [
+        { key: 'done', label: 'Phone Support', done: isClosed },
+      ]
+    : [
+        { key: 'start',   label: 'Start Onsite', done: isOnsite || isPending || isClosed },
+        { key: 'ongoing', label: 'Ongoing',       done: !!ticket.ongoingAt },
+        { key: 'arrival', label: 'Arrival',       done: !!ticket.arrivalAt },
+        { key: 'done',    label: 'Done',           done: isClosed },
+      ];
 
   const gradFor = (c) => [c, c];
 

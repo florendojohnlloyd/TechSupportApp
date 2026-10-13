@@ -193,7 +193,7 @@ export default function JobDetailSheet({ visible, ticket, onClose, onOpenFull })
   const handlePhoneSupport = () => {
     updateTicket(
       ticket.id,
-      { serviceType: 'phone_support' },
+      { serviceType: 'phone_support', checklistDone: true },
       {
         status: ticket.status,
         note: `FSE selected Phone Support — resolving remotely`,

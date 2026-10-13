@@ -28,9 +28,7 @@ export default function SplashScreen() {
   // Red bottom bar
   const botBarW   = useRef(new Animated.Value(0)).current;
 
-  // Scanning line (tech diagnostic feel)
-  const scanY     = useRef(new Animated.Value(0)).current;
-  const scanOpac  = useRef(new Animated.Value(0)).current;
+  // Scanning line removed
 
   // Company name
   const nameOpac  = useRef(new Animated.Value(0)).current;
@@ -94,24 +92,7 @@ export default function SplashScreen() {
 
       await wait(300);
 
-      // 5. Scanning line appears and sweeps
-      Animated.timing(scanOpac, { toValue: 1, duration: 200, useNativeDriver: true }).start();
-      Animated.loop(
-        Animated.sequence([
-          Animated.timing(scanY, {
-            toValue: 1, duration: 1800,
-            easing: Easing.inOut(Easing.ease),
-            useNativeDriver: true,
-          }),
-          Animated.timing(scanY, {
-            toValue: 0, duration: 1800,
-            easing: Easing.inOut(Easing.ease),
-            useNativeDriver: true,
-          }),
-        ])
-      ).start();
-
-      // 6. Progress bar
+      // 5. Progress bar
       Animated.timing(barOpac, { toValue: 1, duration: 200, useNativeDriver: true }).start();
       Animated.timing(barProg, {
         toValue: 1, duration: 2200,
@@ -131,12 +112,6 @@ export default function SplashScreen() {
 
   const barW = barProg.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] });
 
-  // Scan line moves across the logo area (140px tall logo box)
-  const scanTY = scanY.interpolate({
-    inputRange:  [0, 1],
-    outputRange: [-80, 80],
-  });
-
   return (
     <View style={styles.container}>
 
@@ -146,7 +121,7 @@ export default function SplashScreen() {
       {/* ── Main content ── */}
       <View style={styles.content}>
 
-        {/* Logo with scan line */}
+        {/* Logo */}
         <View style={styles.logoBox}>
           <Animated.Image
             source={require('../../../assets/es-red-black.png')}
@@ -161,17 +136,6 @@ export default function SplashScreen() {
               },
             ]}
             resizeMode="contain"
-          />
-
-          {/* Scanning line */}
-          <Animated.View
-            style={[
-              styles.scanLine,
-              {
-                opacity:   scanOpac,
-                transform: [{ translateY: scanTY }],
-              },
-            ]}
           />
         </View>
 
@@ -250,20 +214,6 @@ const styles = StyleSheet.create({
   },
   logo: {
     width: 240, height: 110,
-  },
-
-  // Scan line
-  scanLine: {
-    position: 'absolute',
-    left: 10, right: 10,
-    height: 2,
-    backgroundColor: RED,
-    opacity: 0.6,
-    shadowColor: RED,
-    shadowOpacity: 1,
-    shadowRadius: 8,
-    elevation: 4,
-    borderRadius: 1,
   },
 
   // Text
