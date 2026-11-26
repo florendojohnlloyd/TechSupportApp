@@ -66,7 +66,13 @@ Defined in `src/utils/ticketUtils.js`.
 
 ## Portal mode
 
-With `EXPO_PUBLIC_PORTAL_URL` set, everyone signs in as an **FSE** with their portal account, and My Jobs comes from the portal's Support Scheduler. Scheduling, approving and assigning stay in the portal.
+With `EXPO_PUBLIC_PORTAL_URL` set, people sign in with their portal account and My Jobs comes from the portal's Support Scheduler. Scheduling, approving and assigning stay in the portal.
+
+| Who signs in | What the app does |
+|---|---|
+| Anyone with Scheduler access (FSE, Service Manager, BSM, Coordinator, Programmer, Super Admin) | Field view of **their own jobs** (where they are the employee or a companion). The home screen shows their role from the portal, e.g. "Senior FSE" |
+| Not on the Scheduler's staff list (matched by name) | Empty My Jobs with "Your name is not on the Scheduler's staff list…" |
+| No Scheduler access | "You don't have access to the Support Scheduler. Ask your Scheduler admin to add you." |
 
 | Scheduler status | Shown in the app as | App sends back |
 |---|---|---|

@@ -49,6 +49,23 @@ export const STATUS_TO_PORTAL = {
   ASSIGNED_FSE: 'pending', ONSITE: 'ongoing', SERVICE_PENDING: 'fail', CLOSED: 'success',
 };
 
+// The portal's Scheduler roles, worded as the portal shows them.
+const SCHEDULER_ROLES = {
+  admin: 'Scheduler Admin', service_manager: 'Service Manager', branch_service_manager: 'Branch Service Manager',
+  bsm: 'Branch Service Manager', branch: 'Branch', service_coordinator: 'Service Coordinator',
+  senior_fse: 'Senior FSE', junior_fse: 'Junior FSE', field_service_engineer: 'Field Service Engineer',
+  trainee: 'Trainee', employee: 'Employee',
+};
+
+// What the person is, from the portal's login answer: their Scheduler role, else their portal role.
+export function roleLabelOf(portalUser) {
+  const role = (portalUser?.access || []).find(a => a.module === 'scheduler')?.role;
+  if (role) return SCHEDULER_ROLES[role] || role;
+  if (portalUser?.portalRole === 'super_admin') return 'Super Admin';
+  if (portalUser?.portalRole === 'programmer') return 'Programmer';
+  return 'Field Service Engineer';
+}
+
 const JOB_TYPES = {
   installation: 'Installation', onsite: 'Onsite', hotline: 'Phone Support', remote: 'Remote Support', others: 'Others',
 };

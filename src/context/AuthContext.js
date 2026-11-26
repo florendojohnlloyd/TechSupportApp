@@ -1,6 +1,6 @@
 import React, { createContext, useState, useContext, useEffect } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { PORTAL_URL, portalFetch, setSessionEndedHandler } from '../utils/portal';
+import { PORTAL_URL, portalFetch, setSessionEndedHandler, roleLabelOf } from '../utils/portal';
 
 const AuthContext = createContext({});
 
@@ -56,11 +56,12 @@ export const AuthProvider = ({ children }) => {
 
   const login = async (email, password) => {
     if (PORTAL_URL) {
-      // Portal accounts use the app as Field Service Engineers; managers keep using the portal.
+      // Anyone with Scheduler access gets the field view of their own jobs (managers who also do
+      // service assign themselves, as in the portal); scheduling itself stays in the portal.
       try {
         const { user: pu } = await portalFetch('/api/auth/login', { method: 'POST', body: { email, password } });
         const uid = pu?.email || email;
-        setUser({ uid, email: uid, name: pu?.fullName || uid, role: 'fse', ...(overrides[uid] || {}) });
+        setUser({ uid, email: uid, name: pu?.fullName || uid, role: 'fse', roleLabel: roleLabelOf(pu), ...(overrides[uid] || {}) });
         setUserRole('fse');
         setSessionNotice('');
         return { success: true };

@@ -127,7 +127,7 @@ export default function FSEHomeScreen({ navigation }) {
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={styles.greeting}>{greet}, {firstName} 👋</Text>
-                <Text style={styles.role}>Field Service Engineer</Text>
+                <Text style={styles.role}>{user?.roleLabel || 'Field Service Engineer'}</Text>
               </View>
             </View>
             <View style={styles.serviceTag}>

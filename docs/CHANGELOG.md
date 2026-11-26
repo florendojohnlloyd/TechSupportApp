@@ -4,6 +4,8 @@ Newest first. Add a line with every change to the app (and to the portal pieces 
 
 ## 2026-11-26
 
+- **Who signed in (portal mode):** the home screen shows the person's role from the portal (their Scheduler role, e.g. "Senior FSE", "Service Manager"; else "Programmer" / "Super Admin"). Anyone with Scheduler access gets the field view of their own jobs. Someone without Scheduler access sees "You don't have access to the Support Scheduler…" instead of being sent back to the login screen.
+- **Portal side:** `my-jobs` answers 403 (`noAccess`) when signed in without Scheduler access, 401 only when not signed in (portal commit `72c71aec`; on staging as `fc49c5fc`).
 - **Fixes from the staging test (portal mode):**
   - The portal session is renewed before a call once it is over 25 minutes old; when the portal ends it (over an hour unused), the app returns to the login screen with "Your session ended. Please sign in again."
   - A status change the portal did not accept (no signal, session ended) is kept on the phone and sent again on pull-to-refresh or the next sign-in.

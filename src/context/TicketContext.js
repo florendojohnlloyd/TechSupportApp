@@ -167,6 +167,7 @@ export const TicketProvider = ({ children }) => {
       setTickets((jobs || []).map(j => ticketFromJob(j, user)));
       setPortalNotice(staffId ? '' : "Your name is not on the Scheduler's staff list, so no jobs can be shown. Ask your Service Manager to add you.");
     } catch (e) {
+      if (e.data?.noAccess) { setTickets([]); setPortalNotice(e.message); return; }
       if (!e.sessionEnded) Alert.alert('Could not load your jobs', e.message);
     }
   };
