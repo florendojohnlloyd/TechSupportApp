@@ -52,6 +52,7 @@ Metro runs on port 8081. The emulator reaches it at the PC's LAN address (`exp:/
 Good to know:
 - Staging and production share **one login system (Cognito)**: accounts used on staging are real accounts.
 - Staging runs on Render's free plan and sleeps when idle: the first request can take about a minute.
+- Staging does **not** deploy on push. After pushing to the portal's `sandbox` branch, deploy it by hand: Render dashboard › `spmt-sandbox` › **Manual Deploy** › **Deploy latest commit** (a few minutes; uses Render build minutes).
 - The portal needs the `/api/scheduler/my-jobs` route (portal branch `mobile-api`). Check it is there: opening `<portal>/api/scheduler/my-jobs` in a browser should answer "Unauthorized", not "404".
 - The browser preview cannot sign in to the portal (the login cookie is blocked across sites). Use the emulator or a phone.
 

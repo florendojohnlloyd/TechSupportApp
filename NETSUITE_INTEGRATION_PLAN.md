@@ -90,7 +90,7 @@ Commit `fc1f10fa`, pushed to GitHub as branch `mobile-api`. Cherry-picked onto `
 
 ## Rollout
 
-1. **On staging** (pushed 2026-11-26): `sandbox` → Render `https://spmt-sandbox.onrender.com`. Staging has its own database but the **same Cognito as production**, so test logins are real accounts. Still to do: the lead's review, then `dev`.
+1. **On staging** (pushed and deployed by hand 2026-11-26): `sandbox` → Render `https://spmt-sandbox.onrender.com`. Render does not deploy on push: use Manual Deploy › Deploy latest commit. Staging has its own database but the **same Cognito as production**, so test logins are real accounts. Still to do: the lead's review, then `dev`.
 2. **Test the app on staging:** set `EXPO_PUBLIC_PORTAL_URL` to the staging URL, sign in with an FSE account on the Android emulator and on a real Android phone and iPhone. Check: My Jobs matches the Scheduler, Start turns the chip Ongoing, Done turns it Successful, Pending with a reason turns it Proceed to Onsite.
 3. **Pilot** with a few FSEs, then upload the portal change to `main`.
 
