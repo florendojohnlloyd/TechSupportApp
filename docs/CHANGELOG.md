@@ -1,0 +1,23 @@
+# Changelog
+
+Newest first. Add a line with every change to the app (and to the portal pieces the app depends on).
+
+## 2026-11-26
+
+- **Portal connection** (branch `feat/portal-integration`): with `EXPO_PUBLIC_PORTAL_URL` set, the app signs in with the portal account, loads My Jobs from the Support Scheduler and sends status changes back. Without it, demo mode is unchanged.
+- **Portal side** (portal repo, branch `mobile-api`, commit `fc1f10fa`): new `/api/scheduler/my-jobs` (GET own jobs, PATCH status and note). Put on staging (`sandbox`, commit `a168beac`) for testing; not on production.
+- **FSE home:** pull down to refresh; the left column shows the job's day ("Today", "Sep 16") instead of a made-up time; the fixed "Senior Field Tech • Dallas Zone B" title and the fake SLA are gone.
+- **Onsite checklist:** the Job Ticket # is filled from the NetSuite case number.
+- **Login:** Quick Login buttons are hidden in portal mode.
+- **Docs:** README rewritten; added `docs/SETUP.md`, `docs/APP_FLOW.md`, this changelog, `.env.example`; `NETSUITE_INTEGRATION_PLAN.md` rewritten for the portal route; portal-integration mockup in `docs/mockups/`.
+- **Dev tools:** graphify knowledge graph (`graphify-out/`); Android emulator `TechSupport_Phone` set up on the dev PC.
+
+## 2026-10 (from git history)
+
+- 2026-10-13: Phone support flow; scan line removed; light mode by default; service type selection (phone support or onsite) in the job sheet.
+- 2026-10-05/06: New app icon (Tech support logo), splash and login screen redesign; light mode forced as default.
+- 2026-10-03: Client e-signature by email (esign server on Vercel with Brevo and Upstash).
+
+## 2026-09 (from git history)
+
+- 2026-09-24/25: FSE flow improvements; pending parts in the request sheet; parts and backup parts in one list; contact person on cards; signature in the print preview (Sign & Print); several signature pad fixes for Android.
