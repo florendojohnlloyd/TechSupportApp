@@ -2,17 +2,41 @@
 // EXPO_PUBLIC_PORTAL_URL empty = the app runs on its built-in demo data.
 export const PORTAL_URL = (process.env.EXPO_PUBLIC_PORTAL_URL || '').replace(/\/+$/, '');
 
-// Calls the portal with its session cookie, which the phone keeps after /api/auth/login.
-// Throws with the portal's own error message.
-export async function portalFetch(path, { method = 'GET', body } = {}) {
+// The portal session (an ID token that lasts an hour, and a 60-minute idle limit) must be renewed.
+// The portal website does it on its own; the app renews before a call once the last sign-in or
+// renewal is over 25 minutes old. Left unused for over 60 minutes, the session ends (portal rule).
+const RENEW_AFTER_MS = 25 * 60 * 1000;
+let renewedAt = 0;
+let onSessionEnded = () => {};
+export const setSessionEndedHandler = (fn) => { onSessionEnded = fn; };
+
+async function send(path, method, body) {
   const res = await fetch(PORTAL_URL + path, {
     method,
     credentials: 'include',
     headers: body ? { 'Content-Type': 'application/json' } : undefined,
     body: body ? JSON.stringify(body) : undefined,
   });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || data.message || `Portal error ${res.status}`);
+  return { res, data: await res.json().catch(() => ({})) };
+}
+
+// Calls the portal with its session cookie, which the phone keeps after /api/auth/login.
+// Throws the portal's own message, with .status (HTTP code), .data, and .sessionEnded on a 401.
+export async function portalFetch(path, { method = 'GET', body } = {}) {
+  const isAuth = path.startsWith('/api/auth/');
+  if (!isAuth && Date.now() - renewedAt > RENEW_AFTER_MS) {
+    const renewal = await send('/api/auth/refresh', 'POST');
+    if (renewal.res.ok) renewedAt = Date.now();
+  }
+  const { res, data } = await send(path, method, body);
+  if (res.status === 401 && !isAuth) {
+    onSessionEnded();
+    throw Object.assign(new Error('Your session ended. Please sign in again.'), { status: 401, sessionEnded: true });
+  }
+  if (!res.ok) {
+    throw Object.assign(new Error(data.error || data.message || `Portal error ${res.status}`), { status: res.status, data });
+  }
+  if (path === '/api/auth/login') renewedAt = Date.now();
   return data;
 }
 

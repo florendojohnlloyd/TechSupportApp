@@ -1,5 +1,6 @@
 import React, { createContext, useState, useContext, useEffect } from 'react';
 import { Alert } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAuth } from './AuthContext';
 import { PORTAL_URL, portalFetch, ticketFromJob, STATUS_TO_PORTAL } from '../utils/portal';
 
@@ -133,11 +134,42 @@ const INITIAL_TICKETS = [
 export const TicketProvider = ({ children }) => {
   const { user } = useAuth();
   const [tickets, setTickets] = useState(PORTAL_URL ? [] : INITIAL_TICKETS);
+  const [portalNotice, setPortalNotice] = useState('');
+
+  // Status changes the portal has not accepted yet (no signal, session ended), kept on the phone
+  // per FSE and job (latest wins) and sent again before the jobs load.
+  const pendingKey = `@techsupport_pending_saves:${user?.uid}`;
+  const readPending = async () => JSON.parse((await AsyncStorage.getItem(pendingKey)) || '{}');
+  const writePending = (p) => AsyncStorage.setItem(pendingKey, JSON.stringify(p));
+  const sendSave = (save) => portalFetch('/api/scheduler/my-jobs', { method: 'PATCH', body: save });
+  // A 400/403/404 will never succeed (bad status, not on the job any more): drop it instead of retrying.
+  const isPermanent = (e) => !e.sessionEnded && e.status >= 400 && e.status < 500;
+
+  const flushPending = async () => {
+    const pending = await readPending();
+    for (const save of Object.values(pending)) {
+      try {
+        await sendSave(save);
+        delete pending[save.id];
+      } catch (e) {
+        if (isPermanent(e)) delete pending[save.id];
+        else break;
+      }
+    }
+    await writePending(pending);
+  };
 
   // shortcut: no push when a manager assigns a job; FSEs pull down to refresh until push notifications are added
-  const loadJobs = () => portalFetch('/api/scheduler/my-jobs')
-    .then(({ jobs }) => setTickets((jobs || []).map(j => ticketFromJob(j, user))))
-    .catch(e => Alert.alert('Could not load your jobs', e.message));
+  const loadJobs = async () => {
+    try {
+      await flushPending();
+      const { jobs, staffId } = await portalFetch('/api/scheduler/my-jobs');
+      setTickets((jobs || []).map(j => ticketFromJob(j, user)));
+      setPortalNotice(staffId ? '' : "Your name is not on the Scheduler's staff list, so no jobs can be shown. Ask your Service Manager to add you.");
+    } catch (e) {
+      if (!e.sessionEnded) Alert.alert('Could not load your jobs', e.message);
+    }
+  };
 
   useEffect(() => {
     if (!PORTAL_URL) return;
@@ -162,11 +194,22 @@ export const TicketProvider = ({ children }) => {
   const updateTicket = (ticketId, updates, historyEntry) => {
     const portalStatus = STATUS_TO_PORTAL[updates.status];
     if (PORTAL_URL && portalStatus && updates.status !== getTicket(ticketId)?.status) {
-      // shortcut: no offline queue, a failed save only alerts; add one if FSEs must work without signal
-      portalFetch('/api/scheduler/my-jobs', {
-        method: 'PATCH',
-        body: { id: ticketId, status: portalStatus, status_note: updates.pendingReason },
-      }).catch(e => Alert.alert('Not saved to the portal', e.message));
+      const save = { id: ticketId, status: portalStatus, status_note: updates.pendingReason };
+      sendSave(save)
+        .then(async () => {
+          // An older failed save for this job must not overwrite this one later.
+          const pending = await readPending();
+          if (pending[ticketId]) { delete pending[ticketId]; await writePending(pending); }
+        })
+        .catch(async (e) => {
+          if (isPermanent(e)) { Alert.alert('Not saved to the portal', e.message); return; }
+          const pending = await readPending();
+          pending[ticketId] = save;
+          await writePending(pending);
+          if (!e.sessionEnded) {
+            Alert.alert('Saved on this phone', 'The portal could not be reached. This update is sent when you pull down to refresh or sign in again.');
+          }
+        });
     }
     setTickets(prev => prev.map(t => {
       if (t.id !== ticketId) return t;
@@ -206,7 +249,7 @@ export const TicketProvider = ({ children }) => {
   const getTicketsByFSE = (fseUid) => tickets.filter(t => t.assignedFSE === fseUid);
 
   return (
-    <TicketContext.Provider value={{ tickets, addTicket, updateTicket, getTicket, getTicketsByFSE, addPartsRequest, addBudgetRequest, refreshJobs: PORTAL_URL ? loadJobs : null }}>
+    <TicketContext.Provider value={{ tickets, addTicket, updateTicket, getTicket, getTicketsByFSE, addPartsRequest, addBudgetRequest, refreshJobs: PORTAL_URL ? loadJobs : null, portalNotice }}>
       {children}
     </TicketContext.Provider>
   );

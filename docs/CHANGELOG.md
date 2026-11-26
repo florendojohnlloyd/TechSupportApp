@@ -4,6 +4,12 @@ Newest first. Add a line with every change to the app (and to the portal pieces 
 
 ## 2026-11-26
 
+- **Fixes from the staging test (portal mode):**
+  - The portal session is renewed before a call once it is over 25 minutes old; when the portal ends it (over an hour unused), the app returns to the login screen with "Your session ended. Please sign in again."
+  - A status change the portal did not accept (no signal, session ended) is kept on the phone and sent again on pull-to-refresh or the next sign-in.
+  - An FSE whose name is not on the Scheduler staff list sees why My Jobs is empty.
+  - First sign-in with a shared default password tells the FSE to set a password on the portal website first.
+  - "Remember me" keeps the email (never the password); "Forgot Password?" opens the portal's login page (demo mode: shows the demo password).
 - **Portal connection** (branch `feat/portal-integration`): with `EXPO_PUBLIC_PORTAL_URL` set, the app signs in with the portal account, loads My Jobs from the Support Scheduler and sends status changes back. Without it, demo mode is unchanged.
 - **Portal side** (portal repo, branch `mobile-api`, commit `fc1f10fa`): new `/api/scheduler/my-jobs` (GET own jobs, PATCH status and note). Put on staging (`sandbox`, commit `a168beac`), deployed by hand on Render (succeeded 2:16 PM; `my-jobs` answers "Unauthorized" without login, as expected). Not on production.
 - **FSE home:** pull down to refresh; the left column shows the job's day ("Today", "Sep 16") instead of a made-up time; the fixed "Senior Field Tech • Dallas Zone B" title and the fake SLA are gone.

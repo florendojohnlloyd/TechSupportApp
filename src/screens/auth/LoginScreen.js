@@ -2,8 +2,9 @@ import React, { useState, useRef, useEffect } from 'react';
 import {
   View, Text, StyleSheet, TouchableOpacity,
   KeyboardAvoidingView, Platform, ScrollView,
-  TextInput, Image, Animated, Easing, Dimensions,
+  TextInput, Image, Animated, Easing, Dimensions, Linking, Alert,
 } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../context/AuthContext';
 import { PressableScale } from '../../components/Animated';
@@ -18,14 +19,29 @@ const GRAY     = '#94A3B8';
 const INPUT_BG = '#F8FAFC';
 const BORDER   = '#E2E8F0';
 
+const REMEMBER_KEY = '@techsupport_remember_email';
+
 export default function LoginScreen() {
-  const { login } = useAuth();
+  const { login, sessionNotice } = useAuth();
 
   const [email,        setEmail]        = useState('');
   const [password,     setPassword]     = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [error,        setError]        = useState('');
+  const [remember,     setRemember]     = useState(false);
+  const [error,        setError]        = useState(sessionNotice || '');
   const [loading,      setLoading]      = useState(false);
+
+  // "Remember me" keeps the email only, never the password.
+  useEffect(() => {
+    AsyncStorage.getItem(REMEMBER_KEY)
+      .then(saved => { if (saved) { setEmail(saved); setRemember(true); } })
+      .catch(() => {});
+  }, []);
+
+  const forgotPassword = () => {
+    if (PORTAL_URL) Linking.openURL(`${PORTAL_URL}/login`);
+    else Alert.alert('Demo accounts', 'Every demo account uses the password demo123.');
+  };
 
   const logoAnim = useRef(new Animated.Value(0)).current;
   const formAnim = useRef(new Animated.Value(0)).current;
@@ -46,7 +62,8 @@ export default function LoginScreen() {
     setLoading(true);
     const result = await login(email.trim(), password);
     setLoading(false);
-    if (!result.success) setError(result.message);
+    if (!result.success) { setError(result.message); return; }
+    (remember ? AsyncStorage.setItem(REMEMBER_KEY, email.trim()) : AsyncStorage.removeItem(REMEMBER_KEY)).catch(() => {});
   };
 
   const quickFill = (e) => { setEmail(e); setPassword('demo123'); setError(''); };
@@ -131,11 +148,18 @@ export default function LoginScreen() {
 
             {/* Remember + Forgot */}
             <View style={styles.optionRow}>
-              <View style={styles.rememberRow}>
-                <View style={styles.checkbox} />
+              <TouchableOpacity
+                style={styles.rememberRow}
+                onPress={() => setRemember(r => !r)}
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: remember }}
+              >
+                <View style={[styles.checkbox, remember && styles.checkboxOn]}>
+                  {remember && <Ionicons name="checkmark" size={13} color={WHITE} />}
+                </View>
                 <Text style={styles.rememberText}>Remember me</Text>
-              </View>
-              <TouchableOpacity>
+              </TouchableOpacity>
+              <TouchableOpacity onPress={forgotPassword} accessibilityRole="link">
                 <Text style={styles.forgotText}>Forgot Password?</Text>
               </TouchableOpacity>
             </View>
@@ -246,7 +270,8 @@ const styles = StyleSheet.create({
   // Options
   optionRow:    { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 },
   rememberRow:  { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  checkbox:     { width: 18, height: 18, borderRadius: 4, borderWidth: 1.5, borderColor: BORDER },
+  checkbox:     { width: 18, height: 18, borderRadius: 4, borderWidth: 1.5, borderColor: BORDER, alignItems: 'center', justifyContent: 'center' },
+  checkboxOn:   { backgroundColor: RED, borderColor: RED },
   rememberText: { fontSize: 13, color: GRAY },
   forgotText:   { fontSize: 13, color: RED, fontWeight: '600' },
 

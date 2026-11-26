@@ -37,7 +37,7 @@ const dayOf = (t) => {
 export default function FSEHomeScreen({ navigation }) {
   const { colors, spacing, radius, shadow } = useTheme();
   const { user, dutyStatus, updateDutyStatus } = useAuth();
-  const { getTicketsByFSE, updateTicket, refreshJobs } = useTickets();
+  const { getTicketsByFSE, updateTicket, refreshJobs, portalNotice } = useTickets();
   const [refreshing, setRefreshing] = useState(false);
   const onRefresh = async () => { setRefreshing(true); await refreshJobs(); setRefreshing(false); };
   const styles = React.useMemo(() => makeStyles(colors, spacing, radius, shadow), [colors]);
@@ -160,7 +160,7 @@ export default function FSEHomeScreen({ navigation }) {
         {filtered.length === 0 ? (
           <View style={styles.empty}>
             <Ionicons name="clipboard-outline" size={44} color={colors.textLight} />
-            <Text style={styles.emptyText}>No orders in this view</Text>
+            <Text style={[styles.emptyText, { textAlign: 'center' }]}>{portalNotice || 'No orders in this view'}</Text>
           </View>
         ) : filtered.map((job, i) => {
           const bucket = bucketOf(job.status);

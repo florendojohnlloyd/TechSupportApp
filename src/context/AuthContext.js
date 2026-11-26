@@ -1,6 +1,6 @@
 import React, { createContext, useState, useContext, useEffect } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { PORTAL_URL, portalFetch } from '../utils/portal';
+import { PORTAL_URL, portalFetch, setSessionEndedHandler } from '../utils/portal';
 
 const AuthContext = createContext({});
 
@@ -20,6 +20,16 @@ export const AuthProvider = ({ children }) => {
   const [loading] = useState(false);
   const [overrides, setOverrides] = useState({});
   const [dutyStatus, setDutyStatus] = useState('on_duty'); // on_duty | on_break | off_duty
+  const [sessionNotice, setSessionNotice] = useState('');
+
+  // The portal ended the session (over an hour unused, or access changed): back to the login screen.
+  useEffect(() => {
+    setSessionEndedHandler(() => {
+      setUser(null);
+      setUserRole(null);
+      setSessionNotice('Your session ended. Please sign in again.');
+    });
+  }, []);
 
   // Load any saved profile edits + duty status
   useEffect(() => {
@@ -52,8 +62,12 @@ export const AuthProvider = ({ children }) => {
         const uid = pu?.email || email;
         setUser({ uid, email: uid, name: pu?.fullName || uid, role: 'fse', ...(overrides[uid] || {}) });
         setUserRole('fse');
+        setSessionNotice('');
         return { success: true };
       } catch (e) {
+        if (e.data?.newPasswordRequired) {
+          return { success: false, message: `First sign-in: set your own password on the portal website (${PORTAL_URL}/login), then sign in here.` };
+        }
         return { success: false, message: e.message };
       }
     }
@@ -94,7 +108,7 @@ export const AuthProvider = ({ children }) => {
   };
 
   return (
-    <AuthContext.Provider value={{ user, userRole, loading, login, logout, updateProfile, dutyStatus, updateDutyStatus }}>
+    <AuthContext.Provider value={{ user, userRole, loading, login, logout, updateProfile, dutyStatus, updateDutyStatus, sessionNotice }}>
       {children}
     </AuthContext.Provider>
   );

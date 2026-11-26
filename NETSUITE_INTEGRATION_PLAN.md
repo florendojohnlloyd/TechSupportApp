@@ -105,7 +105,7 @@ Commit `fc1f10fa`, pushed to GitHub as branch `mobile-api`. Cherry-picked onto `
 | Quick Login hidden in portal mode; demo mode unchanged | Pass |
 | Real FSE login, My Jobs, status changes showing in the Scheduler | **Not yet**: needs a real FSE account typed in by its owner |
 
-Holes found (from the test and the portal's session code):
+Holes found (from the test and the portal's session code). **1–5 fixed in the app on 2026-11-26** (see docs/CHANGELOG.md); one part of #1 stays a portal decision: a phone left unused for over 60 minutes must sign in again.
 
 | # | Hole | Effect | Fix |
 |---|---|---|---|
@@ -123,7 +123,8 @@ Holes found (from the test and the portal's session code):
 | GPS, findings, signature and report stay on the phone | Portal columns or S3 for them, once the managers say what they need |
 | Concern and contact need the case messages, but the portal lets only job ticket editors read them (`netsuite-cases?messages=`) | Portal team decides whether FSEs may read the messages of their own jobs |
 | New jobs appear on pull-to-refresh, not on their own | Push notifications on assignment |
-| No offline queue: a failed save only shows an alert | Decide whether FSEs must work without signal |
+| Failed status saves are kept and resent, but GPS, findings and the report still need signal-free storage | Decide whether FSEs must work fully without signal |
+| A phone unused for over 60 minutes must sign in again (portal idle rule) | Portal team decides whether mobile sessions may last longer |
 | The web preview cannot sign in to the portal (browser blocks the cookie across sites) | Test on the emulator or a phone |
 | Support and Branch Manager screens remain | Used by the demo data only; remove once the pilot confirms the FSE-only app |
 
