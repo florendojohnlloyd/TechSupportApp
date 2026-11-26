@@ -1,4 +1,7 @@
-import React, { createContext, useState, useContext } from 'react';
+import React, { createContext, useState, useContext, useEffect } from 'react';
+import { Alert } from 'react-native';
+import { useAuth } from './AuthContext';
+import { PORTAL_URL, portalFetch, ticketFromJob, STATUS_TO_PORTAL } from '../utils/portal';
 
 // Parts catalog from NetSuite
 export const PARTS_CATALOG = [
@@ -128,7 +131,19 @@ const INITIAL_TICKETS = [
 ];
 
 export const TicketProvider = ({ children }) => {
-  const [tickets, setTickets] = useState(INITIAL_TICKETS);
+  const { user } = useAuth();
+  const [tickets, setTickets] = useState(PORTAL_URL ? [] : INITIAL_TICKETS);
+
+  // shortcut: no push when a manager assigns a job; FSEs pull down to refresh until push notifications are added
+  const loadJobs = () => portalFetch('/api/scheduler/my-jobs')
+    .then(({ jobs }) => setTickets((jobs || []).map(j => ticketFromJob(j, user))))
+    .catch(e => Alert.alert('Could not load your jobs', e.message));
+
+  useEffect(() => {
+    if (!PORTAL_URL) return;
+    if (!user) { setTickets([]); return; }
+    loadJobs();
+  }, [user?.uid]);
 
   const addTicket = (ticketData) => {
     const newTicket = {
@@ -145,6 +160,14 @@ export const TicketProvider = ({ children }) => {
   };
 
   const updateTicket = (ticketId, updates, historyEntry) => {
+    const portalStatus = STATUS_TO_PORTAL[updates.status];
+    if (PORTAL_URL && portalStatus && updates.status !== getTicket(ticketId)?.status) {
+      // shortcut: no offline queue, a failed save only alerts; add one if FSEs must work without signal
+      portalFetch('/api/scheduler/my-jobs', {
+        method: 'PATCH',
+        body: { id: ticketId, status: portalStatus, status_note: updates.pendingReason },
+      }).catch(e => Alert.alert('Not saved to the portal', e.message));
+    }
     setTickets(prev => prev.map(t => {
       if (t.id !== ticketId) return t;
       return {
@@ -183,7 +206,7 @@ export const TicketProvider = ({ children }) => {
   const getTicketsByFSE = (fseUid) => tickets.filter(t => t.assignedFSE === fseUid);
 
   return (
-    <TicketContext.Provider value={{ tickets, addTicket, updateTicket, getTicket, getTicketsByFSE, addPartsRequest, addBudgetRequest }}>
+    <TicketContext.Provider value={{ tickets, addTicket, updateTicket, getTicket, getTicketsByFSE, addPartsRequest, addBudgetRequest, refreshJobs: PORTAL_URL ? loadJobs : null }}>
       {children}
     </TicketContext.Provider>
   );

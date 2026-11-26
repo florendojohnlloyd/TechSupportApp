@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Image } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Image, RefreshControl } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../context/AuthContext';
 import { useTickets } from '../../context/TicketContext';
@@ -20,15 +20,26 @@ const bucketOf = (s) => {
   if (s === 'ONSITE' || s === 'SERVICE_PENDING') return 'active';
   return 'upcoming';
 };
-const timeOf = (t) => {
-  const d = t.createdAt instanceof Date ? t.createdAt : new Date(t.createdAt);
-  return d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+// The day the job is scheduled. Scheduler jobs have a date but no time.
+const dayOf = (t) => {
+  const first = (t.scheduledDate || '').split(' to ')[0];
+  if (/^\d{4}-\d{2}-\d{2}$/.test(first)) {
+    const d = new Date(`${first}T00:00:00`);
+    return d.toDateString() === new Date().toDateString()
+      ? 'Today'
+      : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  }
+  // Demo dates like "September 16, 2026": the phone's JS engine can't parse them, so read month and day.
+  const m = first.match(/^([A-Za-z]{3})[a-z]*\.? (\d{1,2})/);
+  return m ? `${m[1]} ${m[2]}` : '—';
 };
 
 export default function FSEHomeScreen({ navigation }) {
   const { colors, spacing, radius, shadow } = useTheme();
   const { user, dutyStatus, updateDutyStatus } = useAuth();
-  const { getTicketsByFSE, updateTicket } = useTickets();
+  const { getTicketsByFSE, updateTicket, refreshJobs } = useTickets();
+  const [refreshing, setRefreshing] = useState(false);
+  const onRefresh = async () => { setRefreshing(true); await refreshJobs(); setRefreshing(false); };
   const styles = React.useMemo(() => makeStyles(colors, spacing, radius, shadow), [colors]);
 
   const [filter, setFilter] = useState('all');
@@ -101,7 +112,11 @@ export default function FSEHomeScreen({ navigation }) {
         </TouchableOpacity>
       </View>
 
-      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={styles.scroll}
+        showsVerticalScrollIndicator={false}
+        refreshControl={refreshJobs ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} /> : undefined}
+      >
         {/* Tech header */}
         <FadeIn>
           <View style={styles.techHeader}>
@@ -112,7 +127,7 @@ export default function FSEHomeScreen({ navigation }) {
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={styles.greeting}>{greet}, {firstName} 👋</Text>
-                <Text style={styles.role}>Senior Field Tech • Dallas Zone B</Text>
+                <Text style={styles.role}>Field Service Engineer</Text>
               </View>
             </View>
             <View style={styles.serviceTag}>
@@ -162,7 +177,7 @@ export default function FSEHomeScreen({ navigation }) {
                 <View style={styles.jobRow}>
                   {/* Left time column */}
                   <View style={styles.timeCol}>
-                    <Text style={styles.timeMain}>{timeOf(job)}</Text>
+                    <Text style={styles.timeMain}>{dayOf(job)}</Text>
                     <Text style={[styles.timeTag, inProgress && { color: colors.info }]}>
                       {bucket === 'done' ? 'Completed' : bucket === 'active' ? 'In Progress' : 'Next Up'}
                     </Text>
@@ -191,9 +206,7 @@ export default function FSEHomeScreen({ navigation }) {
                     ) : null}
                     <View style={styles.jobFooter}>
                       <Text style={styles.jobNo}>{job.ticketNo}</Text>
-                      {inProgress ? (
-                        <Text style={styles.slaText}>SLA: 1h 45m left</Text>
-                      ) : job.scheduledDate ? (
+                      {job.scheduledDate ? (
                         <Text style={styles.estText}>{job.scheduledDate}</Text>
                       ) : null}
                     </View>
@@ -286,7 +299,6 @@ const makeStyles = (colors, spacing, radius, shadow) => StyleSheet.create({
   contactPhone: { fontSize: 11, color: colors.textLight, flexShrink: 1 },
   jobFooter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 },
   jobNo: { fontSize: 11, color: colors.textLight, fontWeight: '600' },
-  slaText: { fontSize: 11, color: colors.warning, fontWeight: '700' },
   estText: { fontSize: 11, color: colors.textLight, fontWeight: '600' },
 
   acceptBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, backgroundColor: '#EF4444', borderRadius: 10, paddingVertical: 10 },

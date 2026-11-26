@@ -1,0 +1,545 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup: TechSupport App × Portal Support Scheduler</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#0F172A; --ink2:#334155; --muted:#475569; --soft:#64748B;
+    --line:#E2E8F0; --line2:#CBD5E1; --bg:#F8FAFC; --surface:#FFFFFF; --alt:#F1F5F9;
+    --blue:#2563EB; --blue-d:#1D4ED8; --blue-bg:#EFF6FF; --fse:#059669;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:#EEF2F7;color:var(--ink);font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+  a{color:var(--blue-d)}
+  .wrap{max-width:1520px;margin:0 auto;padding:48px 32px 96px}
+  .page-head h1{margin:0;font-size:34px;line-height:42px;letter-spacing:-.01em}
+  .page-head p{margin:8px 0 0;color:var(--muted);font-size:16px}
+  section{margin-top:56px}
+  .sec-h{display:flex;flex-wrap:wrap;align-items:baseline;gap:12px;margin:0 0 16px}
+  .sec-h h2{margin:0;font-size:22px}
+  .sec-h span{color:var(--soft);font-size:14px}
+  .scroll{overflow-x:auto;border-radius:16px;border:1px solid var(--line);background:var(--bg)}
+  svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+  /* ---------- Portal ---------- */
+  .portal{background:var(--surface);border:1px solid var(--line);border-radius:16px;overflow:hidden;box-shadow:0 10px 30px rgba(15,23,42,.06)}
+  .p-top{display:flex;flex-wrap:wrap;align-items:center;gap:24px;padding:12px 24px;border-bottom:1px solid var(--line)}
+  .p-logo{display:flex;align-items:center;gap:10px;font-weight:800;font-size:15px}
+  .p-logo .mark{width:32px;height:32px;border-radius:8px;background:var(--ink);color:#fff;display:grid;place-items:center;font-size:12px}
+  .p-nav{display:flex;flex-wrap:wrap;gap:4px}
+  .p-nav a{padding:10px 12px;border-radius:8px;color:var(--muted);text-decoration:none;font-size:14px;font-weight:500}
+  .p-nav a.active{background:var(--blue-bg);color:var(--blue-d);font-weight:600}
+  .p-user{margin-left:auto;display:flex;align-items:center;gap:10px;font-size:14px;color:var(--ink2)}
+  .avatar{width:32px;height:32px;border-radius:50%;background:#DBEAFE;color:var(--blue-d);display:grid;place-items:center;font-weight:700;font-size:12px}
+  .p-head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:16px;padding:24px 24px 16px}
+  .p-head h3{margin:0;font-size:24px}
+  .p-head p{margin:4px 0 0;color:var(--soft);font-size:14px}
+  .p-actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+  .sync{display:inline-flex;align-items:center;gap:8px;padding:8px 12px;border-radius:999px;background:#ECFDF5;color:#065F46;font-size:13px;font-weight:600}
+  .btn{height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line2);background:#fff;font:600 14px Inter,system-ui,sans-serif;color:var(--ink);display:inline-flex;align-items:center;gap:8px;cursor:pointer}
+  .btn.primary{background:var(--blue);border-color:var(--blue);color:#fff}
+  .btn.ghost{border-color:transparent;background:var(--alt)}
+  .p-body{display:flex;flex-wrap:wrap;gap:20px;padding:0 24px 24px}
+  .cal{flex:999 1 640px;min-width:0;display:grid;grid-template-columns:repeat(6,minmax(150px,1fr));gap:12px;overflow-x:auto;padding-bottom:4px}
+  .day{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:10px;min-height:520px}
+  .day.today{background:var(--blue-bg);border-color:#93C5FD}
+  .day-h{display:flex;justify-content:space-between;align-items:baseline}
+  .day-h b{font-size:14px}
+  .day-h span{font-size:12px;color:var(--soft);font-weight:600}
+  .day.today .day-h span{color:var(--blue-d)}
+  .bk{background:#fff;border:1px solid var(--line);border-left:4px solid var(--blue);border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:6px;font-size:13px;text-align:left;font-family:inherit;color:inherit;cursor:pointer}
+  .bk.t-install{border-left-color:#4f46e5}
+  .bk.t-remote{border-left-color:#0d9488}
+  .bk.sel{border-top:2px solid var(--blue);border-right:2px solid var(--blue);border-bottom:2px solid var(--blue);box-shadow:0 4px 14px rgba(37,99,235,.16)}
+  .bk .t{font-size:12px;color:var(--muted);font-weight:600}
+  .bk .c{font-weight:700;color:var(--ink)}
+  .bk .d{color:var(--muted);line-height:18px}
+  .bk .f{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:6px}
+  .empty{color:var(--soft);font-size:13px;padding:8px 2px}
+  .pill{display:inline-flex;align-items:center;gap:6px;align-self:flex-start;padding:3px 9px;border-radius:999px;font-size:11px;font-weight:700;white-space:nowrap}
+  .pill::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+  /* the Scheduler's own status colours: red Pending, yellow Ongoing, green Successful, orange Proceed to Onsite, gray No update / Cancelled */
+  .s-pending{background:#FEE2E2;color:#B91C1C}
+  .s-ongoing{background:#FEF9C3;color:#854D0E}
+  .s-success{background:#D1FAE5;color:#047857}
+  .s-proceed{background:#FFEDD5;color:#C2410C}
+  .s-gray{background:var(--alt);color:var(--muted)}
+  .detail{flex:1 1 340px;min-width:0;border:1px solid var(--line);border-radius:12px;padding:20px;display:flex;flex-direction:column;gap:18px;align-self:flex-start}
+  .detail .case{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px;color:var(--muted);font-weight:600}
+  .detail h4{margin:2px 0 0;font-size:20px}
+  .detail .concern{margin:4px 0 0;color:var(--muted);font-size:14px;line-height:20px}
+  .ns{display:inline-flex;align-items:center;gap:6px;margin-top:8px;padding:4px 10px;border-radius:8px;background:var(--alt);font-size:12px;font-weight:700;color:var(--ink2)}
+  .kv{display:grid;grid-template-columns:120px 1fr;gap:8px 12px;font-size:13px;margin:0}
+  .kv dt{color:var(--soft)}
+  .kv dd{margin:0;color:var(--ink);font-weight:600}
+  .box-h{font-size:12px;font-weight:700;letter-spacing:.06em;color:var(--soft);display:flex;align-items:center;gap:8px}
+  .prog{list-style:none;margin:10px 0 0;padding:0}
+  .prog li{display:grid;grid-template-columns:20px 1fr auto;gap:10px;position:relative;padding-bottom:14px;font-size:13px}
+  .prog li::after{content:"";position:absolute;left:9px;top:20px;bottom:0;width:2px;background:var(--line)}
+  .prog li:last-child::after{display:none}
+  .prog .dot{width:20px;height:20px;border-radius:50%;display:grid;place-items:center;background:var(--alt);color:var(--soft);border:2px solid var(--line2)}
+  .prog .done .dot{background:var(--fse);border-color:var(--fse);color:#fff}
+  .prog .now .dot{background:#fff;border-color:#A16207}
+  .prog .now .dot::before{content:"";width:8px;height:8px;border-radius:50%;background:#A16207}
+  .prog .dot svg{width:12px;height:12px;stroke-width:3}
+  .prog b{display:block;color:var(--ink)}
+  .prog small{color:var(--muted);font-size:12px}
+  .prog time{color:var(--muted);font-size:12px;font-weight:600}
+  .d-actions{display:flex;flex-wrap:wrap;gap:10px}
+  .d-note{font-size:12px;color:var(--soft);margin:-8px 0 0}
+
+  /* ---------- Phones ---------- */
+  .phones{display:flex;flex-wrap:wrap;gap:40px;align-items:flex-start}
+  figure{margin:0;display:flex;flex-direction:column;gap:14px;width:410px}
+  figcaption{font-size:15px;font-weight:700}
+  figcaption span{display:block;font-weight:400;color:var(--muted);font-size:14px;margin-top:4px;line-height:20px}
+  .note{background:#FFF7ED;border:1px dashed #C2410C;color:#7C2D12;border-radius:12px;padding:12px 14px;font-size:13px;line-height:19px}
+  .note b{color:#7C2D12}
+  .phone{width:410px;height:864px;border-radius:48px;border:10px solid #0F172A;overflow:hidden;position:relative;background:var(--bg);box-shadow:0 20px 40px rgba(15,23,42,.18)}
+  .app-head{padding:54px 20px 18px;border-radius:0 0 20px 20px;color:#fff}
+  .g-green{background:linear-gradient(135deg,#059669,#047857)}
+  .g-ongoing{background:linear-gradient(135deg,#CA8A04,#A16207)}
+  .app-head .row{display:flex;justify-content:space-between;align-items:center}
+  .ibtn{width:44px;height:44px;border-radius:12px;background:rgba(255,255,255,.22);border:0;color:#fff;display:grid;place-items:center;cursor:pointer}
+  .app-head h5{margin:12px 0 0;font-size:22px;font-weight:800}
+  .app-head .sub{font-size:13px;color:rgba(255,255,255,.9);margin-top:2px}
+  .app-head .tno{font-size:13px;font-weight:600;color:rgba(255,255,255,.92);margin-top:16px}
+  .app-head .client{font-size:24px;font-weight:800;margin-top:2px}
+  .hbadge{background:rgba(255,255,255,.22);padding:6px 12px;border-radius:999px;font-size:12px;font-weight:700}
+  .body{padding:16px;display:flex;flex-direction:column;gap:12px}
+  .banner{display:flex;gap:10px;align-items:flex-start;background:#ECFDF5;border:1px solid #A7F3D0;color:#065F46;border-radius:12px;padding:12px;font-size:13px;line-height:18px}
+  .banner b{display:block;color:#064E3B;font-size:14px}
+  .cta{height:50px;border:0;border-radius:12px;color:#fff;font:700 15px Inter,system-ui,sans-serif;display:flex;align-items:center;justify-content:center;gap:8px;background:linear-gradient(90deg,#10B981,#059669);box-shadow:0 6px 16px rgba(5,150,105,.3)}
+  .chips{display:flex;gap:8px;overflow:hidden}
+  .chip{padding:8px 16px;border-radius:999px;background:#fff;border:1px solid var(--line);font-size:13px;color:var(--muted);white-space:nowrap;font-weight:500}
+  .chip.on{background:var(--fse);border-color:var(--fse);color:#fff;font-weight:600}
+  .count{display:flex;justify-content:space-between;align-items:center;font-size:14px;font-weight:800}
+  .count span{font-size:11px;color:var(--soft);font-weight:500}
+  .tcard{background:#fff;border:1px solid var(--line);border-radius:16px;padding:12px;box-shadow:0 1px 3px rgba(15,23,42,.06)}
+  .tcard .r{display:flex;align-items:center;gap:10px}
+  .ticon{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;flex:none}
+  .tcard .nm{font-size:15px;font-weight:700}
+  .tcard .no{font-size:11px;font-weight:600;color:var(--muted);margin-top:1px;display:flex;align-items:center;gap:6px}
+  .src{font-size:10px;font-weight:700;padding:2px 6px;border-radius:6px;background:#E0E7FF;color:#3730A3}
+  .grow{flex:1;min-width:0}
+  .chev{width:34px;height:34px;border-radius:12px;background:var(--alt);border:1px solid var(--line);display:grid;place-items:center;color:var(--muted)}
+  .tdet{margin-top:12px;padding-top:12px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:8px}
+  .lbl{font-size:11px;font-weight:700;color:var(--soft);letter-spacing:.05em}
+  .tdet p{margin:0;font-size:13px;line-height:19px;color:var(--muted)}
+  .meta{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12px;color:var(--muted)}
+  .meta span{display:inline-flex;align-items:center;gap:4px}
+  .meta svg.i{width:14px;height:14px}
+  .open{height:44px;border:0;border-radius:12px;background:var(--fse);color:#fff;font:700 14px Inter,system-ui,sans-serif;display:flex;align-items:center;justify-content:center;gap:8px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px}
+  .card-h{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:700;margin-bottom:10px;color:var(--ink)}
+  .card-h svg.i{color:var(--fse)}
+  .kr{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid var(--line);font-size:13px}
+  .kr:last-child{border-bottom:0}
+  .kr span{color:var(--soft)}
+  .kr b{text-align:right}
+  /* bottom sheet */
+  .scrim{position:absolute;inset:0;background:rgba(15,23,42,.45)}
+  .sheet{position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:24px 24px 0 0;padding:12px 18px 22px;display:flex;flex-direction:column;gap:12px}
+  .grab{width:40px;height:5px;border-radius:3px;background:var(--line2);align-self:center}
+  .sheet h6{margin:4px 0 0;font-size:18px}
+  .field{display:flex;flex-direction:column;gap:6px}
+  .field label,.field .flabel{font-size:13px;font-weight:600;color:var(--muted)}
+  .fake-input{min-height:46px;border:1px solid var(--line);background:var(--alt);border-radius:12px;display:flex;align-items:center;gap:8px;padding:10px 12px;font-size:14px;color:var(--ink);line-height:20px}
+  .opt{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;min-height:56px;font-size:14px}
+  .opt.on{border:2px solid var(--fse);background:#ECFDF5}
+  .radio{width:20px;height:20px;border-radius:50%;border:2px solid var(--line2);flex:none;display:grid;place-items:center}
+  .opt.on .radio{border-color:var(--fse)}
+  .opt.on .radio::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--fse)}
+  .opt b{display:block}
+  .opt small{font-size:12px;color:var(--muted)}
+  .sig{height:72px;border:1px dashed var(--line2);border-radius:12px;display:grid;place-items:center;color:var(--soft);font-size:13px;background:#fff}
+  .syncnote{display:flex;gap:8px;align-items:flex-start;font-size:12px;line-height:17px;color:var(--muted)}
+  .two{display:flex;gap:10px}
+  .two .btn{flex:1;justify-content:center;height:48px}
+  .btn.go{background:var(--fse);border-color:var(--fse);color:#fff}
+  /* FSE steps */
+  .steps{list-style:none;margin:0;padding:0}
+  .steps li{display:grid;grid-template-columns:24px 1fr auto;gap:10px;position:relative;padding-bottom:16px}
+  .steps li::after{content:"";position:absolute;left:11px;top:24px;bottom:0;width:2px;background:var(--line)}
+  .steps li:last-child{padding-bottom:0}
+  .steps li:last-child::after{display:none}
+  .steps .dot{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;border:2px solid var(--line2);background:var(--alt);color:var(--soft)}
+  .steps .done .dot{background:var(--fse);border-color:var(--fse);color:#fff}
+  .steps .now .dot{background:#fff;border-color:#A16207}
+  .steps .now .dot::before{content:"";width:10px;height:10px;border-radius:50%;background:#A16207}
+  .steps .dot svg{width:13px;height:13px;stroke-width:3}
+  .steps b{display:block;font-size:14px}
+  .steps small{font-size:12px;color:var(--muted)}
+  .tagok{align-self:start;font-size:11px;font-weight:700;padding:3px 8px;border-radius:999px;background:#D1FAE5;color:#047857;display:inline-flex;align-items:center;gap:4px}
+  .tagok svg.i{width:12px;height:12px;stroke-width:3}
+  .tagwait{align-self:start;font-size:11px;font-weight:700;padding:3px 8px;border-radius:999px;background:var(--alt);color:var(--muted)}
+  .footer-note{margin-top:56px;color:var(--soft);font-size:13px}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+  <symbol id="i-sync" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.3-4.9L4 8M4 4v4h4M4 13a8 8 0 0 0 14.3 4.9L20 16M20 20v-4h-4"/></symbol>
+  <symbol id="i-cal" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></symbol>
+  <symbol id="i-tag" viewBox="0 0 24 24"><path d="M3 12V4h8l10 10-8 8L3 12z"/><circle cx="7.5" cy="7.5" r="1.5"/></symbol>
+  <symbol id="i-print" viewBox="0 0 24 24"><path d="M7 9V4h10v5M7 17H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2M7 14h10v6H7z"/></symbol>
+  <symbol id="i-ext" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
+  <symbol id="i-box" viewBox="0 0 24 24"><path d="M3 7l9-4 9 4-9 4-9-4zM3 7v10l9 4 9-4V7M12 11v10"/></symbol>
+  <symbol id="i-sign" viewBox="0 0 24 24"><path d="M4 20h16M6 16l9.5-9.5a2.1 2.1 0 0 1 3 3L9 19H6v-3z"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4l2-2zM10 20a2 2 0 0 0 4 0"/></symbol>
+</svg>
+
+<div class="wrap">
+  <header class="page-head">
+    <h1>TechSupport App × Portal Support Scheduler</h1>
+    <p>Mockup of the connected flow · updated Nov 26, 2026 from the portal's Scheduler code and docs · sample data only</p>
+  </header>
+
+  <!-- ===================== 1. Integration map ===================== -->
+  <section>
+    <div class="sec-h"><h2>1 · Integration map</h2><span>The portal already has the backend and the NetSuite link. The app only talks to the portal.</span></div>
+    <div class="scroll">
+<div style="position: relative; width: 1472px; height: 1040px; background: #F8FAFC; color: #0F172A">
+
+<svg role="img" aria-label="From Service Manager or BSM to Support Scheduler, creating a job ticket" width="127" height="8" viewBox="0 0 127 8" preserveAspectRatio="none" style="position: absolute; left: 304px; top: 300px; width: 127px; height: 8px; overflow: visible; fill: none; stroke: #64748B; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><defs><marker id="ah1" orient="auto" markerWidth="5" markerHeight="5" refX="2" refY="2" overflow="visible"><path d="M0 0 L4 2 L0 4 Z" fill="#64748B" stroke="none"/></marker></defs><path d="M 0 4 L 123 4" marker-end="url(#ah1)"></path></svg>
+<svg role="img" aria-label="From Support Scheduler to Portal backend, saving the job" width="127" height="8" viewBox="0 0 127 8" preserveAspectRatio="none" style="position: absolute; left: 672px; top: 279px; width: 127px; height: 8px; overflow: visible; fill: none; stroke: #64748B; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><defs><marker id="ah2" orient="auto" markerWidth="5" markerHeight="5" refX="2" refY="2" overflow="visible"><path d="M0 0 L4 2 L0 4 Z" fill="#64748B" stroke="none"/></marker></defs><path d="M 0 4 L 123 4" marker-end="url(#ah2)"></path></svg>
+<svg role="img" aria-label="From Portal backend back to Support Scheduler, with live job status" width="127" height="8" viewBox="0 0 127 8" preserveAspectRatio="none" style="position: absolute; left: 673px; top: 321px; width: 127px; height: 8px; overflow: visible; fill: none; stroke: #64748B; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><defs><marker id="ah3" orient="auto" markerWidth="5" markerHeight="5" refX="2" refY="2" overflow="visible"><path d="M0 0 L4 2 L0 4 Z" fill="#64748B" stroke="none"/></marker></defs><path d="M 127 4 L 4 4" marker-end="url(#ah3)"></path></svg>
+<svg role="img" aria-label="From Portal backend to NetSuite, closing a case" width="127" height="8" viewBox="0 0 127 8" preserveAspectRatio="none" style="position: absolute; left: 1040px; top: 279px; width: 127px; height: 8px; overflow: visible; fill: none; stroke: #64748B; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><defs><marker id="ah4" orient="auto" markerWidth="5" markerHeight="5" refX="2" refY="2" overflow="visible"><path d="M0 0 L4 2 L0 4 Z" fill="#64748B" stroke="none"/></marker></defs><path d="M 0 4 L 123 4" marker-end="url(#ah4)"></path></svg>
+<svg role="img" aria-label="From NetSuite back to Portal backend, with case status" width="127" height="8" viewBox="0 0 127 8" preserveAspectRatio="none" style="position: absolute; left: 1041px; top: 321px; width: 127px; height: 8px; overflow: visible; fill: none; stroke: #64748B; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><defs><marker id="ah5" orient="auto" markerWidth="5" markerHeight="5" refX="2" refY="2" overflow="visible"><path d="M0 0 L4 2 L0 4 Z" fill="#64748B" stroke="none"/></marker></defs><path d="M 127 4 L 4 4" marker-end="url(#ah5)"></path></svg>
+<svg role="img" aria-label="From TechSupport App up to Portal backend, sending status, GPS and the report" width="8" height="143" viewBox="0 0 8 143" preserveAspectRatio="none" style="position: absolute; left: 876px; top: 369px; width: 8px; height: 143px; overflow: visible; fill: none; stroke: #059669; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><defs><marker id="ah6" orient="auto" markerWidth="5" markerHeight="5" refX="2" refY="2" overflow="visible"><path d="M0 0 L4 2 L0 4 Z" fill="#059669" stroke="none"/></marker></defs><path d="M 4 143 L 4 4" marker-end="url(#ah6)"></path></svg>
+<svg role="img" aria-label="From Portal backend down to TechSupport App, sending the FSE's jobs and push notifications" width="8" height="143" viewBox="0 0 8 143" preserveAspectRatio="none" style="position: absolute; left: 956px; top: 368px; width: 8px; height: 143px; overflow: visible; fill: none; stroke: #059669; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><defs><marker id="ah7" orient="auto" markerWidth="5" markerHeight="5" refX="2" refY="2" overflow="visible"><path d="M0 0 L4 2 L0 4 Z" fill="#059669" stroke="none"/></marker></defs><path d="M 4 0 L 4 139" marker-end="url(#ah7)"></path></svg>
+
+<div style="position: absolute; left: 64px; top: 240px; width: 240px; height: 128px; box-sizing: border-box; padding: 12px 16px; display: flex; align-items: center; justify-content: center; text-align: center; background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 12px; font-size: 14px; line-height: 20px; color: #475569"><span><b style="font-size: 16px; line-height: 24px; color: #0F172A">Service Manager / BSM</b><br>creates job tickets, or from a Chatbot QR repair request</span></div>
+<div style="position: absolute; left: 432px; top: 240px; width: 240px; height: 128px; box-sizing: border-box; padding: 12px 16px; display: flex; align-items: center; justify-content: center; text-align: center; background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 12px; font-size: 14px; line-height: 20px; color: #475569"><span><b style="font-size: 16px; line-height: 24px; color: #0F172A">Support Scheduler</b><br>portal web calendar<br>jobs by branch and FSE</span></div>
+<div style="position: absolute; left: 800px; top: 240px; width: 240px; height: 128px; box-sizing: border-box; padding: 12px 16px; display: flex; align-items: center; justify-content: center; text-align: center; background: #EFF6FF; border: 2px solid #2563EB; border-radius: 12px; font-size: 14px; line-height: 20px; color: #1E3A8A"><span><b style="font-size: 16px; line-height: 24px; color: #1D4ED8">Portal backend</b><br>Next.js API + PostgreSQL on AWS<br>new: 2–3 endpoints for the app</span></div>
+<div style="position: absolute; left: 1168px; top: 240px; width: 240px; height: 128px; box-sizing: border-box; padding: 12px 16px; display: flex; align-items: center; justify-content: center; text-align: center; background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 12px; font-size: 14px; line-height: 20px; color: #475569"><span><b style="font-size: 16px; line-height: 24px; color: #0F172A">NetSuite</b><br>support cases<br>status read live; approved closers close cases</span></div>
+<div style="position: absolute; left: 800px; top: 512px; width: 240px; height: 128px; box-sizing: border-box; padding: 12px 16px; display: flex; align-items: center; justify-content: center; text-align: center; background: #FFFFFF; border: 2px solid #059669; border-radius: 12px; font-size: 14px; line-height: 20px; color: #475569"><span><b style="font-size: 16px; line-height: 24px; color: #065F46">TechSupport App</b><br>for FSEs in the field<br>Android + iPhone</span></div>
+<div style="position: absolute; left: 432px; top: 512px; width: 240px; height: 144px; box-sizing: border-box; padding: 12px 16px; display: flex; align-items: center; justify-content: center; text-align: center; background: #FFFBEB; border: 1px dashed #B45309; border-radius: 12px; font-size: 14px; line-height: 20px; color: #78350F"><span><b style="font-size: 15px; line-height: 22px; color: #78350F">Needs the portal team</b><br>App endpoints, mobile login, and FSEs allowed to update their own jobs.</span></div>
+<div style="position: absolute; left: 1168px; top: 512px; width: 240px; height: 144px; box-sizing: border-box; padding: 12px 16px; display: flex; align-items: center; justify-content: center; text-align: center; background: #F1F5F9; border: 1px dashed #64748B; border-radius: 12px; font-size: 14px; line-height: 20px; color: #334155"><span><b style="font-size: 15px; line-height: 22px; color: #0F172A">Server-only keys</b><br>NetSuite tokens stay in the portal. Phones only hold the FSE's portal login.</span></div>
+
+<div style="position: absolute; left: 64px; top: 64px; width: 1200px; font-size: 32px; line-height: 40px; font-weight: 800; letter-spacing: -0.01em; color: #0F172A">How TechSupport App plugs into the Portal Scheduler</div>
+<div style="position: absolute; left: 64px; top: 116px; width: 1100px; font-size: 17px; line-height: 26px; color: #475569">Managers keep scheduling in the portal. The app becomes the FSE's field tool, and it talks only to the portal, which already talks to NetSuite.</div>
+<div style="position: absolute; left: 64px; top: 208px; width: 240px; font-size: 12px; line-height: 16px; font-weight: 700; letter-spacing: 0.08em; color: #64748B">WHO SCHEDULES</div>
+<div style="position: absolute; left: 432px; top: 208px; width: 240px; font-size: 12px; line-height: 16px; font-weight: 700; letter-spacing: 0.08em; color: #64748B">WHERE IT'S SCHEDULED</div>
+<div style="position: absolute; left: 800px; top: 208px; width: 240px; font-size: 12px; line-height: 16px; font-weight: 700; letter-spacing: 0.08em; color: #1D4ED8">THE HUB (ALREADY EXISTS)</div>
+<div style="position: absolute; left: 1168px; top: 208px; width: 240px; font-size: 12px; line-height: 16px; font-weight: 700; letter-spacing: 0.08em; color: #64748B">SYSTEM OF RECORD</div>
+<div style="position: absolute; left: 312px; top: 276px; width: 112px; text-align: center; font-size: 13px; line-height: 16px; color: #475569">creates job</div>
+<div style="position: absolute; left: 688px; top: 255px; width: 96px; text-align: center; font-size: 13px; line-height: 16px; color: #475569">saves job</div>
+<div style="position: absolute; left: 688px; top: 337px; width: 96px; text-align: center; font-size: 13px; line-height: 16px; color: #475569">live status</div>
+<div style="position: absolute; left: 1056px; top: 255px; width: 96px; text-align: center; font-size: 13px; line-height: 16px; color: #475569">Close Case</div>
+<div style="position: absolute; left: 1056px; top: 337px; width: 96px; text-align: center; font-size: 13px; line-height: 16px; color: #475569">case status</div>
+<div style="position: absolute; left: 700px; top: 432px; width: 168px; text-align: right; font-size: 13px; line-height: 16px; color: #047857">status · GPS · report</div>
+<div style="position: absolute; left: 972px; top: 432px; width: 144px; text-align: left; font-size: 13px; line-height: 16px; color: #047857">my jobs · push</div>
+
+<div style="position: absolute; left: 64px; top: 720px; width: 1344px; font-size: 20px; line-height: 28px; font-weight: 700; color: #0F172A">One job, start to finish</div>
+<div style="position: absolute; left: 64px; top: 764px; width: 1344px; display: flex; gap: 16px; align-items: stretch">
+<div style="flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 8px; padding: 16px; background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 12px">
+<div style="width: 28px; height: 28px; border-radius: 999px; background: #DBEAFE; color: #1D4ED8; font-size: 14px; font-weight: 800; display: flex; align-items: center; justify-content: center">1</div>
+<div style="font-size: 15px; line-height: 22px; font-weight: 700">A case comes in</div>
+<div style="font-size: 14px; line-height: 20px; color: #475569; flex-grow: 1">The hotline logs a case in NetSuite, or a client asks for onsite repair through the Chatbot QR.</div>
+<div style="align-self: flex-start; padding: 4px 10px; border-radius: 999px; background: #F1F5F9; color: #334155; font-size: 12px; line-height: 16px; font-weight: 600">NetSuite / Chatbot</div>
+</div>
+<div style="flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 8px; padding: 16px; background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 12px">
+<div style="width: 28px; height: 28px; border-radius: 999px; background: #DBEAFE; color: #1D4ED8; font-size: 14px; font-weight: 800; display: flex; align-items: center; justify-content: center">2</div>
+<div style="font-size: 15px; line-height: 22px; font-weight: 700">Manager schedules it</div>
+<div style="font-size: 14px; line-height: 20px; color: #475569; flex-grow: 1">The Service Manager or BSM creates the job in the Scheduler: date, FSE, job type and NetSuite case number.</div>
+<div style="align-self: flex-start; padding: 4px 10px; border-radius: 999px; background: #F1F5F9; color: #334155; font-size: 12px; line-height: 16px; font-weight: 600">Portal Scheduler</div>
+</div>
+<div style="flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 8px; padding: 16px; background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 12px">
+<div style="width: 28px; height: 28px; border-radius: 999px; background: #DBEAFE; color: #1D4ED8; font-size: 14px; font-weight: 800; display: flex; align-items: center; justify-content: center">3</div>
+<div style="font-size: 15px; line-height: 22px; font-weight: 700">It shows up on the FSE's phone</div>
+<div style="font-size: 14px; line-height: 20px; color: #475569; flex-grow: 1">The app lists the FSE's jobs from the portal and sends a push when a new one is assigned.</div>
+<div style="align-self: flex-start; padding: 4px 10px; border-radius: 999px; background: #F1F5F9; color: #334155; font-size: 12px; line-height: 16px; font-weight: 600">Portal → App</div>
+</div>
+<div style="flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 8px; padding: 16px; background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 12px">
+<div style="width: 28px; height: 28px; border-radius: 999px; background: #DBEAFE; color: #1D4ED8; font-size: 14px; font-weight: 800; display: flex; align-items: center; justify-content: center">4</div>
+<div style="font-size: 15px; line-height: 22px; font-weight: 700">FSE does the visit</div>
+<div style="font-size: 14px; line-height: 20px; color: #475569; flex-grow: 1">Start, arrive and finish, each with GPS. The job turns Ongoing, then Successful or Proceed to Onsite, live in the Scheduler.</div>
+<div style="align-self: flex-start; padding: 4px 10px; border-radius: 999px; background: #F1F5F9; color: #334155; font-size: 12px; line-height: 16px; font-weight: 600">App → Portal</div>
+</div>
+<div style="flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 8px; padding: 16px; background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 12px">
+<div style="width: 28px; height: 28px; border-radius: 999px; background: #D1FAE5; color: #065F46; font-size: 14px; font-weight: 800; display: flex; align-items: center; justify-content: center">5</div>
+<div style="font-size: 15px; line-height: 22px; font-weight: 700">The case gets closed</div>
+<div style="font-size: 14px; line-height: 20px; color: #475569; flex-grow: 1">The report and client signature are saved to the job. An approved closer closes the NetSuite case from the portal.</div>
+<div style="align-self: flex-start; padding: 4px 10px; border-radius: 999px; background: #F1F5F9; color: #334155; font-size: 12px; line-height: 16px; font-weight: 600">Portal → NetSuite</div>
+</div>
+</div>
+</div>
+    </div>
+  </section>
+
+  <!-- ===================== 2. Portal ===================== -->
+  <section>
+    <div class="sec-h"><h2>2 · Portal Support Scheduler</h2><span>Uses the Scheduler's real statuses, job types and fields. The layout is a stand-in for the real screen.</span></div>
+    <div class="portal">
+      <div class="p-top">
+        <div class="p-logo"><div class="mark" aria-hidden="true">ES</div>ES Print Portal</div>
+        <nav class="p-nav" aria-label="Portal">
+          <a href="#">Home</a>
+          <a href="#" class="active" aria-current="page">Support Scheduler</a>
+          <a href="#">Chatbot Support</a>
+          <a href="#">Machines</a>
+        </nav>
+        <div class="p-user"><div class="avatar" aria-hidden="true">JR</div>Jose Reyes · BSM</div>
+      </div>
+
+      <div class="p-head">
+        <div>
+          <h3>Support Scheduler · MAK</h3>
+          <p>Week of Nov 23 – 28, 2026 · each job ticket is linked to a NetSuite case</p>
+        </div>
+        <div class="p-actions">
+          <span class="sync"><svg class="i"><use href="#i-sync"/></svg>FSE updates from TechSupport App · 1 min ago</span>
+          <button class="btn ghost" type="button">Today</button>
+          <button class="btn primary" type="button"><svg class="i"><use href="#i-plus"/></svg>New job ticket</button>
+        </div>
+      </div>
+
+      <div class="p-body">
+        <div class="cal">
+          <div class="day">
+            <div class="day-h"><b>Mon 23</b><span>1 job</span></div>
+            <button class="bk" type="button">
+              <span class="t">Onsite · NetSuite# 10471</span>
+              <span class="c">ABC Corporation</span>
+              <span class="d">HP LaserJet Pro · not feeding paper</span>
+              <span class="pill s-success">Successful</span>
+              <span class="f"><svg class="i" style="width:14px;height:14px"><use href="#i-user"/></svg>Juan dela Cruz · via app</span>
+            </button>
+          </div>
+          <div class="day">
+            <div class="day-h"><b>Tue 24</b><span>1 job</span></div>
+            <button class="bk t-remote" type="button">
+              <span class="t">Remote Support · NetSuite# 10475</span>
+              <span class="c">Northpoint Clinic</span>
+              <span class="d">Network printer offline</span>
+              <span class="pill s-success">Successful</span>
+              <span class="f"><svg class="i" style="width:14px;height:14px"><use href="#i-user"/></svg>Paolo Garcia</span>
+            </button>
+          </div>
+          <div class="day">
+            <div class="day-h"><b>Wed 25</b><span>1 job</span></div>
+            <button class="bk" type="button">
+              <span class="t">Onsite · NetSuite# 10479</span>
+              <span class="c">Greenfield School</span>
+              <span class="d">Copier jams, needs a new roller</span>
+              <span class="pill s-proceed">Proceed to Onsite</span>
+              <span class="f"><svg class="i" style="width:14px;height:14px"><use href="#i-user"/></svg>Juan dela Cruz · via app</span>
+            </button>
+          </div>
+          <div class="day today">
+            <div class="day-h"><b>Thu 26</b><span>Today</span></div>
+            <button class="bk sel" type="button" aria-pressed="true">
+              <span class="t">Onsite · NetSuite# 10482</span>
+              <span class="c">Del Mar Hardware</span>
+              <span class="d">Tray 2 jams on every print job</span>
+              <span class="pill s-ongoing">Ongoing</span>
+              <span class="f"><svg class="i" style="width:14px;height:14px"><use href="#i-user"/></svg>Juan dela Cruz · arrived 8:58 AM</span>
+            </button>
+            <button class="bk t-install" type="button">
+              <span class="t">Installation · Day 1/2 · NetSuite# 10487</span>
+              <span class="c">Bayview Dental</span>
+              <span class="d">Install 2 new printers</span>
+              <span class="pill s-pending">Pending</span>
+              <span class="f"><svg class="i" style="width:14px;height:14px"><use href="#i-user"/></svg>Juan dela Cruz +1</span>
+            </button>
+          </div>
+          <div class="day">
+            <div class="day-h"><b>Fri 27</b><span>2 jobs</span></div>
+            <button class="bk" type="button">
+              <span class="t">Onsite · NetSuite# 10491</span>
+              <span class="c">Lakeside Pharmacy</span>
+              <span class="d">Faded prints · from a Chatbot QR request</span>
+              <span class="pill s-pending">Pending</span>
+              <span class="f"><svg class="i" style="width:14px;height:14px"><use href="#i-user"/></svg>Juan dela Cruz</span>
+            </button>
+            <button class="bk" type="button">
+              <span class="t">Onsite · NetSuite# 10493</span>
+              <span class="c">Riverside Bakery</span>
+              <span class="d">Quarterly maintenance</span>
+              <span class="pill s-gray">No update</span>
+              <span class="f"><svg class="i" style="width:14px;height:14px"><use href="#i-user"/></svg>Paolo Garcia</span>
+            </button>
+          </div>
+          <div class="day">
+            <div class="day-h"><b>Sat 28</b><span>0 jobs</span></div>
+            <div class="empty">No jobs yet</div>
+          </div>
+        </div>
+
+        <aside class="detail" aria-label="Selected job ticket">
+          <div>
+            <div class="case">Job ticket · NetSuite# 10482 <span class="pill s-ongoing">Ongoing</span></div>
+            <h4>Del Mar Hardware</h4>
+            <p class="concern">HP LaserJet Pro · SN PHBBJ12345 · Ortigas Ave., Pasig City</p>
+            <span class="ns">NetSuite: Onsite Support</span>
+          </div>
+          <dl class="kv">
+            <dt>Date</dt><dd>Thu, Nov 26</dd>
+            <dt>Branch · Type</dt><dd>MAK · Onsite</dd>
+            <dt>Employee</dt><dd>Juan dela Cruz</dd>
+            <dt>Created by</dt><dd>Jose Reyes (BSM)</dd>
+          </dl>
+          <div>
+            <div class="box-h"><svg class="i" style="width:14px;height:14px;color:#059669"><use href="#i-sync"/></svg>LIVE FROM TECHSUPPORT APP</div>
+            <ol class="prog">
+              <li class="done"><span class="dot"><svg class="i"><use href="#i-check"/></svg></span><span><b>Job created</b><small>Scheduler · Jose Reyes</small></span><time>7:58 AM</time></li>
+              <li class="done"><span class="dot"><svg class="i"><use href="#i-check"/></svg></span><span><b>Start trip</b><small>GPS saved</small></span><time>8:31 AM</time></li>
+              <li class="now"><span class="dot"></span><span><b>Arrived · Ongoing</b><small>GPS saved · working on it</small></span><time>8:58 AM</time></li>
+              <li><span class="dot"></span><span><b>Finished</b><small>Successful or Proceed to Onsite, with report + signature</small></span><time>—</time></li>
+            </ol>
+          </div>
+          <div class="d-actions">
+            <button class="btn" type="button"><svg class="i"><use href="#i-ext"/></svg>Open in NetSuite</button>
+            <button class="btn" type="button"><svg class="i"><use href="#i-lock"/></svg>Close Case</button>
+          </div>
+          <p class="d-note">Close Case shows only for approved closers, as it does today.</p>
+        </aside>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== 3–5. App (FSE) ===================== -->
+  <section>
+    <div class="sec-h"><h2>3–5 · TechSupport App, for FSEs</h2><span>Managers stay in the portal. The FSE signs in with the same portal account.</span></div>
+    <div class="phones">
+
+      <!-- 3. My Jobs -->
+      <figure>
+        <figcaption>3 · My Jobs<span>The FSE's jobs from the Scheduler, numbered by NetSuite case. A push arrives when a manager assigns a new one.</span></figcaption>
+        <div class="phone">
+          <div class="app-head g-green">
+            <button class="ibtn" type="button" aria-label="Open menu"><svg class="i"><use href="#i-menu"/></svg></button>
+            <h5>My Jobs</h5>
+            <div class="sub">Juan dela Cruz · MAK</div>
+          </div>
+          <div class="body">
+            <div class="banner"><svg class="i"><use href="#i-bell"/></svg><div><b>New job from the Scheduler</b>Lakeside Pharmacy · Fri, Nov 27 · set by Jose Reyes</div></div>
+            <div class="chips"><span class="chip on">Today</span><span class="chip">Upcoming</span><span class="chip">Done</span></div>
+            <div class="count">2 jobs today<span>Tap the arrow to view details</span></div>
+
+            <div class="tcard">
+              <div class="r">
+                <div class="ticon" style="background:#FEF9C3;color:#854D0E"><svg class="i"><use href="#i-print"/></svg></div>
+                <div class="grow"><div class="nm">Del Mar Hardware</div><div class="no">NetSuite# 10482 <span class="src">ONSITE</span></div></div>
+                <span class="pill s-ongoing">Ongoing</span>
+                <span class="chev" aria-hidden="true"><svg class="i"><use href="#i-down"/></svg></span>
+              </div>
+            </div>
+
+            <div class="tcard">
+              <div class="r">
+                <div class="ticon" style="background:#FEE2E2;color:#B91C1C"><svg class="i"><use href="#i-print"/></svg></div>
+                <div class="grow"><div class="nm">Bayview Dental</div><div class="no">NetSuite# 10487 <span class="src">INSTALL · 1/2</span></div></div>
+                <span class="pill s-pending">Pending</span>
+                <span class="chev" aria-hidden="true"><svg class="i" style="transform:rotate(180deg)"><use href="#i-down"/></svg></span>
+              </div>
+              <div class="tdet">
+                <div class="lbl">JOB</div>
+                <p>Install 2 new printers. With Paolo Garcia.</p>
+                <div class="meta">
+                  <span><svg class="i"><use href="#i-cal"/></svg>Nov 26 – 27</span>
+                  <span><svg class="i"><use href="#i-pin"/></svg>Banawe St., Quezon City</span>
+                  <span><svg class="i"><use href="#i-tag"/></svg>Installation</span>
+                </div>
+                <button class="open" type="button"><svg class="i"><use href="#i-pin"/></svg>Start trip</button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="note"><b>Needs the portal team:</b> a "my jobs" endpoint and a mobile login. Today the portal's API only accepts browser sessions.</div>
+      </figure>
+
+      <!-- 4. Visit in progress -->
+      <figure>
+        <figcaption>4 · Visit in progress<span>Each step goes to the portal with GPS and the time. The Scheduler chip turns Ongoing right away.</span></figcaption>
+        <div class="phone">
+          <div class="app-head g-ongoing">
+            <div class="row">
+              <button class="ibtn" type="button" aria-label="Back"><svg class="i"><use href="#i-back"/></svg></button>
+              <span class="hbadge">Ongoing</span>
+            </div>
+            <div class="tno">NetSuite# 10482 · Onsite · today</div>
+            <div class="client">Del Mar Hardware</div>
+          </div>
+          <div class="body">
+            <div class="card">
+              <div class="card-h"><svg class="i"><use href="#i-pin"/></svg>Visit progress</div>
+              <ol class="steps">
+                <li class="done"><span class="dot"><svg class="i"><use href="#i-check"/></svg></span><span><b>Start trip</b><small>8:31 AM · GPS saved</small></span><span class="tagok"><svg class="i"><use href="#i-check"/></svg>Sent</span></li>
+                <li class="done"><span class="dot"><svg class="i"><use href="#i-check"/></svg></span><span><b>Arrived</b><small>8:58 AM · GPS saved · Scheduler: Ongoing</small></span><span class="tagok"><svg class="i"><use href="#i-check"/></svg>Sent</span></li>
+                <li class="now"><span class="dot"></span><span><b>Working on it</b><small>Started 9:02 AM</small></span><span class="tagwait">Now</span></li>
+                <li><span class="dot"></span><span><b>Finish visit</b><small>Result, findings and client signature</small></span><span></span></li>
+              </ol>
+            </div>
+            <div class="card">
+              <div class="card-h"><svg class="i"><use href="#i-print"/></svg>Machine</div>
+              <div class="kr"><span>Model</span><b>HP LaserJet Pro</b></div>
+              <div class="kr"><span>Serial</span><b>PHBBJ12345</b></div>
+              <div class="kr"><span>NetSuite case</span><b>Onsite Support</b></div>
+            </div>
+            <div class="card">
+              <div class="card-h"><svg class="i"><use href="#i-box"/></svg>Parts request</div>
+              <div class="kr"><span>Pickup roller × 1</span><b style="color:#B45309">Waiting for approval</b></div>
+            </div>
+            <button class="cta" type="button"><svg class="i"><use href="#i-sign"/></svg>Finish visit</button>
+          </div>
+        </div>
+        <div class="note"><b>Open decision:</b> who approves parts and budget requests? The portal has no screen for it. The old app design says budget needs manager approval.</div>
+      </figure>
+
+      <!-- 5. Finish visit -->
+      <figure>
+        <figcaption>5 · Finish visit<span>The FSE picks the result with the Scheduler's own statuses. Successful frees the FSE on the Staff Schedule.</span></figcaption>
+        <div class="phone">
+          <div class="app-head g-ongoing">
+            <div class="row">
+              <button class="ibtn" type="button" aria-label="Back"><svg class="i"><use href="#i-back"/></svg></button>
+              <span class="hbadge">Ongoing</span>
+            </div>
+            <div class="tno">NetSuite# 10482 · Onsite · today</div>
+            <div class="client">Del Mar Hardware</div>
+          </div>
+          <div class="scrim" aria-hidden="true"></div>
+          <div class="sheet" role="dialog" aria-label="Finish visit">
+            <div class="grab" aria-hidden="true"></div>
+            <h6>How did the visit end?</h6>
+            <div class="opt on"><span class="radio" aria-hidden="true"></span><div class="grow"><b>Successful</b><small>Fixed today</small></div></div>
+            <div class="opt"><span class="radio" aria-hidden="true"></span><div class="grow"><b>Proceed to Onsite</b><small>Needs another visit or a part</small></div></div>
+            <div class="opt"><span class="radio" aria-hidden="true"></span><div class="grow"><b>Cancelled</b><small>Client not available, or no longer needed</small></div></div>
+            <div class="field">
+              <span class="flabel">Findings</span>
+              <div class="fake-input">Worn pickup roller on tray 2, replaced. Test prints OK.</div>
+            </div>
+            <div class="field">
+              <span class="flabel">Client signature</span>
+              <div class="sig">Sign here</div>
+            </div>
+            <div class="syncnote"><svg class="i" style="width:14px;height:14px"><use href="#i-sync"/></svg>Saves to the Scheduler as Successful, with the report attached. An approved closer then closes the NetSuite case.</div>
+            <div class="two">
+              <button class="btn" type="button">Cancel</button>
+              <button class="btn go" type="button">Save</button>
+            </div>
+          </div>
+        </div>
+        <div class="note"><b>Open question:</b> no signal in the field? Each step is saved on the phone and sent when the FSE is back online.</div>
+      </figure>
+
+    </div>
+  </section>
+
+  <p class="footer-note">Ticket number everywhere = the NetSuite case number. All names, cases and addresses are sample data. Support and Branch Manager screens are left out: that work stays in the portal.</p>
+</div>
+</body>
+</html>

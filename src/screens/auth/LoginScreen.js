@@ -7,6 +7,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../context/AuthContext';
 import { PressableScale } from '../../components/Animated';
+import { PORTAL_URL } from '../../utils/portal';
 
 const { width: W } = Dimensions.get('window');
 
@@ -155,8 +156,8 @@ export default function LoginScreen() {
               </View>
             </PressableScale>
 
-            {/* Demo quick login */}
-            <View style={styles.demoWrap}>
+            {/* Demo quick login (demo data only; portal accounts type their own login) */}
+            {!PORTAL_URL && <View style={styles.demoWrap}>
               <Text style={styles.demoLabel}>Quick Login</Text>
               <View style={styles.demoRow}>
                 {DEMO_ACCOUNTS.map((acc) => (
@@ -171,7 +172,7 @@ export default function LoginScreen() {
                   </TouchableOpacity>
                 ))}
               </View>
-            </View>
+            </View>}
           </Animated.View>
 
           {/* ── Need Help ── */}

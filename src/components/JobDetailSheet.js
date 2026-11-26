@@ -149,7 +149,10 @@ export default function JobDetailSheet({ visible, ticket, onClose, onOpenFull })
   }, []);
 
   useEffect(() => {
-    if (visible) reset();
+    if (!visible) return;
+    reset();
+    // Portal jobs already carry their NetSuite job ticket number.
+    if (ticket?.jtNo) { setJobTicket(true); setJobTicketNo(ticket.jtNo); }
   }, [visible, ticket?.id]);
 
   const addPart = useCallback((name) => {

@@ -1,5 +1,6 @@
 import React, { createContext, useState, useContext, useEffect } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { PORTAL_URL, portalFetch } from '../utils/portal';
 
 const AuthContext = createContext({});
 
@@ -44,6 +45,18 @@ export const AuthProvider = ({ children }) => {
   };
 
   const login = async (email, password) => {
+    if (PORTAL_URL) {
+      // Portal accounts use the app as Field Service Engineers; managers keep using the portal.
+      try {
+        const { user: pu } = await portalFetch('/api/auth/login', { method: 'POST', body: { email, password } });
+        const uid = pu?.email || email;
+        setUser({ uid, email: uid, name: pu?.fullName || uid, role: 'fse', ...(overrides[uid] || {}) });
+        setUserRole('fse');
+        return { success: true };
+      } catch (e) {
+        return { success: false, message: e.message };
+      }
+    }
     const found = DEMO_USERS.find(
       u => u.email.toLowerCase() === email.toLowerCase() && u.password === password
     );
@@ -58,6 +71,7 @@ export const AuthProvider = ({ children }) => {
   };
 
   const logout = () => {
+    if (PORTAL_URL) portalFetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
     setUser(null);
     setUserRole(null);
   };
