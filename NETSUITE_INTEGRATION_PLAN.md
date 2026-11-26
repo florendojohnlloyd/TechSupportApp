@@ -41,7 +41,7 @@ Service Manager / BSM ──► Support Scheduler (portal web) ──► Portal 
 
 ### Portal: branch `mobile-api` (worktree `C:\Users\WEB-DEV\esprint-portal-mobile`, from `dev`)
 
-Commits `fc1f10fa` (my-jobs API) and `72c71aec` (403 without Scheduler access), pushed to GitHub as branch `mobile-api`. Cherry-picked onto `sandbox` as `a168beac` and `fc49c5fc` and deployed on Render (2026-11-26). Not in `dev` or `main` yet.
+Two commits: the my-jobs API and the 403 without Scheduler access. On 2026-11-26 they were rebased onto the new `dev` (`3de0caf5`) and are now `a625b09e` and `cea38065` locally (backup tag `backup/mobile-api-72c71aec`); GitHub's `mobile-api` still has the older `fc1f10fa` / `72c71aec` until it is force-pushed. On `sandbox` as `a168beac` and `fc49c5fc`, deployed on Render. Not in `dev` or `main` yet.
 
 | File | Change |
 |---|---|
