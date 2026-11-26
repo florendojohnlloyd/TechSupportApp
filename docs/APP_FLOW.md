@@ -72,7 +72,7 @@ With `EXPO_PUBLIC_PORTAL_URL` set, people sign in with their portal account and 
 |---|---|
 | Anyone with Scheduler access (FSE, Service Manager, BSM, Coordinator, Programmer, Super Admin) | Field view of **their own jobs** (where they are the employee or a companion). The home screen shows their role from the portal, e.g. "Senior FSE" |
 | Not on the Scheduler's staff list (matched by name) | Empty My Jobs with "Your name is not on the Scheduler's staff list…" |
-| No Scheduler access | "You don't have access to the Support Scheduler. Ask your Scheduler admin to add you." |
+| No Scheduler access (e.g. another department) | **Not let in**: the login screen says "This app is for the Support Scheduler team. Ask your Scheduler admin for access." and the portal session is closed. If an old login token still lets them in, the portal refuses My Jobs: "You don't have access to the Support Scheduler…" |
 
 | Scheduler status | Shown in the app as | App sends back |
 |---|---|---|

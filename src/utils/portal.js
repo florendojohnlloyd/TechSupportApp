@@ -57,13 +57,21 @@ const SCHEDULER_ROLES = {
   trainee: 'Trainee', employee: 'Employee',
 };
 
+// The app is for the Support Scheduler team: people with Scheduler access, plus programmers and
+// super admins, who can open every portal module. Read from the login answer; the portal still
+// checks access on every call.
+export function hasSchedulerAccess(portalUser) {
+  return portalUser?.portalRole === 'super_admin' || portalUser?.portalRole === 'programmer'
+    || (portalUser?.access || []).some(a => a.module === 'scheduler');
+}
+
 // What the person is, from the portal's login answer: their Scheduler role, else their portal role.
 export function roleLabelOf(portalUser) {
   const role = (portalUser?.access || []).find(a => a.module === 'scheduler')?.role;
   if (role) return SCHEDULER_ROLES[role] || role;
   if (portalUser?.portalRole === 'super_admin') return 'Super Admin';
   if (portalUser?.portalRole === 'programmer') return 'Programmer';
-  return 'Field Service Engineer';
+  return 'Scheduler user';
 }
 
 const JOB_TYPES = {

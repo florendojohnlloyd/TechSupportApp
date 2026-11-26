@@ -1,6 +1,6 @@
 import React, { createContext, useState, useContext, useEffect } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { PORTAL_URL, portalFetch, setSessionEndedHandler, roleLabelOf } from '../utils/portal';
+import { PORTAL_URL, portalFetch, setSessionEndedHandler, roleLabelOf, hasSchedulerAccess } from '../utils/portal';
 
 const AuthContext = createContext({});
 
@@ -60,6 +60,11 @@ export const AuthProvider = ({ children }) => {
       // service assign themselves, as in the portal); scheduling itself stays in the portal.
       try {
         const { user: pu } = await portalFetch('/api/auth/login', { method: 'POST', body: { email, password } });
+        if (!hasSchedulerAccess(pu)) {
+          // Other departments' accounts: don't leave a portal session on the phone.
+          portalFetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
+          return { success: false, message: 'This app is for the Support Scheduler team. Ask your Scheduler admin for access.' };
+        }
         const uid = pu?.email || email;
         setUser({ uid, email: uid, name: pu?.fullName || uid, role: 'fse', roleLabel: roleLabelOf(pu), ...(overrides[uid] || {}) });
         setUserRole('fse');

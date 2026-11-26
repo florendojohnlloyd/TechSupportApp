@@ -4,6 +4,7 @@ Newest first. Add a line with every change to the app (and to the portal pieces 
 
 ## 2026-11-26
 
+- **Other departments:** a portal account without Scheduler access (and not a programmer or super admin) is not let in: the login screen says "This app is for the Support Scheduler team…" and the portal session is closed. The role line no longer falls back to "Field Service Engineer" ("Scheduler user" instead).
 - **Who signed in (portal mode):** the home screen shows the person's role from the portal (their Scheduler role, e.g. "Senior FSE", "Service Manager"; else "Programmer" / "Super Admin"). Anyone with Scheduler access gets the field view of their own jobs. Someone without Scheduler access sees "You don't have access to the Support Scheduler…" instead of being sent back to the login screen.
 - **Portal side:** `my-jobs` answers 403 (`noAccess`) when signed in without Scheduler access, 401 only when not signed in (portal commit `72c71aec`; on staging as `fc49c5fc`).
 - **Fixes from the staging test (portal mode):**
