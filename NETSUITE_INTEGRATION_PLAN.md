@@ -96,6 +96,26 @@ Commit `fc1f10fa`, pushed to GitHub as branch `mobile-api`. Cherry-picked onto `
 
 ---
 
+## Test results (2026-11-26, staging)
+
+| Check | Result |
+|---|---|
+| `my-jobs` live on staging, refuses without login (GET and PATCH) | Pass |
+| App in portal mode reaches staging; a wrong login shows the portal's "Invalid email or password." | Pass |
+| Quick Login hidden in portal mode; demo mode unchanged | Pass |
+| Real FSE login, My Jobs, status changes showing in the Scheduler | **Not yet**: needs a real FSE account typed in by its owner |
+
+Holes found (from the test and the portal's session code):
+
+| # | Hole | Effect | Fix |
+|---|---|---|---|
+| 1 | The portal session ends after 60 minutes without a token refresh; the browser portal refreshes on its own, the app does not | After an hour every save fails with "Unauthorized" while the app still looks signed in | App calls `/api/auth/refresh` while open and before saves; on 401 it returns to the login screen. A phone left idle over 60 minutes still has to sign in again unless the portal team allows a longer mobile session |
+| 2 | A failed status save is only alerted | The Scheduler keeps the old status; the FSE may not redo it | Keep failed saves and resend them after the next sign-in or refresh |
+| 3 | A person whose name is not on the Scheduler staff list gets an empty My Jobs with no reason | Looks like "no jobs" | Show "Your name is not on the Scheduler staff list" (`staffId` is null) |
+| 4 | First sign-in with a shared default password answers "New password required." | The FSE cannot get in from the app | Tell them to set their password on the portal website first, or add a set-password screen |
+| 5 | "Forgot Password?" and "Remember me" do nothing | Dead buttons | Forgot Password opens the portal's reset page; Remember me keeps the email, or is removed |
+| 6 | Staging sleeps on Render's free plan | First sign-in of the day can take about a minute | Staging only; production on Amplify does not sleep |
+
 ## Known limits (next work)
 
 | Limit | Next step |
