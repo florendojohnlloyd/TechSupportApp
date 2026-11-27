@@ -5,6 +5,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useTickets } from '../../context/TicketContext';
 import { useTheme } from '../../context/ThemeContext';
 import { AnimatedCard, PressableScale } from '../../components/Animated';
+import { isDone } from '../../utils/ticketUtils';
 
 export default function RoutesScreen({ navigation }) {
   const { colors, spacing, radius, shadow } = useTheme();
@@ -12,7 +13,7 @@ export default function RoutesScreen({ navigation }) {
   const { getTicketsByFSE } = useTickets();
   const styles = React.useMemo(() => makeStyles(colors, spacing, radius, shadow), [colors]);
 
-  const jobs = getTicketsByFSE(user?.uid).filter(j => j.status !== 'CLOSED');
+  const jobs = getTicketsByFSE(user?.uid).filter(j => !isDone(j.status));
 
   const openTicket = (id) => navigation.navigate('Home', { screen: 'FSETicketDetail', params: { ticketId: id } });
 

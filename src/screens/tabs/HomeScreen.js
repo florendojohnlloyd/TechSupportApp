@@ -4,25 +4,21 @@ import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../context/AuthContext';
 import { useTickets } from '../../context/TicketContext';
 import { useTheme } from '../../context/ThemeContext';
-import { getStatusColor, getStatusLabel } from '../../utils/ticketUtils';
+import { getStatusColor, getStatusLabel, isDone, dayOf } from '../../utils/ticketUtils';
 import { AnimatedCard, PressableScale, FadeIn, HamburgerIcon } from '../../components/Animated';
 import { getRoleConfig } from './roleConfig';
 
 // Field-service schedule buckets (shared across roles)
 const bucketOf = (s) => {
-  if (s === 'CLOSED') return 'done';
+  if (isDone(s)) return 'done';
   if (['ONSITE', 'SERVICE_PENDING', 'IN_ASSESSMENT', 'ESCALATED', 'ASSIGNED_FSE'].includes(s)) return 'active';
   return 'upcoming'; // PENDING_ACCOUNTING, OPEN
 };
-const timeOf = (t) => {
-  const d = t.createdAt instanceof Date ? t.createdAt : new Date(t.createdAt);
-  return d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
-};
 
 const ROLE_META = {
-  support: { role: 'Support Desk • Help Center', tag: 'SUPPORT' },
-  branch_manager: { role: 'Branch Manager • Operations', tag: 'MANAGER' },
-  fse: { role: 'Senior Field Tech • Dallas Zone B', tag: 'FIELD SERVICE' },
+  support: { role: 'Support Desk', tag: 'SUPPORT' },
+  branch_manager: { role: 'Branch Manager', tag: 'MANAGER' },
+  fse: { role: 'Field Service Engineer', tag: 'FIELD SERVICE' },
 };
 
 export default function HomeScreen({ navigation }) {
@@ -94,7 +90,7 @@ export default function HomeScreen({ navigation }) {
               <View style={styles.avatarLg}><Text style={styles.avatarLgText}>{initials}</Text></View>
               <View style={{ flex: 1 }}>
                 <Text style={styles.greeting}>{greet}, {firstName} 👋</Text>
-                <Text style={styles.role}>{meta.role}</Text>
+                <Text style={styles.role}>{user?.roleLabel || meta.role}</Text>
               </View>
             </View>
             <View style={styles.serviceTag}>
@@ -146,7 +142,7 @@ export default function HomeScreen({ navigation }) {
               <TouchableOpacity activeOpacity={0.85} onPress={() => openTicket(t.id)} style={[styles.jobCard, inProgress && styles.jobCardActive]}>
                 <View style={styles.jobRow}>
                   <View style={styles.timeCol}>
-                    <Text style={styles.timeMain}>{timeOf(t)}</Text>
+                    <Text style={styles.timeMain}>{dayOf(t)}</Text>
                     <Text style={[styles.timeTag, inProgress && { color: colors.info }]}>
                       {bucket === 'done' ? 'Completed' : bucket === 'active' ? 'In Progress' : 'Next Up'}
                     </Text>

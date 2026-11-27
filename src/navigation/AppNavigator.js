@@ -22,8 +22,13 @@ import NotificationsScreen from '../screens/tabs/NotificationsScreen';
 import ProfileScreen from '../screens/tabs/ProfileScreen';
 
 // Detail / create screens (per role)
-import CreateTicketScreen from '../screens/support/CreateTicketScreen';
+import DemoCreateTicketScreen from '../screens/support/CreateTicketScreen';
+import PortalCreateTicketScreen from '../screens/support/PortalCreateTicketScreen';
 import TicketDetailScreen from '../screens/support/TicketDetailScreen';
+import { PORTAL_URL } from '../utils/portal';
+
+// Connected to the portal, a new ticket starts from a NetSuite case and becomes a Scheduler job.
+const CreateTicketScreen = PORTAL_URL ? PortalCreateTicketScreen : DemoCreateTicketScreen;
 import BMTicketDetailScreen from '../screens/branchmanager/BMTicketDetailScreen';
 import FSETicketDetailScreen from '../screens/fse/FSETicketDetailScreen';
 

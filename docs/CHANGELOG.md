@@ -4,6 +4,12 @@ Newest first. Add a line with every change to the app (and to the portal pieces 
 
 ## 2026-11-27
 
+- **Option A built (portal mode):** after login the portal says which screens a person gets (`/api/scheduler/team`): job editors → Branch Manager, Hotline Staff and Service Coordinators → Support, everyone else → FSE.
+  - **Support:** sees every branch's tickets; *New Ticket* starts from a NetSuite case number (Find fills client, address, machine, serial) and saves a Phone or Remote Support ticket assigned to themself, as Pending or straight to Successful ("Solved by phone"). On their own ticket: *Solved → Successful* or *Needs onsite visit* (Proceed to Onsite, note required).
+  - **Branch Manager:** sees their branches' tickets; *Open onsite ticket for an FSE* on a call marked Proceed to Onsite (same NetSuite #, client and machine), *Move or reassign* a Pending ticket; the FSE list shows who is free, busy or on leave that day.
+  - Portal mode shows the Scheduler's own status words and colours (Pending, Ongoing, Proceed to Onsite, Successful, Cancelled). Cancelled jobs are no longer shown as closed.
+  - Home screens show the ticket's day instead of a creation time, and the role from the portal.
+- **Portal side** (branch `mobile-api`, on staging as `cf794a88`, `5eed08a5`, `caa745bf`): `/api/scheduler/team`; `scripts/scheduler-sandbox-clone.mjs` (masked copy of Scheduler data for testers). Staging's jobs table was missing `end_date`, which made My Jobs fail there; the column was added.
 - **Decision:** Support, Branch Manager and FSE all use the app (not FSE only). Recorded in `NETSUITE_INTEGRATION_PLAN.md` with options A and B.
 - **Mockup:** `docs/mockups/app-roles-mockup.html`, the app's 6 key screens for the 3 roles connected to the portal (option A), in the app's current design.
 

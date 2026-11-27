@@ -1,0 +1,207 @@
+import React, { useState } from 'react';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, ActivityIndicator } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
+import { useTickets } from '../../context/TicketContext';
+import { useTheme } from '../../context/ThemeContext';
+import { PressableScale, SuccessModal } from '../../components/Animated';
+
+// Support takes the call: the ticket is a Phone or Remote Support job in the portal Scheduler,
+// assigned to them. A call that needs a visit is later marked "Proceed to Onsite" on the ticket,
+// and the Branch Manager opens the Onsite ticket for an FSE.
+const TYPES = [
+  { key: 'hotline', label: 'Phone Support', icon: 'call' },
+  { key: 'remote', label: 'Remote Support', icon: 'desktop' },
+];
+
+const pad = (n) => String(n).padStart(2, '0');
+const todayIso = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+
+export default function PortalCreateTicketScreen({ navigation }) {
+  const { colors, spacing, radius, shadow } = useTheme();
+  const styles = React.useMemo(() => makeStyles(colors, spacing, radius, shadow), [colors]);
+  const { team, createTicket, lookupCase } = useTickets();
+
+  const [form, setForm] = useState({ jt_no: '', customer: '', location: '', machine: '', serial_no: '', branch_id: '', type: 'hotline', status_note: '' });
+  const [found, setFound] = useState('');
+  const [error, setError] = useState('');
+  const [finding, setFinding] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [done, setDone] = useState('');
+  const set = (k, v) => setForm(p => ({ ...p, [k]: v }));
+
+  const findCase = async () => {
+    if (!form.jt_no.trim()) { setError('Type the NetSuite case number first.'); return; }
+    setError(''); setFound(''); setFinding(true);
+    try {
+      const c = await lookupCase(form.jt_no.trim());
+      // Pre-pick the branch when exactly one branch code starts the case's ES branch ("MAK" in "MAKATI").
+      const matches = team.branches.filter(b => (c.branch || '').toUpperCase().startsWith(b.name.toUpperCase()));
+      setForm(p => ({
+        ...p, jt_no: c.caseNumber || p.jt_no, customer: c.customer || p.customer, location: c.location || p.location,
+        machine: c.machine || p.machine, serial_no: c.serial || p.serial_no,
+        branch_id: p.branch_id || (matches.length === 1 ? matches[0].id : ''),
+      }));
+      setFound([c.status && `NetSuite: ${c.status}`, c.branch && `Branch ${c.branch}`, c.technician && `Assigned to ${c.technician}`].filter(Boolean).join(' · ') || 'Case found.');
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setFinding(false);
+    }
+  };
+
+  const save = async (status) => {
+    if (!form.branch_id) { setError('Choose a branch.'); return; }
+    setError(''); setSaving(true);
+    try {
+      await createTicket({ ...form, date: todayIso(), status });
+      setDone(status === 'success' ? 'Saved as Successful: solved on the call.' : 'Saved as Pending in the Scheduler.');
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <View style={styles.container}>
+      <LinearGradient colors={colors.gradientHeader} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.header}>
+        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn} accessibilityLabel="Back">
+          <Ionicons name="arrow-back" size={22} color="#fff" />
+        </TouchableOpacity>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.headerTitle}>New Ticket</Text>
+          <Text style={styles.headerSub}>Becomes a job in the portal Scheduler</Text>
+        </View>
+      </LinearGradient>
+
+      <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+        <Section styles={styles} colors={colors} icon="pricetag-outline" title="NetSuite case">
+          <View style={styles.findRow}>
+            <TextInput
+              style={[styles.input, { flex: 1 }]}
+              value={form.jt_no}
+              onChangeText={v => set('jt_no', v)}
+              placeholder="Case number, e.g. 10495"
+              placeholderTextColor={colors.textLight}
+              keyboardType="number-pad"
+            />
+            <TouchableOpacity style={styles.findBtn} onPress={findCase} disabled={finding} accessibilityRole="button">
+              {finding ? <ActivityIndicator color="#fff" /> : <Text style={styles.findText}>Find</Text>}
+            </TouchableOpacity>
+          </View>
+          {!!found && <Text style={styles.found}>{found}</Text>}
+          <Field styles={styles} colors={colors} label="Client" value={form.customer} onChangeText={v => set('customer', v)} placeholder="Company or client name" />
+          <Field styles={styles} colors={colors} label="Location" value={form.location} onChangeText={v => set('location', v)} placeholder="Address or site" />
+          <Field styles={styles} colors={colors} label="Machine" value={form.machine} onChangeText={v => set('machine', v)} placeholder="e.g. Epson SureColor S40600" />
+          <Field styles={styles} colors={colors} label="Serial number" value={form.serial_no} onChangeText={v => set('serial_no', v)} placeholder="Serial" />
+        </Section>
+
+        <Section styles={styles} colors={colors} icon="call-outline" title="The call">
+          <Text style={styles.label}>Type</Text>
+          <View style={styles.chips}>
+            {TYPES.map(t => {
+              const on = form.type === t.key;
+              return (
+                <TouchableOpacity key={t.key} style={[styles.chip, on && styles.chipOn]} onPress={() => set('type', t.key)} accessibilityRole="radio" accessibilityState={{ selected: on }}>
+                  <Ionicons name={t.icon} size={15} color={on ? '#fff' : colors.textMuted} />
+                  <Text style={[styles.chipText, on && styles.chipTextOn]}>{t.label}</Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+          <Text style={styles.label}>Branch</Text>
+          <View style={styles.chips}>
+            {team.branches.map(b => {
+              const on = form.branch_id === b.id;
+              return (
+                <TouchableOpacity key={b.id} style={[styles.chip, on && styles.chipOn]} onPress={() => set('branch_id', b.id)} accessibilityRole="radio" accessibilityState={{ selected: on }}>
+                  <Text style={[styles.chipText, on && styles.chipTextOn]}>{b.name}</Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+          <Field styles={styles} colors={colors} label="Concern / notes" value={form.status_note} onChangeText={v => set('status_note', v)} placeholder="What the client reported" multiline />
+        </Section>
+
+        {!!error && (
+          <View style={styles.errorBox}>
+            <Ionicons name="alert-circle" size={16} color={colors.danger} />
+            <Text style={styles.errorText}>{error}</Text>
+          </View>
+        )}
+
+        <View style={styles.actions}>
+          <PressableScale style={[styles.btn, styles.btnOutline]} onPress={() => save('success')} disabled={saving}>
+            <Ionicons name="checkmark-done" size={18} color={colors.success} />
+            <Text style={[styles.btnText, { color: colors.success }]}>Solved by phone</Text>
+          </PressableScale>
+          <PressableScale style={[styles.btn, { backgroundColor: colors.primary }]} onPress={() => save('pending')} disabled={saving}>
+            {saving ? <ActivityIndicator color="#fff" /> : <Ionicons name="add-circle" size={18} color="#fff" />}
+            <Text style={[styles.btnText, { color: '#fff' }]}>Create Ticket</Text>
+          </PressableScale>
+        </View>
+        <View style={{ height: 40 }} />
+      </ScrollView>
+
+      <SuccessModal
+        visible={!!done}
+        title="Ticket saved"
+        message={done}
+        variant="success"
+        onClose={() => { setDone(''); navigation.goBack(); }}
+      />
+    </View>
+  );
+}
+
+function Section({ styles, colors, icon, title, children }) {
+  return (
+    <View style={styles.section}>
+      <View style={styles.sectionHeader}>
+        <Ionicons name={icon} size={18} color={colors.primary} />
+        <Text style={styles.sectionTitle}>{title}</Text>
+      </View>
+      {children}
+    </View>
+  );
+}
+
+function Field({ styles, colors, label, multiline, ...props }) {
+  return (
+    <View style={{ marginTop: 10 }}>
+      <Text style={styles.label}>{label}</Text>
+      <TextInput style={[styles.input, multiline && styles.multiline]} placeholderTextColor={colors.textLight} multiline={multiline} {...props} />
+    </View>
+  );
+}
+
+const makeStyles = (colors, spacing, radius, shadow) => StyleSheet.create({
+  container: { flex: 1, backgroundColor: colors.bg },
+  header: { paddingTop: 54, paddingHorizontal: spacing.lg, paddingBottom: spacing.lg, flexDirection: 'row', alignItems: 'center', gap: spacing.md, borderBottomLeftRadius: radius.xl, borderBottomRightRadius: radius.xl },
+  backBtn: { width: 44, height: 44, borderRadius: radius.md, backgroundColor: 'rgba(255,255,255,0.18)', justifyContent: 'center', alignItems: 'center' },
+  headerTitle: { fontSize: 18, fontWeight: '700', color: '#fff' },
+  headerSub: { fontSize: 12, color: 'rgba(255,255,255,0.85)', marginTop: 2 },
+  scroll: { padding: spacing.lg },
+  section: { backgroundColor: colors.surface, borderRadius: radius.lg, padding: spacing.lg, marginBottom: spacing.md, borderWidth: 1, borderColor: colors.border, ...shadow.sm },
+  sectionHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.sm },
+  sectionTitle: { fontSize: 15, fontWeight: '700', color: colors.text },
+  label: { fontSize: 13, fontWeight: '600', color: colors.textMuted, marginBottom: 6, marginTop: 4 },
+  input: { backgroundColor: colors.surfaceAlt, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, paddingHorizontal: spacing.md, paddingVertical: 12, fontSize: 15, color: colors.text },
+  multiline: { minHeight: 80, textAlignVertical: 'top' },
+  findRow: { flexDirection: 'row', gap: spacing.sm, alignItems: 'center' },
+  findBtn: { minWidth: 72, height: 48, borderRadius: radius.md, backgroundColor: colors.primary, justifyContent: 'center', alignItems: 'center', paddingHorizontal: spacing.md },
+  findText: { color: '#fff', fontWeight: '700', fontSize: 14 },
+  found: { marginTop: 8, fontSize: 12.5, color: colors.success, fontWeight: '600' },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginBottom: 6 },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 40, paddingHorizontal: spacing.md, borderRadius: radius.full, backgroundColor: colors.surfaceAlt, borderWidth: 1, borderColor: colors.border },
+  chipOn: { backgroundColor: colors.primary, borderColor: colors.primary },
+  chipText: { fontSize: 13, color: colors.textMuted, fontWeight: '500' },
+  chipTextOn: { color: '#fff', fontWeight: '700' },
+  errorBox: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: colors.dangerBg, borderRadius: radius.md, padding: spacing.md, marginBottom: spacing.md },
+  errorText: { flex: 1, color: colors.danger, fontSize: 13, fontWeight: '600' },
+  actions: { flexDirection: 'row', gap: spacing.md },
+  btn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: radius.md, minHeight: 52 },
+  btnOutline: { backgroundColor: colors.successBg, borderWidth: 1, borderColor: colors.success },
+  btnText: { fontSize: 14.5, fontWeight: '700' },
+});

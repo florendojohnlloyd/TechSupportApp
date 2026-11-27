@@ -56,8 +56,8 @@ export const AuthProvider = ({ children }) => {
 
   const login = async (email, password) => {
     if (PORTAL_URL) {
-      // Anyone with Scheduler access gets the field view of their own jobs (managers who also do
-      // service assign themselves, as in the portal); scheduling itself stays in the portal.
+      // The portal says which screens a person gets (/api/scheduler/team): job editors are Branch
+      // Managers, Hotline Staff and Service Coordinators are Support, everyone else works in the field.
       try {
         const { user: pu } = await portalFetch('/api/auth/login', { method: 'POST', body: { email, password } });
         if (!hasSchedulerAccess(pu)) {
@@ -65,9 +65,22 @@ export const AuthProvider = ({ children }) => {
           portalFetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
           return { success: false, message: 'This app is for the Support Scheduler team. Ask your Scheduler admin for access.' };
         }
+        let me = null;
+        try {
+          ({ me } = await portalFetch('/api/scheduler/team'));
+        } catch (e) {
+          if (e.data?.noAccess) {
+            portalFetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
+            return { success: false, message: e.message };
+          }
+          if (e.sessionEnded) throw e;
+          // A portal without /team yet (older deploy): the field view, as before.
+        }
+        const appRole = ['support', 'branch_manager', 'fse'].includes(me?.appRole) ? me.appRole : 'fse';
+        const roleLabel = appRole === 'support' && me?.hotline ? 'Hotline Support' : roleLabelOf(pu);
         const uid = pu?.email || email;
-        setUser({ uid, email: uid, name: pu?.fullName || uid, role: 'fse', roleLabel: roleLabelOf(pu), ...(overrides[uid] || {}) });
-        setUserRole('fse');
+        setUser({ uid, email: uid, name: pu?.fullName || uid, role: appRole, roleLabel, staffId: me?.staffId || null, ...(overrides[uid] || {}) });
+        setUserRole(appRole);
         setSessionNotice('');
         return { success: true };
       } catch (e) {

@@ -40,10 +40,10 @@ export async function portalFetch(path, { method = 'GET', body } = {}) {
   return data;
 }
 
-// Scheduler job status <-> app ticket status. The app has no "Cancelled", so a cancelled job shows as closed.
+// Scheduler job status <-> app ticket status (labels in portal mode: see ticketUtils).
 export const STATUS_FROM_PORTAL = {
   pending: 'ASSIGNED_FSE', noupdate: 'ASSIGNED_FSE', ongoing: 'ONSITE',
-  fail: 'SERVICE_PENDING', success: 'CLOSED', cancel: 'CLOSED',
+  fail: 'SERVICE_PENDING', success: 'CLOSED', cancel: 'CANCELLED',
 };
 export const STATUS_TO_PORTAL = {
   ASSIGNED_FSE: 'pending', ONSITE: 'ongoing', SERVICE_PENDING: 'fail', CLOSED: 'success',
@@ -78,16 +78,25 @@ const JOB_TYPES = {
   installation: 'Installation', onsite: 'Onsite', hotline: 'Phone Support', remote: 'Remote Support', others: 'Others',
 };
 
-// A Scheduler job (GET /api/scheduler/my-jobs) as an app ticket. Every job returned is the signed-in FSE's.
-export function ticketFromJob(j, user) {
+export const JOB_TYPE_LABELS = JOB_TYPES;
+
+// A Scheduler job as an app ticket. `owner` is the signed-in FSE for their own jobs (/my-jobs);
+// null for the Support and Branch Manager lists (/team), where each job names its employee.
+export function ticketFromJob(j, owner) {
   const status = STATUS_FROM_PORTAL[j.status] || 'ASSIGNED_FSE';
   return {
     id: j.id,
     ticketNo: j.jt_no ? `NetSuite# ${j.jt_no}` : 'No NetSuite #',
     jtNo: j.jt_no || '',
     clientName: j.customer || 'No customer name',
+    customer: j.customer || '',
     clientAddress: j.location || '',
     branch: j.branch_name || '',
+    branchId: j.branch_id || '',
+    jobType: j.type,
+    staffId: j.staff_id || '',
+    endDate: j.end_date || '',
+    channel: JOB_TYPES[j.type] || 'Support Scheduler',
     concernType: j.type === 'others' && j.type_other ? j.type_other : (JOB_TYPES[j.type] || j.type),
     // shortcut: the concern lives in the NetSuite case messages, not on the job; show them once the portal serves them
     concern: j.status_note || '',
@@ -96,8 +105,8 @@ export function ticketFromJob(j, user) {
     status,
     pendingReason: status === 'SERVICE_PENDING' ? j.status_note || '' : undefined,
     scheduledDate: j.end_date ? `${j.date} to ${j.end_date}` : j.date,
-    assignedFSE: user.uid,
-    assignedFSEName: user.name,
+    assignedFSE: owner ? owner.uid : j.staff_id || null,
+    assignedFSEName: owner ? owner.name : j.staff_name || '',
     createdByName: j.created_by_name || '',
     createdAt: j.created_at ? new Date(j.created_at) : new Date(),
     updatedAt: j.updated_at ? new Date(j.updated_at) : new Date(),

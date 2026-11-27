@@ -1,7 +1,16 @@
 // Per-role configuration for the tabbed UI.
 // Keeps Home/Tickets/Notifications wiring consistent across Support, BM, FSE.
+import { PORTAL_URL } from '../../utils/portal';
+
+// Connected to the portal, tickets carry the Scheduler's statuses.
+const PORTAL_FILTERS = ['ALL', 'ASSIGNED_FSE', 'ONSITE', 'SERVICE_PENDING', 'CLOSED', 'CANCELLED'];
 
 export const getRoleConfig = (role, colors) => {
+  const cfg = roleConfig(role, colors);
+  return PORTAL_URL ? { ...cfg, statusFilters: PORTAL_FILTERS } : cfg;
+};
+
+const roleConfig = (role, colors) => {
   switch (role) {
     case 'support':
       return {

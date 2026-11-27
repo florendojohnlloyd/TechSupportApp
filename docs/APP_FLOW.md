@@ -66,20 +66,35 @@ Defined in `src/utils/ticketUtils.js`.
 
 ## Portal mode
 
-With `EXPO_PUBLIC_PORTAL_URL` set, people sign in with their portal account and My Jobs comes from the portal's Support Scheduler. Scheduling, approving and assigning stay in the portal.
+With `EXPO_PUBLIC_PORTAL_URL` set, people sign in with their portal account and the app follows the portal's Support Scheduler (option A, decided 2026-11-27). Every ticket is a Scheduler job with an employee, as the Scheduler's ticket form requires.
 
-| Who signs in | What the app does |
-|---|---|
-| Anyone with Scheduler access (FSE, Service Manager, BSM, Coordinator, Programmer, Super Admin) | Field view of **their own jobs** (where they are the employee or a companion). The home screen shows their role from the portal, e.g. "Senior FSE" |
+```
+Support takes the call ─► Phone Support ticket (assigned to them, from the NetSuite case)
+        │
+        ├─ solved on the call ─────────────► Successful
+        └─ needs a visit ─► Proceed to Onsite (note why)
+                                   │
+              Branch Manager ──────┴─► Onsite ticket for an FSE + date (same NetSuite #) ─► Pending
+                                                                                              │
+              FSE: Start ─► Ongoing ─► Done ─► Successful   or   Pending reason ─► Proceed to Onsite
+```
+
+| Who signs in (from the portal) | App screens | Can do |
+|---|---|---|
+| **Job editors** (Service Manager, BSM, Branch, Scheduler admin; programmers, super admins) | Branch Manager | Tickets of their branches; open an Onsite ticket for a call marked Proceed to Onsite; move or reassign a Pending ticket (who is free / busy / on leave shown). A multi-day Installation is moved on the Schedule page |
+| **Hotline Staff (☎) and Service Coordinators** | Support | Every branch's tickets; new Phone / Remote Support ticket from a NetSuite case (assigned to themself); on their own ticket: Solved → Successful, or Needs onsite visit |
+| **Everyone else with Scheduler access** (Senior / Junior FSE, Trainee, Employee) | FSE | Their own jobs (main employee or companion): Start, Done, Pending with reason |
 | Not on the Scheduler's staff list (matched by name) | Empty My Jobs with "Your name is not on the Scheduler's staff list…" |
 | No Scheduler access (e.g. another department) | **Not let in**: the login screen says "This app is for the Support Scheduler team. Ask your Scheduler admin for access." and the portal session is closed. If an old login token still lets them in, the portal refuses My Jobs: "You don't have access to the Support Scheduler…" |
 
-| Scheduler status | Shown in the app as | App sends back |
-|---|---|---|
-| Pending, No update | Assigned to FSE | `pending` |
-| Ongoing | Onsite | `ongoing` (on Start) |
-| Proceed to Onsite | Pending (the note is the reason) | `fail` + note |
-| Successful | Closed | `success` (on Done) |
-| Cancelled | Closed | — |
+In portal mode the app shows the Scheduler's own status words and colours:
+
+| Scheduler status | App status (code) | Shown as | App sends back |
+|---|---|---|---|
+| Pending, No update | `ASSIGNED_FSE` | Pending (red) | `pending` |
+| Ongoing | `ONSITE` | Ongoing (yellow) | `ongoing` (on Start) |
+| Proceed to Onsite | `SERVICE_PENDING` | Proceed to Onsite (orange), the note is the reason | `fail` + note |
+| Successful | `CLOSED` | Successful (green) | `success` (on Done / Solved) |
+| Cancelled | `CANCELLED` | Cancelled (gray) | — |
 
 GPS, findings, the service fee, the report and the signature stay on the phone for now. Details and open decisions: [NETSUITE_INTEGRATION_PLAN.md](../NETSUITE_INTEGRATION_PLAN.md).

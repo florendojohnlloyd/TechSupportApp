@@ -132,9 +132,11 @@ const INITIAL_TICKETS = [
 ];
 
 export const TicketProvider = ({ children }) => {
-  const { user } = useAuth();
+  const { user, userRole } = useAuth();
   const [tickets, setTickets] = useState(PORTAL_URL ? [] : INITIAL_TICKETS);
   const [portalNotice, setPortalNotice] = useState('');
+  // Support and Branch Manager (portal mode): the people, branches and all jobs (leave included, for who is free).
+  const [team, setTeam] = useState({ staff: [], branches: [], jobs: [], me: null });
 
   // Status changes the portal has not accepted yet (no signal, session ended), kept on the phone
   // per FSE and job (latest wins) and sent again before the jobs load.
@@ -159,16 +161,25 @@ export const TicketProvider = ({ children }) => {
     await writePending(pending);
   };
 
-  // shortcut: no push when a manager assigns a job; FSEs pull down to refresh until push notifications are added
+  const NOT_ON_STAFF = "Your name is not on the Scheduler's staff list, so no jobs can be shown. Ask your Service Manager to add you.";
+
+  // shortcut: no push when a manager assigns a job; people pull down to refresh until push notifications are added
   const loadJobs = async () => {
     try {
       await flushPending();
-      const { jobs, staffId } = await portalFetch('/api/scheduler/my-jobs');
-      setTickets((jobs || []).map(j => ticketFromJob(j, user)));
-      setPortalNotice(staffId ? '' : "Your name is not on the Scheduler's staff list, so no jobs can be shown. Ask your Service Manager to add you.");
+      if (userRole === 'fse') {
+        const { jobs, staffId } = await portalFetch('/api/scheduler/my-jobs');
+        setTickets((jobs || []).map(j => ticketFromJob(j, user)));
+        setPortalNotice(staffId ? '' : NOT_ON_STAFF);
+      } else {
+        const data = await portalFetch('/api/scheduler/team');
+        setTeam({ staff: data.staff || [], branches: data.branches || [], jobs: data.jobs || [], me: data.me || null });
+        setTickets((data.jobs || []).filter(j => j.type !== 'leave' && j.type !== 'absent').map(j => ticketFromJob(j, null)));
+        setPortalNotice(userRole === 'support' && !data.me?.staffId ? NOT_ON_STAFF : '');
+      }
     } catch (e) {
       if (e.data?.noAccess) { setTickets([]); setPortalNotice(e.message); return; }
-      if (!e.sessionEnded) Alert.alert('Could not load your jobs', e.message);
+      if (!e.sessionEnded) Alert.alert('Could not load the tickets', e.message);
     }
   };
 
@@ -176,7 +187,18 @@ export const TicketProvider = ({ children }) => {
     if (!PORTAL_URL) return;
     if (!user) { setTickets([]); return; }
     loadJobs();
-  }, [user?.uid]);
+  }, [user?.uid, userRole]);
+
+  // Support and Branch Manager actions on the portal Scheduler (/api/scheduler/team). They throw the
+  // portal's message so the screen can show it, and reload the list on success.
+  const sendTeam = async (method, body) => {
+    const result = await portalFetch('/api/scheduler/team', { method, body });
+    await loadJobs();
+    return result;
+  };
+  const createTicket = (body) => sendTeam('POST', body);
+  const assignTicket = (id, staffId, date) => sendTeam('PATCH', { id, staff_id: staffId, date });
+  const lookupCase = async (caseNo) => (await portalFetch(`/api/scheduler/team?case=${encodeURIComponent(caseNo)}`)).case;
 
   const addTicket = (ticketData) => {
     const newTicket = {
@@ -250,7 +272,7 @@ export const TicketProvider = ({ children }) => {
   const getTicketsByFSE = (fseUid) => tickets.filter(t => t.assignedFSE === fseUid);
 
   return (
-    <TicketContext.Provider value={{ tickets, addTicket, updateTicket, getTicket, getTicketsByFSE, addPartsRequest, addBudgetRequest, refreshJobs: PORTAL_URL ? loadJobs : null, portalNotice }}>
+    <TicketContext.Provider value={{ tickets, addTicket, updateTicket, getTicket, getTicketsByFSE, addPartsRequest, addBudgetRequest, refreshJobs: PORTAL_URL ? loadJobs : null, portalNotice, team, createTicket, assignTicket, lookupCase }}>
       {children}
     </TicketContext.Provider>
   );

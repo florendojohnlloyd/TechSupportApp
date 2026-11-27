@@ -9,7 +9,7 @@ import * as Location from 'expo-location';
 import { useAuth } from '../../context/AuthContext';
 import { useTickets } from '../../context/TicketContext';
 import { useTheme } from '../../context/ThemeContext';
-import { getStatusColor, getStatusBg, getStatusLabel } from '../../utils/ticketUtils';
+import { getStatusColor, getStatusBg, getStatusLabel, isDone } from '../../utils/ticketUtils';
 import { AnimatedCard, PressableScale, ConfirmModal, SuccessModal } from '../../components/Animated';
 import PartsRequestSheet from '../../components/PartsRequestSheet';
 import BudgetRequestSheet from '../../components/BudgetRequestSheet';
@@ -192,7 +192,7 @@ export default function FSETicketDetailScreen({ route, navigation }) {
   const isAssigned = ticket.status === 'ASSIGNED_FSE';
   const isOnsite = ticket.status === 'ONSITE';
   const isPending = ticket.status === 'SERVICE_PENDING';
-  const isClosed = ticket.status === 'CLOSED';
+  const isClosed = isDone(ticket.status);
   const canRequest = isOnsite || isPending;
 
   // ─── Service phase (drives sequential buttons) ───────────────

@@ -6,6 +6,7 @@ import { useTickets } from '../../context/TicketContext';
 import { useTheme } from '../../context/ThemeContext';
 import { AnimatedCard, PressableScale, FadeIn, HamburgerIcon } from '../../components/Animated';
 import JobDetailSheet from '../../components/JobDetailSheet';
+import { dayOf, isDone } from '../../utils/ticketUtils';
 
 const DUTY = {
   on_duty: { label: 'On Duty', color: '#10B981' },
@@ -16,22 +17,9 @@ const DUTY_ORDER = ['on_duty', 'on_break', 'off_duty'];
 
 // Map ticket status -> mock's schedule buckets
 const bucketOf = (s) => {
-  if (s === 'CLOSED') return 'done';
+  if (isDone(s)) return 'done';
   if (s === 'ONSITE' || s === 'SERVICE_PENDING') return 'active';
   return 'upcoming';
-};
-// The day the job is scheduled. Scheduler jobs have a date but no time.
-const dayOf = (t) => {
-  const first = (t.scheduledDate || '').split(' to ')[0];
-  if (/^\d{4}-\d{2}-\d{2}$/.test(first)) {
-    const d = new Date(`${first}T00:00:00`);
-    return d.toDateString() === new Date().toDateString()
-      ? 'Today'
-      : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-  }
-  // Demo dates like "September 16, 2026": the phone's JS engine can't parse them, so read month and day.
-  const m = first.match(/^([A-Za-z]{3})[a-z]*\.? (\d{1,2})/);
-  return m ? `${m[1]} ${m[2]}` : '—';
 };
 
 export default function FSEHomeScreen({ navigation }) {
