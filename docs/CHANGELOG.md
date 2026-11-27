@@ -4,6 +4,7 @@ Newest first. Add a line with every change to the app (and to the portal pieces 
 
 ## 2026-11-27
 
+- **Day strip on the Support and Branch Manager home (portal mode):** a row of days (All, …, Nov 26, Today) above the filters; tap a day to see that day's clients, with the count per day. Opens on Today when there is work today. A multi-day Installation shows on every day it covers and its card reads "Nov 25–28". Hidden in demo mode (demo tickets have no dates).
 - **Staging test data copied** (10:10): 20 branches, 135 staff, 118 jobs (from 2026-09-28), Scheduler access for 140 people; clients masked. Run during office hours with the user's go (production read took 4.6 s, read-only). Testers can sign in to staging with their portal account now.
 - **NetSuite case status (portal mode):** each ticket shows its NetSuite case status under the NetSuite # on the detail screen ("NetSuite: Onsite Support · Service Done", or "🔒 Closed in NetSuite"), and a 🔒 on the list cards when the case is closed in NetSuite. Read through the portal (`/api/scheduler/netsuite-cases?status=`, the same call the web Scheduler makes; no portal change). If the portal can't reach NetSuite, tickets show without it.
 - **Decision:** the app does not connect to NetSuite directly; everything goes through the portal (tokens stay on the server, the portal's permissions apply, one writer). Recorded in `NETSUITE_INTEGRATION_PLAN.md`.

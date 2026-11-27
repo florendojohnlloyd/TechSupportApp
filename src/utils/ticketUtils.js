@@ -92,14 +92,29 @@ export const nsLabel = (t) => {
   return `NetSuite: ${status}${ns.serviceStatus ? ` · ${ns.serviceStatus}` : ''}`;
 };
 
-/** The day a ticket is scheduled ("Today", "Sep 16"). Scheduler jobs have a date but no time. */
+/** A date as YYYY-MM-DD in the phone's own time zone. */
+export const isoDay = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+/** Every day a portal ticket covers (YYYY-MM-DD; several for a multi-day Installation, at most 31). Empty for demo dates. */
+export const daysOf = (t) => {
+  const [first, last] = (t.scheduledDate || '').split(' to ');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(first)) return [];
+  const end = /^\d{4}-\d{2}-\d{2}$/.test(last || '') ? last : first;
+  const out = [];
+  for (const d = new Date(`${first}T00:00:00`); isoDay(d) <= end && out.length < 31; d.setDate(d.getDate() + 1)) out.push(isoDay(d));
+  return out;
+};
+
+/** The day a ticket is scheduled ("Today", "Sep 16"), or its days for a multi-day Installation ("Nov 25–28"). Scheduler jobs have a date but no time. */
 export const dayOf = (t) => {
-  const first = (t.scheduledDate || '').split(' to ')[0];
+  const [first, last] = (t.scheduledDate || '').split(' to ');
   if (/^\d{4}-\d{2}-\d{2}$/.test(first)) {
-    const d = new Date(`${first}T00:00:00`);
-    return d.toDateString() === new Date().toDateString()
-      ? 'Today'
-      : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    const label = (iso) => new Date(`${iso}T00:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    if (/^\d{4}-\d{2}-\d{2}$/.test(last || '') && last !== first) {
+      const [a, b] = [label(first), label(last)];
+      return a.slice(0, 3) === b.slice(0, 3) ? `${a}–${b.slice(4)}` : `${a}–${b}`;
+    }
+    return first === isoDay(new Date()) ? 'Today' : label(first);
   }
   // Demo dates like "September 16, 2026": the phone's JS engine can't parse them, so read month and day.
   const m = first.match(/^([A-Za-z]{3})[a-z]*\.? (\d{1,2})/);
