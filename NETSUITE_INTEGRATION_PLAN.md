@@ -161,6 +161,15 @@ The app does **not** connect to NetSuite directly: a NetSuite token on every pho
 2. Must the app work offline?
 3. Push notifications: needed for the pilot or later?
 
+## Requests to the portal team (drafted 2026-11-27, to be sent by the app owner)
+
+| # | Request | Why |
+|---|---|---|
+| 1 | A longer session for sign-ins from the app (e.g. one work shift, 12 hours unused), instead of the 60-minute idle rule (`IDLE_TIMEOUT_MS`, `lib/session.ts`; `/api/auth/refresh`) | FSEs leave the phone unused for over an hour in the field and must sign in again. The app keeps the sign-in across restarts but cannot (and must not) get around the portal's idle rule |
+| 2 | Let an FSE read the NetSuite case messages of their own jobs (`netsuite-cases?messages=` is for job editors only) | The client's concern, contact person and phone are only in the messages |
+| 3 | Review the shared first-login default passwords the login route accepts for RDS-only accounts | The login is now used from phones |
+| 4 | Review `mobile-api` (my-jobs, team, clone script) as a pull request to `main` when the pilot is approved | Uploads to `main` go through a PR (rule of 2026-11-27) |
+
 ## Security notes for the portal team
 
 - `GET /api/scheduler/data` returns every branch's jobs to anyone with Scheduler access; the FSE "own tickets" filter runs in the browser. The new `my-jobs` route filters on the server.
