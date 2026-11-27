@@ -141,6 +141,8 @@ Built: portal `/api/scheduler/team` (branch `mobile-api`; on `sandbox`, deployed
 
 **Testing data:** testers use a copy of the production Scheduler on staging (`scripts/scheduler-sandbox-clone.mjs`): real branches, staff, dates, types, statuses, NetSuite # and machines from the last 60 days, with client names, addresses and contact details masked (the sandbox keeps no personal client data). Testers may edit, delete and add. It reads production only after 18:00 (Mon–Sat office hours are refused), and it also gives the Scheduler's people their Scheduler access on staging.
 
+**Copied 2026-11-27 10:10** (in office hours with `--force`, approved by the user: the production read is 5 small read-only queries and took 4.6 s): 20 branches, 135 staff, 118 jobs from 2026-09-28 on, Scheduler access for 140 people. Running it again overwrites testers' changes to the copied jobs, so run it only to reset the test data.
+
 ## NetSuite through the portal (decided 2026-11-27)
 
 The app does **not** connect to NetSuite directly: a NetSuite token on every phone could be pulled out of the app, it would skip the portal's permissions (e.g. only approved closers may Close Case), two writers could disagree, and every phone would count against NetSuite's API limits. NetSuite features come through the portal instead:
