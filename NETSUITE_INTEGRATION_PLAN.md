@@ -128,6 +128,15 @@ Holes found (from the test and the portal's session code). **1–5 fixed in the 
 | The web preview cannot sign in to the portal (browser blocks the cookie across sites) | Test on the emulator or a phone |
 | Support and Branch Manager screens remain | Used by the demo data only; remove once the pilot confirms the FSE-only app |
 
+## Decision 2026-11-27: all three roles use the app
+
+Management: **Support, Branch Manager and FSE all use the app** (not FSE only). The app's demo workflow (Pending Approval → In Assessment → Escalated → Assigned) does not exist in the portal Scheduler, so one of these is needed:
+
+- **A. The app follows the portal:** Support creates Scheduler jobs linked to a NetSuite #, the Branch Manager sees their branches' jobs and assigns FSE and date, the FSE works as now. Approval, Assessment and Escalate leave the app; the portal needs a few more endpoints.
+- **B. The portal grows the app's steps:** add approval, assessment and escalation to the Scheduler. Larger portal change; needs the portal team.
+
+Open: A or B; whether an approval step stays; which portal role is "Support"; what Support does in the app.
+
 ## Decisions still needed
 
 1. Who approves parts and budget requests (the old app design says budget needs manager approval)?
