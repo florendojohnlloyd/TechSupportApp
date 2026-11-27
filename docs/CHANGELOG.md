@@ -4,6 +4,8 @@ Newest first. Add a line with every change to the app (and to the portal pieces 
 
 ## 2026-11-27
 
+- **NetSuite case status (portal mode):** each ticket shows its NetSuite case status under the NetSuite # on the detail screen ("NetSuite: Onsite Support · Service Done", or "🔒 Closed in NetSuite"), and a 🔒 on the list cards when the case is closed in NetSuite. Read through the portal (`/api/scheduler/netsuite-cases?status=`, the same call the web Scheduler makes; no portal change). If the portal can't reach NetSuite, tickets show without it.
+- **Decision:** the app does not connect to NetSuite directly; everything goes through the portal (tokens stay on the server, the portal's permissions apply, one writer). Recorded in `NETSUITE_INTEGRATION_PLAN.md`.
 - **Option A built (portal mode):** after login the portal says which screens a person gets (`/api/scheduler/team`): job editors → Branch Manager, Hotline Staff and Service Coordinators → Support, everyone else → FSE.
   - **Support:** sees every branch's tickets; *New Ticket* starts from a NetSuite case number (Find fills client, address, machine, serial) and saves a Phone or Remote Support ticket assigned to themself, as Pending or straight to Successful ("Solved by phone"). On their own ticket: *Solved → Successful* or *Needs onsite visit* (Proceed to Onsite, note required).
   - **Branch Manager:** sees their branches' tickets; *Open onsite ticket for an FSE* on a call marked Proceed to Onsite (same NetSuite #, client and machine), *Move or reassign* a Pending ticket; the FSE list shows who is free, busy or on leave that day.

@@ -141,6 +141,18 @@ Built: portal `/api/scheduler/team` (branch `mobile-api`; on `sandbox`); app scr
 
 **Testing data:** testers use a copy of the production Scheduler on staging (`scripts/scheduler-sandbox-clone.mjs`): real branches, staff, dates, types, statuses, NetSuite # and machines from the last 60 days, with client names, addresses and contact details masked (the sandbox keeps no personal client data). Testers may edit, delete and add. It reads production only after 18:00 (Mon–Sat office hours are refused), and it also gives the Scheduler's people their Scheduler access on staging.
 
+## NetSuite through the portal (decided 2026-11-27)
+
+The app does **not** connect to NetSuite directly: a NetSuite token on every phone could be pulled out of the app, it would skip the portal's permissions (e.g. only approved closers may Close Case), two writers could disagree, and every phone would count against NetSuite's API limits. NetSuite features come through the portal instead:
+
+| # | Feature | Needs | Status |
+|---|---|---|---|
+| 1 | Case status on each ticket ("NetSuite: Onsite Support", 🔒 Closed) | Nothing: `netsuite-cases?status=` is open to everyone with Scheduler access | **Built** (app only) |
+| 2 | Client concern and contact from the case messages, for the FSE's own jobs | Portal team: `netsuite-cases?messages=` is for job editors only | Ask the portal team |
+| 3 | Close Case from the app, for approved closers | Nothing new: they already have a personal token in the portal | Later |
+| 4 | FSE findings and report written to the NetSuite case | NetSuite admin (write access) and the portal team | To discuss |
+| 5 | Service Status updated in NetSuite when the FSE finishes | NetSuite admin and the portal team; whether it should be automatic | To discuss |
+
 ## Decisions still needed
 
 1. Who approves parts and budget requests (the old app design says budget needs manager approval)?

@@ -9,7 +9,7 @@ import * as Location from 'expo-location';
 import { useAuth } from '../../context/AuthContext';
 import { useTickets } from '../../context/TicketContext';
 import { useTheme } from '../../context/ThemeContext';
-import { getStatusColor, getStatusBg, getStatusLabel, isDone } from '../../utils/ticketUtils';
+import { getStatusColor, getStatusBg, getStatusLabel, isDone, nsLabel } from '../../utils/ticketUtils';
 import { AnimatedCard, PressableScale, ConfirmModal, SuccessModal } from '../../components/Animated';
 import PartsRequestSheet from '../../components/PartsRequestSheet';
 import BudgetRequestSheet from '../../components/BudgetRequestSheet';
@@ -249,7 +249,7 @@ export default function FSETicketDetailScreen({ route, navigation }) {
           </Text>
         </View>
         <Text style={styles.headerClient}>{ticket.clientName}</Text>
-        <Text style={styles.headerTicketNo}>{ticket.ticketNo}</Text>
+        <Text style={styles.headerTicketNo}>{ticket.ticketNo}{nsLabel(ticket) ? `\n${nsLabel(ticket)}` : ''}</Text>
       </LinearGradient>
 
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>

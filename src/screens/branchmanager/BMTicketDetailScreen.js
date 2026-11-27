@@ -9,7 +9,7 @@ import DateTimePicker from '@react-native-community/datetimepicker';
 import { useAuth } from '../../context/AuthContext';
 import { useTickets } from '../../context/TicketContext';
 import { useTheme } from '../../context/ThemeContext';
-import { getStatusColor, getStatusLabel, isDone } from '../../utils/ticketUtils';
+import { getStatusColor, getStatusLabel, isDone, nsLabel } from '../../utils/ticketUtils';
 import { PORTAL_URL } from '../../utils/portal';
 import { AnimatedCard, PressableScale, ConfirmModal, SuccessModal } from '../../components/Animated';
 
@@ -182,7 +182,7 @@ export default function BMTicketDetailScreen({ route, navigation }) {
             </TouchableOpacity>
           </View>
         </View>
-        <Text style={styles.headerTicketNo}>{ticket.ticketNo}</Text>
+        <Text style={styles.headerTicketNo}>{ticket.ticketNo}{nsLabel(ticket) ? `\n${nsLabel(ticket)}` : ''}</Text>
         <Text style={styles.headerClient}>{ticket.clientName}</Text>
       </LinearGradient>
 

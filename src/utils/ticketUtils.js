@@ -83,6 +83,15 @@ export const getStatusBg = (status) => {
 /** Nothing left to do on the ticket. */
 export const isDone = (status) => status === 'CLOSED' || status === 'CANCELLED';
 
+/** The NetSuite case status as the web Scheduler words it: "NetSuite: Onsite Support · Service Done", or "🔒 Closed in NetSuite". Empty when unknown (demo mode). */
+export const nsLabel = (t) => {
+  const ns = t?.nsStatus;
+  if (!ns) return '';
+  if (ns.closed) return '🔒 Closed in NetSuite';
+  const status = (ns.status || '—').toLowerCase().replace(/\b\w/g, c => c.toUpperCase());
+  return `NetSuite: ${status}${ns.serviceStatus ? ` · ${ns.serviceStatus}` : ''}`;
+};
+
 /** The day a ticket is scheduled ("Today", "Sep 16"). Scheduler jobs have a date but no time. */
 export const dayOf = (t) => {
   const first = (t.scheduledDate || '').split(' to ')[0];

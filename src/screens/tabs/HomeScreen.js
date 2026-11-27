@@ -156,7 +156,7 @@ export default function HomeScreen({ navigation }) {
                     </View>
                     <Text style={styles.jobSub} numberOfLines={1}>{t.concern}</Text>
                     <View style={styles.jobFooter}>
-                      <Text style={styles.jobNo}>{t.ticketNo}</Text>
+                      <Text style={styles.jobNo}>{t.ticketNo}{t.nsStatus?.closed ? ' 🔒' : ''}</Text>
                       {t.assignedFSEName ? (
                         <Text style={styles.estText}>{t.assignedFSEName}</Text>
                       ) : t.scheduledDate ? (

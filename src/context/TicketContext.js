@@ -163,20 +163,38 @@ export const TicketProvider = ({ children }) => {
 
   const NOT_ON_STAFF = "Your name is not on the Scheduler's staff list, so no jobs can be shown. Ask your Service Manager to add you.";
 
+  // The NetSuite case status of each ticket, read through the portal like the web Scheduler does
+  // (open to everyone with Scheduler access). Loaded after the list so a slow NetSuite never holds it up.
+  // shortcut: the portal answers at most 600 case numbers per call; split the call if a list ever has more
+  const loadCaseStatuses = async (list) => {
+    const nos = [...new Set(list.map(t => t.jtNo.replace(/\D/g, '')).filter(Boolean))];
+    if (!nos.length) return;
+    try {
+      const { statuses = {} } = await portalFetch(`/api/scheduler/netsuite-cases?status=${nos.join(',')}`);
+      setTickets(prev => prev.map(t => {
+        const ns = statuses[t.jtNo.replace(/\D/g, '')];
+        return ns ? { ...t, nsStatus: ns } : t;
+      }));
+    } catch { /* NetSuite not set up on this portal, or not reachable: the tickets show without it */ }
+  };
+
   // shortcut: no push when a manager assigns a job; people pull down to refresh until push notifications are added
   const loadJobs = async () => {
     try {
       await flushPending();
+      let list;
       if (userRole === 'fse') {
         const { jobs, staffId } = await portalFetch('/api/scheduler/my-jobs');
-        setTickets((jobs || []).map(j => ticketFromJob(j, user)));
+        list = (jobs || []).map(j => ticketFromJob(j, user));
         setPortalNotice(staffId ? '' : NOT_ON_STAFF);
       } else {
         const data = await portalFetch('/api/scheduler/team');
         setTeam({ staff: data.staff || [], branches: data.branches || [], jobs: data.jobs || [], me: data.me || null });
-        setTickets((data.jobs || []).filter(j => j.type !== 'leave' && j.type !== 'absent').map(j => ticketFromJob(j, null)));
+        list = (data.jobs || []).filter(j => j.type !== 'leave' && j.type !== 'absent').map(j => ticketFromJob(j, null));
         setPortalNotice(userRole === 'support' && !data.me?.staffId ? NOT_ON_STAFF : '');
       }
+      setTickets(list);
+      loadCaseStatuses(list);
     } catch (e) {
       if (e.data?.noAccess) { setTickets([]); setPortalNotice(e.message); return; }
       if (!e.sessionEnded) Alert.alert('Could not load the tickets', e.message);

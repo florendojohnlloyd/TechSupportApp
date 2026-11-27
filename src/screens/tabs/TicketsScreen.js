@@ -45,7 +45,7 @@ export default function TicketsScreen({ navigation }) {
             </View>
             <View style={{ flex: 1 }}>
               <Text style={styles.clientName} numberOfLines={1}>{item.clientName}</Text>
-              <Text style={styles.ticketNo}>{item.ticketNo}</Text>
+              <Text style={styles.ticketNo}>{item.ticketNo}{item.nsStatus?.closed ? ' 🔒' : ''}</Text>
             </View>
             <View style={[styles.statusPill, { backgroundColor: getStatusBg(item.status) }]}>
               <View style={[styles.statusDot, { backgroundColor: getStatusColor(item.status) }]} />

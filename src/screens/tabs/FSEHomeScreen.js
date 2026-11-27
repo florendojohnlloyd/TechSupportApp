@@ -193,7 +193,7 @@ export default function FSEHomeScreen({ navigation }) {
                       </View>
                     ) : null}
                     <View style={styles.jobFooter}>
-                      <Text style={styles.jobNo}>{job.ticketNo}</Text>
+                      <Text style={styles.jobNo}>{job.ticketNo}{job.nsStatus?.closed ? ' 🔒' : ''}</Text>
                       {job.scheduledDate ? (
                         <Text style={styles.estText}>{job.scheduledDate}</Text>
                       ) : null}
