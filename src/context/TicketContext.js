@@ -132,7 +132,7 @@ const INITIAL_TICKETS = [
 ];
 
 export const TicketProvider = ({ children }) => {
-  const { user, userRole } = useAuth();
+  const { user, userRole, viewAs } = useAuth();
   const [tickets, setTickets] = useState(PORTAL_URL ? [] : INITIAL_TICKETS);
   const [portalNotice, setPortalNotice] = useState('');
   // Support and Branch Manager (portal mode): the people, branches and all jobs (leave included, for who is free).
@@ -183,15 +183,20 @@ export const TicketProvider = ({ children }) => {
     try {
       await flushPending();
       let list;
-      if (userRole === 'fse') {
+      if (userRole === 'fse' && !viewAs) {
         const { jobs, staffId } = await portalFetch('/api/scheduler/my-jobs');
         list = (jobs || []).map(j => ticketFromJob(j, user));
         setPortalNotice(staffId ? '' : NOT_ON_STAFF);
       } else {
+        // Viewing as someone also loads the manager's own list; an FSE's view keeps only their jobs
+        // (main employee or companion), the way /my-jobs picks them.
         const data = await portalFetch('/api/scheduler/team');
         setTeam({ staff: data.staff || [], branches: data.branches || [], jobs: data.jobs || [], me: data.me || null });
-        list = (data.jobs || []).filter(j => j.type !== 'leave' && j.type !== 'absent').map(j => ticketFromJob(j, null));
-        setPortalNotice(userRole === 'support' && !data.me?.staffId ? NOT_ON_STAFF : '');
+        let jobs = (data.jobs || []).filter(j => j.type !== 'leave' && j.type !== 'absent');
+        const asFse = viewAs?.role === 'fse';
+        if (asFse) jobs = jobs.filter(j => j.staff_id === viewAs.staffId || (j.extra_staff_ids || []).includes(viewAs.staffId));
+        list = jobs.map(j => ticketFromJob(j, asFse ? user : null));
+        setPortalNotice(userRole === 'support' && !viewAs && !data.me?.staffId ? NOT_ON_STAFF : '');
       }
       setTickets(list);
       loadCaseStatuses(list);
@@ -205,11 +210,14 @@ export const TicketProvider = ({ children }) => {
     if (!PORTAL_URL) return;
     if (!user) { setTickets([]); return; }
     loadJobs();
-  }, [user?.uid, userRole]);
+  }, [user?.uid, userRole, viewAs?.staffId]);
+
+  const viewOnlyMessage = () => `You are viewing ${viewAs.name}'s screens, so nothing is saved. Tap Exit on the bar at the bottom to work as yourself.`;
 
   // Support and Branch Manager actions on the portal Scheduler (/api/scheduler/team). They throw the
   // portal's message so the screen can show it, and reload the list on success.
   const sendTeam = async (method, body) => {
+    if (viewAs) throw new Error(viewOnlyMessage());
     const result = await portalFetch('/api/scheduler/team', { method, body });
     await loadJobs();
     return result;
@@ -233,6 +241,7 @@ export const TicketProvider = ({ children }) => {
   };
 
   const updateTicket = (ticketId, updates, historyEntry) => {
+    if (viewAs) { Alert.alert('View only', viewOnlyMessage()); return; }
     const portalStatus = STATUS_TO_PORTAL[updates.status];
     if (PORTAL_URL && portalStatus && updates.status !== getTicket(ticketId)?.status) {
       const save = { id: ticketId, status: portalStatus, status_note: updates.pendingReason };
@@ -264,6 +273,7 @@ export const TicketProvider = ({ children }) => {
   };
 
   const addPartsRequest = (ticketId, partsRequest) => {
+    if (viewAs) { Alert.alert('View only', viewOnlyMessage()); return; }
     setTickets(prev => prev.map(t => {
       if (t.id !== ticketId) return t;
       return {
@@ -275,6 +285,7 @@ export const TicketProvider = ({ children }) => {
   };
 
   const addBudgetRequest = (ticketId, budgetRequest) => {
+    if (viewAs) { Alert.alert('View only', viewOnlyMessage()); return; }
     setTickets(prev => prev.map(t => {
       if (t.id !== ticketId) return t;
       return {

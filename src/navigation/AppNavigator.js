@@ -10,6 +10,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { ConfirmModal, HamburgerIcon } from '../components/Animated';
+import { ViewAsPicker, ViewAsBar } from '../components/ViewAs';
 
 import LoginScreen from '../screens/auth/LoginScreen';
 
@@ -88,8 +89,9 @@ const DRAWER_ICONS = {
 function CustomDrawer(props) {
   const { state, navigation } = props;
   const { colors } = useTheme();
-  const { user, userRole, logout } = useAuth();
+  const { user, realUser, userRole, logout, canViewAs, viewAs, stopViewAs } = useAuth();
   const insets = useSafeAreaInsets();
+  const [pickerOpen, setPickerOpen] = useState(false);
 
   const isFSE = userRole === 'fse';
   const accent = userRole === 'branch_manager' ? colors.manager : isFSE ? colors.fse : colors.support;
@@ -144,8 +146,20 @@ function CustomDrawer(props) {
               </TouchableOpacity>
             );
           })}
+          {/* Managers and programmers: see the app as one of their people */}
+          {canViewAs && (
+            <TouchableOpacity
+              style={dstyles.item}
+              onPress={() => (viewAs ? (stopViewAs(), navigation.closeDrawer()) : setPickerOpen(true))}
+              activeOpacity={0.75}
+            >
+              <Ionicons name={viewAs ? 'eye-off-outline' : 'eye-outline'} size={20} color={textMuted} />
+              <Text style={[dstyles.itemLabel, { color: textMain }]}>{viewAs ? 'Exit View as' : 'View as…'}</Text>
+            </TouchableOpacity>
+          )}
         </View>
       </DrawerContentScrollView>
+      <ViewAsPicker visible={pickerOpen} onClose={() => setPickerOpen(false)} onPicked={() => navigation.closeDrawer()} />
 
       {/* Logout footer */}
       <TouchableOpacity style={[dstyles.logout, { borderTopColor: border, marginBottom: insets.bottom || 12 }]} onPress={confirmLogout} activeOpacity={0.8}>
@@ -156,7 +170,7 @@ function CustomDrawer(props) {
       <ConfirmModal
         visible={logoutVisible}
         title="Log Out"
-        message={`Sign out of ${user?.name}'s account?`}
+        message={`Sign out of ${realUser?.name}'s account?`}
         confirmLabel="Log Out"
         cancelLabel="Cancel"
         variant="danger"
@@ -223,15 +237,18 @@ export default function AppNavigator() {
   };
 
   return (
-    <NavigationContainer theme={navTheme}>
-      <Stack.Navigator screenOptions={{ headerShown: false }}>
-        {!user ? (
-          <Stack.Screen name="Login" component={LoginScreen} />
-        ) : (
-          <Stack.Screen name="Main" component={RoleDrawer} />
-        )}
-      </Stack.Navigator>
-    </NavigationContainer>
+    <View style={{ flex: 1 }}>
+      <NavigationContainer theme={navTheme}>
+        <Stack.Navigator screenOptions={{ headerShown: false }}>
+          {!user ? (
+            <Stack.Screen name="Login" component={LoginScreen} />
+          ) : (
+            <Stack.Screen name="Main" component={RoleDrawer} />
+          )}
+        </Stack.Navigator>
+      </NavigationContainer>
+      <ViewAsBar />
+    </View>
   );
 }
 

@@ -97,6 +97,8 @@ In portal mode the app shows the Scheduler's own status words and colours:
 | Successful | `CLOSED` | Successful (green) | `success` (on Done / Solved) |
 | Cancelled | `CANCELLED` | Cancelled (gray) | — |
 
+**View as** (Branch Manager screens only): menu › *View as…* shows the app as one of your people see it (Hotline Staff and Service Coordinators get the Support screens, the field roles the FSE screens with their own jobs). View only: nothing can be saved; *Exit* on the bottom bar or in the menu returns to your own screens. Managers and BSMs are not listed.
+
 The Support and Branch Manager home has a **day strip** (All, past days, Today): tap a day to see that day's clients; it opens on Today. A multi-day Installation counts on each day it covers.
 
 Each ticket also shows its **NetSuite case status**, read through the portal like the web Scheduler does: under the NetSuite # on the detail screen ("NetSuite: Onsite Support · Service Done", or "🔒 Closed in NetSuite"), and a 🔒 on the list cards when the case is closed. A Pending ticket with a 🔒 means the case was already closed in NetSuite: check with Support before going.

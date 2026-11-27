@@ -21,10 +21,14 @@ export const AuthProvider = ({ children }) => {
   const [overrides, setOverrides] = useState({});
   const [dutyStatus, setDutyStatus] = useState('on_duty'); // on_duty | on_break | off_duty
   const [sessionNotice, setSessionNotice] = useState('');
+  // "View as" (portal mode, Branch Managers and programmers): { staffId, name, role, roleLabel } of the
+  // person whose screens are shown. View only: TicketContext refuses every change while it is set.
+  const [viewAs, setViewAs] = useState(null);
 
   // The portal ended the session (over an hour unused, or access changed): back to the login screen.
   useEffect(() => {
     setSessionEndedHandler(() => {
+      setViewAs(null);
       setUser(null);
       setUserRole(null);
       setSessionNotice('Your session ended. Please sign in again.');
@@ -105,13 +109,22 @@ export const AuthProvider = ({ children }) => {
 
   const logout = () => {
     if (PORTAL_URL) portalFetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
+    setViewAs(null);
     setUser(null);
     setUserRole(null);
   };
 
+  const canViewAs = !!PORTAL_URL && userRole === 'branch_manager';
+  const startViewAs = (person) => { if (canViewAs) setViewAs(person); };
+  const stopViewAs = () => setViewAs(null);
+  // While viewing as someone, every screen gets that person's name, role and jobs.
+  const shownUser = user && viewAs
+    ? { ...user, name: viewAs.name, role: viewAs.role, roleLabel: viewAs.roleLabel, staffId: viewAs.staffId }
+    : user;
+
   // Update editable profile fields (name, email, phone) and persist per-uid
   const updateProfile = async (updates) => {
-    if (!user) return;
+    if (!user || viewAs) return;
     const next = { ...user, ...updates };
     setUser(next);
     const nextOverrides = {
@@ -127,7 +140,11 @@ export const AuthProvider = ({ children }) => {
   };
 
   return (
-    <AuthContext.Provider value={{ user, userRole, loading, login, logout, updateProfile, dutyStatus, updateDutyStatus, sessionNotice }}>
+    <AuthContext.Provider value={{
+      user: shownUser, userRole: viewAs ? viewAs.role : userRole, realUser: user,
+      viewAs, canViewAs, startViewAs, stopViewAs,
+      loading, login, logout, updateProfile, dutyStatus, updateDutyStatus, sessionNotice,
+    }}>
       {children}
     </AuthContext.Provider>
   );
