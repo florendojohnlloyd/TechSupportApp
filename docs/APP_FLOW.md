@@ -97,7 +97,7 @@ In portal mode the app shows the Scheduler's own status words and colours:
 | Successful | `CLOSED` | Successful (green) | `success` (on Done / Solved) |
 | Cancelled | `CANCELLED` | Cancelled (gray) | — |
 
-**View as** (Branch Manager screens only): menu › *View as…* shows the app as one of your people see it (Hotline Staff and Service Coordinators get the Support screens, the field roles the FSE screens with their own jobs). View only: nothing can be saved; *Exit* on the bottom bar or in the menu returns to your own screens. Managers and BSMs are not listed.
+**View as** (Branch Manager screens only): Profile › *View as…* shows the app as one of your people see it (Hotline Staff and Service Coordinators get the Support screens, the field roles the FSE screens with their own jobs). View only: nothing can be saved; *Exit* on the dark strip above the tabs, or Profile › *Exit View as*, returns to your own screens. Managers and BSMs are not listed.
 
 The Support and Branch Manager home has a **day strip** (All, past days, Today): tap a day to see that day's clients; it opens on Today. A multi-day Installation counts on each day it covers.
 

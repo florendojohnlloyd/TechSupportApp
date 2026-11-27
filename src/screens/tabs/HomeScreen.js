@@ -5,7 +5,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useTickets } from '../../context/TicketContext';
 import { useTheme } from '../../context/ThemeContext';
 import { getStatusColor, getStatusLabel, isDone, dayOf, isoDay, daysOf } from '../../utils/ticketUtils';
-import { AnimatedCard, PressableScale, FadeIn, HamburgerIcon } from '../../components/Animated';
+import { AnimatedCard, PressableScale, FadeIn } from '../../components/Animated';
 import { getRoleConfig } from './roleConfig';
 import { PORTAL_URL } from '../../utils/portal';
 
@@ -91,12 +91,6 @@ export default function HomeScreen({ navigation }) {
       {/* Brand top bar */}
       <View style={styles.brandBar}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          <HamburgerIcon
-            open={false}
-            color={colors.text}
-            size={26}
-            onPress={() => navigation.openDrawer?.()}
-          />
           <Image
             source={require('../../../assets/es-red-black.png')}
             style={{ width: 44, height: 44 }}

@@ -4,7 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../context/AuthContext';
 import { useTickets } from '../../context/TicketContext';
 import { useTheme } from '../../context/ThemeContext';
-import { AnimatedCard, PressableScale, FadeIn, HamburgerIcon } from '../../components/Animated';
+import { AnimatedCard, PressableScale, FadeIn } from '../../components/Animated';
 import JobDetailSheet from '../../components/JobDetailSheet';
 import { dayOf, isDone } from '../../utils/ticketUtils';
 
@@ -78,12 +78,6 @@ export default function FSEHomeScreen({ navigation }) {
       {/* Brand top bar */}
       <View style={styles.brandBar}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          <HamburgerIcon
-            open={false}
-            color={colors.text}
-            size={26}
-            onPress={() => navigation.openDrawer?.()}
-          />
           <Image
             source={require('../../../assets/es-red-black.png')}
             style={{ width: 44, height: 44 }}

@@ -51,7 +51,7 @@ src/
   components/    Sheets and modals: JobDetailSheet, ServiceSummarySheet (report + e-signature),
                  SignaturePad, PartsRequestSheet, BudgetRequestSheet, ServiceFee/Findings modals
   context/       AuthContext (login), TicketContext (tickets: demo data or the portal), ThemeContext
-  navigation/    AppNavigator: login, then a drawer per role (Home, Tickets or Routes, Notifications (demo mode only), Profile)
+  navigation/    AppNavigator: login, then bottom tabs per role (Home, Tickets or Routes, Notifications (demo mode only), Profile)
   screens/
     auth/          Splash, Login
     support/       Create Ticket, Ticket Detail
@@ -74,4 +74,4 @@ scripts/         Icon and logo generation
 
 ## Tech stack
 
-Expo SDK 57, React Native 0.86, React Navigation (stack + drawer), Context API, expo-location (GPS), expo-print and expo-sharing (service report PDF), AsyncStorage (profile, duty status, theme).
+Expo SDK 57, React Native 0.86, React Navigation (stack + bottom tabs), Context API, expo-location (GPS), expo-print and expo-sharing (service report PDF), AsyncStorage (profile, duty status, theme).

@@ -27,9 +27,6 @@ export default function RoutesScreen({ navigation }) {
     <View style={styles.container}>
       <View style={styles.header}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 4 }}>
-          <TouchableOpacity onPress={() => navigation?.openDrawer()} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
-            <Ionicons name="menu" size={26} color={colors.text} />
-          </TouchableOpacity>
           <Text style={styles.title}>Route Plan</Text>
         </View>
         <Text style={styles.sub}>{jobs.length} open {jobs.length === 1 ? 'job' : 'jobs'}</Text>

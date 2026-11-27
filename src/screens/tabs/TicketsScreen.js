@@ -141,9 +141,6 @@ export default function TicketsScreen({ navigation }) {
   return (
     <View style={styles.container}>
       <LinearGradient colors={cfg.gradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.header}>
-        <TouchableOpacity onPress={() => navigation?.openDrawer()} style={styles.menuBtn} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
-          <Ionicons name="menu" size={24} color="#fff" />
-        </TouchableOpacity>
         <Text style={styles.headerTitle}>{cfg.scope === 'mine' ? 'My Jobs' : 'Tickets'}</Text>
         <Text style={styles.headerSub}>{cfg.portal}</Text>
       </LinearGradient>
@@ -169,7 +166,6 @@ export default function TicketsScreen({ navigation }) {
 const makeStyles = (colors, spacing, radius, shadow, accent) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
   header: { paddingTop: 54, paddingHorizontal: spacing.xl, paddingBottom: spacing.lg, borderBottomLeftRadius: radius.xl, borderBottomRightRadius: radius.xl },
-  menuBtn: { marginBottom: spacing.md },
   headerTitle: { fontSize: 22, fontWeight: '800', color: '#fff' },
   headerSub: { fontSize: 13, color: 'rgba(255,255,255,0.75)', marginTop: 2 },
   listContent: { padding: spacing.lg, paddingBottom: 30 },

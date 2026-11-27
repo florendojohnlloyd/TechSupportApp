@@ -4,6 +4,7 @@ Newest first. Add a line with every change to the app (and to the portal pieces 
 
 ## 2026-11-27
 
+- **Bottom tabs instead of the side menu** (like Instagram or TikTok): Home, Tickets (Routes for FSEs) and Profile sit at the bottom of every screen; the ☰ buttons are gone. *View as…* moved to Profile (Branch Managers), and its "Viewing as … · Exit" strip now sits just above the tabs. Sent to the test APK as an auto-update (no reinstall). Metro now ignores Android build folders (`metro.config.js`): after an APK build their ~35,000 files hung the dev server.
 - **Auto-update for the test APK:** the app is now the Expo project `@muckfaru/techsupportapp` (the owner's account; before: `jaloyflorendo`), with EAS Update on channel `main`. Phones get code changes on their own (on the next opening after the download); native changes still need a new APK. Steps in `docs/SETUP.md`. Checked on the emulator: the APK downloads an update on one opening and runs it on the next.
 - **Update without a portal address (caught before any tester had the APK):** the first test update (`01a21b8a…`) was published with `--environment`, which skips `.env`, so it had no portal address and would have opened demo data. Fixed 13:47 by storing `EXPO_PUBLIC_PORTAL_URL` (staging) in the Expo project's *preview* environment and publishing again (`01a21b8b…`, checked: has the address). Phones take the newest update, so the first one is never used.
 - **Profile › About** shows which version the phone runs (APK build time, or the date of the auto-update), for testers' reports.

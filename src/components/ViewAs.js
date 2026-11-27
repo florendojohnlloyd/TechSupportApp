@@ -85,13 +85,12 @@ export function ViewAsPicker({ visible, onClose, onPicked }) {
   );
 }
 
-/** Shown on every screen while viewing as someone, with the way back. */
+/** Shown above the bottom tabs on every screen while viewing as someone, with the way back. */
 export function ViewAsBar() {
   const { viewAs, stopViewAs } = useAuth();
-  const insets = useSafeAreaInsets();
   if (!viewAs) return null;
   return (
-    <View pointerEvents="box-none" style={[styles.barWrap, { bottom: (insets.bottom || 12) + 10 }]}>
+    <View style={styles.barWrap}>
       <View style={styles.bar}>
         <Ionicons name="eye-outline" size={16} color="#fff" />
         <Text style={styles.barText} numberOfLines={1}>Viewing as {viewAs.name} · view only</Text>
@@ -112,7 +111,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14, borderBottomWidth: 1 },
   name: { fontSize: 15, fontWeight: '700' },
   sub: { fontSize: 12, marginTop: 2 },
-  barWrap: { position: 'absolute', left: 16, right: 16, alignItems: 'center' },
+  barWrap: { paddingHorizontal: 16, paddingTop: 8, alignItems: 'center' },
   bar: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#111827', borderRadius: 999, paddingLeft: 14, paddingRight: 6, paddingVertical: 6, maxWidth: '100%', elevation: 6 },
   barText: { color: '#fff', fontSize: 13, fontWeight: '600', flexShrink: 1 },
   exit: { backgroundColor: '#EF4444', borderRadius: 999, paddingHorizontal: 14, paddingVertical: 6 },

@@ -1,16 +1,14 @@
 import 'react-native-gesture-handler';
-import React, { useState } from 'react';
+import React from 'react';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { createDrawerNavigator, DrawerContentScrollView } from '@react-navigation/drawer';
-import { ActivityIndicator, View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { createBottomTabNavigator, BottomTabBar } from '@react-navigation/bottom-tabs';
+import { ActivityIndicator, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
-import { ConfirmModal, HamburgerIcon } from '../components/Animated';
-import { ViewAsPicker, ViewAsBar } from '../components/ViewAs';
+import { ViewAsBar } from '../components/ViewAs';
 
 import LoginScreen from '../screens/auth/LoginScreen';
 
@@ -33,7 +31,7 @@ const CreateTicketScreen = PORTAL_URL ? PortalCreateTicketScreen : DemoCreateTic
 import BMTicketDetailScreen from '../screens/branchmanager/BMTicketDetailScreen';
 import FSETicketDetailScreen from '../screens/fse/FSETicketDetailScreen';
 
-const Drawer = createDrawerNavigator();
+const Tab = createBottomTabNavigator();
 const Stack = createNativeStackNavigator();
 
 // Detail screens available per role (registered inside each stack)
@@ -77,7 +75,7 @@ function TicketsStack() {
   );
 }
 
-const DRAWER_ICONS = {
+const TAB_ICONS = {
   Home: ['home', 'home-outline'],
   Routes: ['map', 'map-outline'],
   Tickets: ['reader', 'reader-outline'],
@@ -85,125 +83,42 @@ const DRAWER_ICONS = {
   Profile: ['person', 'person-outline'],
 };
 
-// ── Custom drawer content (branded, themed) ─────────────────────
-function CustomDrawer(props) {
-  const { state, navigation } = props;
-  const { colors } = useTheme();
-  const { user, realUser, userRole, logout, canViewAs, viewAs, stopViewAs } = useAuth();
-  const insets = useSafeAreaInsets();
-  const [pickerOpen, setPickerOpen] = useState(false);
-
-  const isFSE = userRole === 'fse';
-  const accent = userRole === 'branch_manager' ? colors.manager : isFSE ? colors.fse : colors.support;
-  const drawerBg = isFSE ? '#0B1120' : colors.bgElevated;
-  const border = isFSE ? 'rgba(255,255,255,0.08)' : colors.border;
-  const textMain = isFSE ? '#F8FAFC' : colors.text;
-  const textMuted = isFSE ? '#94A3B8' : colors.textMuted;
-
-  const initials = (user?.name || 'U').split(' ').map(w => w[0]).slice(0, 2).join('').toUpperCase();
-  const roleTitle = { support: 'Support Desk', branch_manager: 'Branch Manager', fse: 'Field Engineer' }[userRole] || '';
-
-  const [logoutVisible, setLogoutVisible] = useState(false);
-  const [drawerOpen, setDrawerOpen] = useState(true); // drawer is open when CustomDrawer is visible
-
-  const confirmLogout = () => setLogoutVisible(true);
-
-  return (
-    <View style={{ flex: 1, backgroundColor: drawerBg }}>
-      <DrawerContentScrollView {...props} contentContainerStyle={{ paddingTop: 0 }}>
-        {/* Header / profile */}
-        <View style={[dstyles.profile, { paddingTop: insets.top + 20, borderBottomColor: border }]}>
-          {/* Animated X close button */}
-          <View style={dstyles.closeRow}>
-            <HamburgerIcon
-              open={drawerOpen}
-              color={textMuted}
-              size={26}
-              onPress={() => navigation.closeDrawer()}
-            />
-          </View>
-          <View style={[dstyles.avatar, { backgroundColor: accent }]}>
-            <Text style={dstyles.avatarText}>{initials}</Text>
-          </View>
-          <Text style={[dstyles.name, { color: textMain }]}>{user?.name}</Text>
-          <Text style={[dstyles.role, { color: textMuted }]}>{roleTitle}</Text>
-        </View>
-
-        {/* Nav items */}
-        <View style={{ paddingHorizontal: 12, paddingTop: 12 }}>
-          {state.routes.map((route, i) => {
-            const focused = state.index === i;
-            const [on, off] = DRAWER_ICONS[route.name] || ['ellipse', 'ellipse-outline'];
-            return (
-              <TouchableOpacity
-                key={route.key}
-                style={[dstyles.item, focused && { backgroundColor: accent + '1A' }]}
-                onPress={() => navigation.navigate(route.name)}
-                activeOpacity={0.75}
-              >
-                <Ionicons name={focused ? on : off} size={20} color={focused ? accent : textMuted} />
-                <Text style={[dstyles.itemLabel, { color: focused ? accent : textMain }]}>{route.name}</Text>
-              </TouchableOpacity>
-            );
-          })}
-          {/* Managers and programmers: see the app as one of their people */}
-          {canViewAs && (
-            <TouchableOpacity
-              style={dstyles.item}
-              onPress={() => (viewAs ? (stopViewAs(), navigation.closeDrawer()) : setPickerOpen(true))}
-              activeOpacity={0.75}
-            >
-              <Ionicons name={viewAs ? 'eye-off-outline' : 'eye-outline'} size={20} color={textMuted} />
-              <Text style={[dstyles.itemLabel, { color: textMain }]}>{viewAs ? 'Exit View as' : 'View as…'}</Text>
-            </TouchableOpacity>
-          )}
-        </View>
-      </DrawerContentScrollView>
-      <ViewAsPicker visible={pickerOpen} onClose={() => setPickerOpen(false)} onPicked={() => navigation.closeDrawer()} />
-
-      {/* Logout footer */}
-      <TouchableOpacity style={[dstyles.logout, { borderTopColor: border, marginBottom: insets.bottom || 12 }]} onPress={confirmLogout} activeOpacity={0.8}>
-        <Ionicons name="log-out-outline" size={20} color="#F87171" />
-        <Text style={dstyles.logoutText}>Log Out</Text>
-      </TouchableOpacity>
-
-      <ConfirmModal
-        visible={logoutVisible}
-        title="Log Out"
-        message={`Sign out of ${realUser?.name}'s account?`}
-        confirmLabel="Log Out"
-        cancelLabel="Cancel"
-        variant="danger"
-        onConfirm={() => { setLogoutVisible(false); logout(); }}
-        onCancel={() => setLogoutVisible(false)}
-      />
-    </View>
-  );
-}
-
-function RoleDrawer() {
+// ── Bottom tab bar (like Instagram or TikTok), with the "View as" strip above it ──
+function RoleTabs() {
   const { userRole } = useAuth();
   const { colors } = useTheme();
   const isFSE = userRole === 'fse';
+  const accent = userRole === 'branch_manager' ? colors.manager : isFSE ? colors.fse : colors.support;
+  const barBg = colors.bgElevated;
 
   return (
-    <Drawer.Navigator
-      drawerContent={(props) => <CustomDrawer {...props} />}
-      screenOptions={{
+    <Tab.Navigator
+      tabBar={(props) => (
+        <View style={{ backgroundColor: barBg }}>
+          <ViewAsBar />
+          <BottomTabBar {...props} />
+        </View>
+      )}
+      screenOptions={({ route }) => ({
         headerShown: false,
-        drawerType: 'front',
-        swipeEdgeWidth: 60,
-        drawerStyle: { width: 290 },
-        sceneContainerStyle: { backgroundColor: colors.bg },
-      }}
+        sceneStyle: { backgroundColor: colors.bg },
+        tabBarActiveTintColor: accent,
+        tabBarInactiveTintColor: colors.textMuted,
+        tabBarStyle: { backgroundColor: barBg, borderTopColor: colors.border },
+        tabBarLabelStyle: { fontSize: 11, fontWeight: '600' },
+        tabBarIcon: ({ focused, color, size }) => {
+          const [on, off] = TAB_ICONS[route.name] || ['ellipse', 'ellipse-outline'];
+          return <Ionicons name={focused ? on : off} size={size} color={color} />;
+        },
+      })}
     >
-      <Drawer.Screen name="Home" component={HomeStack} />
-      {isFSE && <Drawer.Screen name="Routes" component={RoutesScreen} />}
-      {!isFSE && <Drawer.Screen name="Tickets" component={TicketsStack} />}
+      <Tab.Screen name="Home" component={HomeStack} />
+      {isFSE && <Tab.Screen name="Routes" component={RoutesScreen} />}
+      {!isFSE && <Tab.Screen name="Tickets" component={TicketsStack} />}
       {/* Portal mode: hidden until the portal sends notifications (its jobs carry no update history yet) */}
-      {!isFSE && !PORTAL_URL && <Drawer.Screen name="Notifications" component={NotificationsScreen} />}
-      <Drawer.Screen name="Profile" component={ProfileScreen} />
-    </Drawer.Navigator>
+      {!isFSE && !PORTAL_URL && <Tab.Screen name="Notifications" component={NotificationsScreen} />}
+      <Tab.Screen name="Profile" component={ProfileScreen} />
+    </Tab.Navigator>
   );
 }
 
@@ -238,30 +153,14 @@ export default function AppNavigator() {
   };
 
   return (
-    <View style={{ flex: 1 }}>
-      <NavigationContainer theme={navTheme}>
-        <Stack.Navigator screenOptions={{ headerShown: false }}>
-          {!user ? (
-            <Stack.Screen name="Login" component={LoginScreen} />
-          ) : (
-            <Stack.Screen name="Main" component={RoleDrawer} />
-          )}
-        </Stack.Navigator>
-      </NavigationContainer>
-      <ViewAsBar />
-    </View>
+    <NavigationContainer theme={navTheme}>
+      <Stack.Navigator screenOptions={{ headerShown: false }}>
+        {!user ? (
+          <Stack.Screen name="Login" component={LoginScreen} />
+        ) : (
+          <Stack.Screen name="Main" component={RoleTabs} />
+        )}
+      </Stack.Navigator>
+    </NavigationContainer>
   );
 }
-
-const dstyles = StyleSheet.create({
-  profile: { paddingHorizontal: 20, paddingBottom: 20, borderBottomWidth: 1 },
-  closeRow: { alignSelf: 'flex-end', marginBottom: 12 },
-  avatar: { width: 56, height: 56, borderRadius: 28, justifyContent: 'center', alignItems: 'center', marginBottom: 12 },
-  avatarText: { color: '#fff', fontWeight: '800', fontSize: 20 },
-  name: { fontSize: 17, fontWeight: '800' },
-  role: { fontSize: 13, marginTop: 2 },
-  item: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 13, paddingHorizontal: 14, borderRadius: 12, marginBottom: 4 },
-  itemLabel: { fontSize: 15, fontWeight: '600' },
-  logout: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 16, borderTopWidth: 1, marginTop: 8 },
-  logoutText: { color: '#F87171', fontSize: 15, fontWeight: '700' },
-});
