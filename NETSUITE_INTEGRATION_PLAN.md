@@ -137,7 +137,7 @@ Management: **Support, Branch Manager and FSE all use the app** (not FSE only). 
 
 **Chosen: A** (2026-11-27), built the way the portal already works: every Scheduler ticket keeps an employee, so Support opens a Phone Support ticket for themself; a call that needs a visit is saved *Proceed to Onsite*, and the Branch Manager opens the Onsite ticket for an FSE with the same NetSuite #. "Support" = Hotline Staff (☎ on the staff list) and Service Coordinators. No approval step. Details: docs/APP_FLOW.md › Portal mode.
 
-Built: portal `/api/scheduler/team` (branch `mobile-api`; on `sandbox`); app screens for Support and Branch Manager in portal mode.
+Built: portal `/api/scheduler/team` (branch `mobile-api`; on `sandbox`, deployed on Render 2026-11-27 09:45); app screens for Support and Branch Manager in portal mode.
 
 **Testing data:** testers use a copy of the production Scheduler on staging (`scripts/scheduler-sandbox-clone.mjs`): real branches, staff, dates, types, statuses, NetSuite # and machines from the last 60 days, with client names, addresses and contact details masked (the sandbox keeps no personal client data). Testers may edit, delete and add. It reads production only after 18:00 (Mon–Sat office hours are refused), and it also gives the Scheduler's people their Scheduler access on staging.
 
