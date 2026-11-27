@@ -35,3 +35,8 @@ yarn-error.*
 .idea/
 .vscode/
 *.log
+
+# Native folders made by `npx expo prebuild` (test APK builds; see docs/SETUP.md)
+/android
+/ios
+/apk

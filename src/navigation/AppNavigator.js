@@ -200,7 +200,8 @@ function RoleDrawer() {
       <Drawer.Screen name="Home" component={HomeStack} />
       {isFSE && <Drawer.Screen name="Routes" component={RoutesScreen} />}
       {!isFSE && <Drawer.Screen name="Tickets" component={TicketsStack} />}
-      {!isFSE && <Drawer.Screen name="Notifications" component={NotificationsScreen} />}
+      {/* Portal mode: hidden until the portal sends notifications (its jobs carry no update history yet) */}
+      {!isFSE && !PORTAL_URL && <Drawer.Screen name="Notifications" component={NotificationsScreen} />}
       <Drawer.Screen name="Profile" component={ProfileScreen} />
     </Drawer.Navigator>
   );

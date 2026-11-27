@@ -30,6 +30,7 @@ export default function LoginScreen() {
   const [remember,     setRemember]     = useState(false);
   const [error,        setError]        = useState(sessionNotice || '');
   const [loading,      setLoading]      = useState(false);
+  const [slow,         setSlow]         = useState(false);
 
   // "Remember me" keeps the email only, never the password.
   useEffect(() => {
@@ -60,7 +61,11 @@ export default function LoginScreen() {
     }
     setError('');
     setLoading(true);
+    // A sleeping server (staging) or weak signal can take up to a minute: say so instead of looking stuck.
+    const slowTimer = setTimeout(() => setSlow(true), 5000);
     const result = await login(email.trim(), password);
+    clearTimeout(slowTimer);
+    setSlow(false);
     setLoading(false);
     if (!result.success) { setError(result.message); return; }
     (remember ? AsyncStorage.setItem(REMEMBER_KEY, email.trim()) : AsyncStorage.removeItem(REMEMBER_KEY)).catch(() => {});
@@ -179,6 +184,9 @@ export default function LoginScreen() {
                 {!loading && <Ionicons name="arrow-forward" size={18} color={WHITE} />}
               </View>
             </PressableScale>
+            {loading && slow && (
+              <Text style={styles.slowText}>Still signing in… The server may be waking up or the signal is weak. This can take up to a minute.</Text>
+            )}
 
             {/* Demo quick login (demo data only; portal accounts type their own login) */}
             {!PORTAL_URL && <View style={styles.demoWrap}>
@@ -283,6 +291,7 @@ const styles = StyleSheet.create({
     borderWidth: 1, borderColor: '#FECACA',
   },
   errorText: { color: RED, fontSize: 13, flex: 1 },
+  slowText: { color: '#64748B', fontSize: 12, textAlign: 'center', marginTop: 10, lineHeight: 17 },
 
   // Login button
   loginBtn: {

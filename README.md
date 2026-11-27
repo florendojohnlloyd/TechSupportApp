@@ -51,7 +51,7 @@ src/
   components/    Sheets and modals: JobDetailSheet, ServiceSummarySheet (report + e-signature),
                  SignaturePad, PartsRequestSheet, BudgetRequestSheet, ServiceFee/Findings modals
   context/       AuthContext (login), TicketContext (tickets: demo data or the portal), ThemeContext
-  navigation/    AppNavigator: login, then a drawer per role (Home, Tickets or Routes, Notifications, Profile)
+  navigation/    AppNavigator: login, then a drawer per role (Home, Tickets or Routes, Notifications (demo mode only), Profile)
   screens/
     auth/          Splash, Login
     support/       Create Ticket, Ticket Detail

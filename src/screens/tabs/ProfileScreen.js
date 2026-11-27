@@ -6,6 +6,12 @@ import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import { AnimatedCard, PressableScale, SuccessModal, ConfirmModal } from '../../components/Animated';
 import { getRoleConfig } from './roleConfig';
+import * as Updates from 'expo-updates';
+
+// Which version this phone runs, for testers' reports: the APK's own code, or the date of the
+// auto-update it got (EAS Update, see docs/SETUP.md).
+const VERSION = `${Updates.runtimeVersion || '1.0.0'} · ${!Updates.createdAt ? 'dev' : Updates.isEmbeddedLaunch ? 'APK' : 'update'} ${
+  Updates.createdAt ? Updates.createdAt.toLocaleString('en-PH', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : ''}`.trim();
 
 export default function ProfileScreen({ navigation }) {
   const { colors, spacing, radius, shadow, isDark, toggleTheme } = useTheme();
@@ -95,7 +101,7 @@ export default function ProfileScreen({ navigation }) {
         <AnimatedCard index={2}>
           <Row styles={styles} colors={colors} icon="notifications-outline" iconBg={colors.warning} title="Notification Settings" sub="Customize your notifications" onPress={() => setModal({ type: 'success', variant: 'info', title: 'Notifications', message: 'Notification preferences coming soon.' })} />
           <Row styles={styles} colors={colors} icon="help-circle-outline" iconBg={colors.success} title="Help & Support" sub="FAQs and contact information" onPress={() => setModal({ type: 'success', variant: 'info', title: 'Help & Support', message: 'Contact your IT administrator for assistance.' })} />
-          <Row styles={styles} colors={colors} icon="information-circle-outline" iconBg={colors.info} title="About" sub="App version 1.0.0" onPress={() => setModal({ type: 'success', variant: 'info', title: 'About', message: 'TechSupport v1.0.0' })} last />
+          <Row styles={styles} colors={colors} icon="information-circle-outline" iconBg={colors.info} title="About" sub={`App version ${VERSION}`} onPress={() => setModal({ type: 'success', variant: 'info', title: 'About', message: `Tech Support ${VERSION}` })} last />
         </AnimatedCard>
 
         {/* Logout */}

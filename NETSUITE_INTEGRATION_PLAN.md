@@ -94,6 +94,8 @@ Two commits: the my-jobs API and the 403 without Scheduler access. On 2026-11-26
 2. **Test the app on staging:** set `EXPO_PUBLIC_PORTAL_URL` to the staging URL, sign in with an FSE account on the Android emulator and on a real Android phone and iPhone. Check: My Jobs matches the Scheduler, Start turns the chip Ongoing, Done turns it Successful, Pending with a reason turns it Proceed to Onsite.
 3. **Pilot** with a few FSEs, then upload the portal change to `main`.
 
+**Test APK (2026-11-27 12:56):** built on this PC (Gradle, 22 min; steps in `docs/SETUP.md`), points at staging, 80 MB (phones with arm64 or 32-bit arm, plus the emulator). Opens to the portal login on the emulator. Rebuilt the same day with **auto-update** on (EAS Update, Expo project `@muckfaru/techsupportapp`, channel `main`; the owner logged in with `eas login --device`), so later code fixes reach phones without a new install; that build replaces the first one, which must not be sent. Test update published and received on the emulator (13:47; the portal address now comes from the Expo project's preview environment). APK to send: `apk/TechSupport-test-2026-11-27.apk` (80 MB). Still to do before sending it to the techs: a sign-in test on the APK.
+
 ---
 
 ## Test results (2026-11-26, staging)
@@ -159,7 +161,7 @@ The app does **not** connect to NetSuite directly: a NetSuite token on every pho
 
 1. Who approves parts and budget requests (the old app design says budget needs manager approval)?
 2. Must the app work offline?
-3. Push notifications: needed for the pilot or later?
+3. Push notifications: needed for the pilot or later? Today the app has none, and the Notifications screen is hidden in portal mode (2026-11-27). Push needs the portal to send them when a job is assigned or changed (a portal change), a Firebase project for Android, and an Apple Developer account for iPhone.
 
 ## Requests to the portal team (drafted 2026-11-27, to be sent by the app owner)
 
