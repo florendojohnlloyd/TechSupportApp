@@ -11,12 +11,18 @@ let onSessionEnded = () => {};
 export const setSessionEndedHandler = (fn) => { onSessionEnded = fn; };
 
 async function send(path, method, body) {
-  const res = await fetch(PORTAL_URL + path, {
-    method,
-    credentials: 'include',
-    headers: body ? { 'Content-Type': 'application/json' } : undefined,
-    body: body ? JSON.stringify(body) : undefined,
-  });
+  let res;
+  try {
+    res = await fetch(PORTAL_URL + path, {
+      method,
+      credentials: 'include',
+      headers: body ? { 'Content-Type': 'application/json' } : undefined,
+      body: body ? JSON.stringify(body) : undefined,
+    });
+  } catch {
+    // fetch only throws when the portal can't be reached at all (no signal, no Wi-Fi).
+    throw Object.assign(new Error('No internet connection. Check your signal or Wi-Fi and try again.'), { offline: true });
+  }
   return { res, data: await res.json().catch(() => ({})) };
 }
 

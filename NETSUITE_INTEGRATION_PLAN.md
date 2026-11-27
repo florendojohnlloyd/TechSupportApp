@@ -123,7 +123,7 @@ Holes found (from the test and the portal's session code). **1–5 fixed in the 
 | GPS, findings, signature and report stay on the phone | Portal columns or S3 for them, once the managers say what they need |
 | Concern and contact need the case messages, but the portal lets only job ticket editors read them (`netsuite-cases?messages=`) | Portal team decides whether FSEs may read the messages of their own jobs |
 | New jobs appear on pull-to-refresh, not on their own | Push notifications on assignment |
-| Failed status saves are kept and resent, but GPS, findings and the report still need signal-free storage | Decide whether FSEs must work fully without signal |
+| Failed status saves are kept and resent by themselves (app reopened, every minute), but GPS, findings and the report are lost when the app is closed or the list refreshes; the jobs list is not kept, so the app can't open without signal | Decide whether FSEs must work fully without signal |
 | A phone unused for over 60 minutes must sign in again (portal idle rule) | Portal team decides whether mobile sessions may last longer |
 | The web preview cannot sign in to the portal (browser blocks the cookie across sites) | Test on the emulator or a phone |
 | Support and Branch Manager screens remain | Used by the demo data only; remove once the pilot confirms the FSE-only app |

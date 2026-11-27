@@ -1,5 +1,5 @@
-import React, { createContext, useState, useContext, useEffect } from 'react';
-import { Alert } from 'react-native';
+import React, { createContext, useState, useContext, useEffect, useRef } from 'react';
+import { Alert, AppState } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAuth } from './AuthContext';
 import { PORTAL_URL, portalFetch, ticketFromJob, STATUS_TO_PORTAL } from '../utils/portal';
@@ -147,19 +147,42 @@ export const TicketProvider = ({ children }) => {
   // A 400/403/404 will never succeed (bad status, not on the job any more): drop it instead of retrying.
   const isPermanent = (e) => !e.sessionEnded && e.status >= 400 && e.status < 500;
 
+  const flushing = useRef(false);
   const flushPending = async () => {
-    const pending = await readPending();
-    for (const save of Object.values(pending)) {
-      try {
-        await sendSave(save);
-        delete pending[save.id];
-      } catch (e) {
-        if (isPermanent(e)) delete pending[save.id];
-        else break;
+    if (flushing.current) return;
+    flushing.current = true;
+    try {
+      const pending = await readPending();
+      const sent = [];
+      for (const save of Object.values(pending)) {
+        try {
+          await sendSave(save);
+          sent.push(save);
+        } catch (e) {
+          if (isPermanent(e)) sent.push(save);
+          else break;
+        }
       }
+      if (!sent.length) return;
+      // Read again before writing: a newer save for a job may have been kept while these were sending.
+      const now = await readPending();
+      for (const s of sent) if (JSON.stringify(now[s.id]) === JSON.stringify(s)) delete now[s.id];
+      await writePending(now);
+    } finally {
+      flushing.current = false;
     }
-    await writePending(pending);
   };
+
+  // Send kept saves by themselves: when the app comes back to the screen, and every minute while any wait.
+  useEffect(() => {
+    if (!PORTAL_URL || !user || viewAs) return;
+    const retry = async () => {
+      if (Object.keys(await readPending()).length) flushPending().catch(() => {});
+    };
+    const sub = AppState.addEventListener('change', (s) => { if (s === 'active') retry(); });
+    const timer = setInterval(retry, 60 * 1000);
+    return () => { sub.remove(); clearInterval(timer); };
+  }, [user?.uid, viewAs]);
 
   const NOT_ON_STAFF = "Your name is not on the Scheduler's staff list, so no jobs can be shown. Ask your Service Manager to add you.";
 
@@ -257,7 +280,9 @@ export const TicketProvider = ({ children }) => {
           pending[ticketId] = save;
           await writePending(pending);
           if (!e.sessionEnded) {
-            Alert.alert('Saved on this phone', 'The portal could not be reached. This update is sent when you pull down to refresh or sign in again.');
+            Alert.alert('Saved on this phone', e.offline
+              ? "No internet right now. This update is kept on this phone and sent by itself when you're back online."
+              : 'The portal could not take it right now. This update is kept on this phone and sent again by itself.');
           }
         });
     }
