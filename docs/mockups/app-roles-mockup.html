@@ -1,0 +1,349 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup: TechSupport App, 3 roles on the portal (Option A)</title>
+<style>
+  :root{
+    --bg:#F8FAFC; --surface:#FFFFFF; --alt:#F1F5F9; --line:#E2E8F0; --line2:#CBD5E1;
+    --ink:#0F172A; --muted:#64748B; --soft:#475569;
+    --blue:#2563EB; --purple:#7C3AED; --green:#059669; --red:#EF4444;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:#E9EEF5;color:var(--ink);font-family:Roboto,"Segoe UI",system-ui,-apple-system,sans-serif}
+  .wrap{max-width:1500px;margin:0 auto;padding:40px 28px 80px}
+  h1{margin:0;font-size:30px;letter-spacing:-.01em}
+  .lead{margin:8px 0 0;color:var(--soft);font-size:15px;max-width:900px;line-height:22px}
+  svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+  /* flow strip */
+  .flow{margin-top:24px;background:#fff;border:1px solid var(--line);border-radius:16px;padding:18px 20px;display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;font-size:14px}
+  .flow b{font-size:14px}
+  .step{display:flex;align-items:center;gap:8px}
+  .who{font-size:11px;font-weight:800;letter-spacing:.06em;padding:4px 8px;border-radius:6px;color:#fff}
+  .w-s{background:var(--blue)} .w-b{background:var(--purple)} .w-f{background:var(--green)}
+  .arrow{color:var(--muted)}
+
+  .pill{display:inline-flex;align-items:center;gap:6px;padding:3px 9px;border-radius:999px;font-size:11px;font-weight:700;white-space:nowrap}
+  .pill::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+  .p-pending{background:#FEE2E2;color:#B91C1C}
+  .p-ongoing{background:#FEF9C3;color:#854D0E}
+  .p-success{background:#D1FAE5;color:#047857}
+  .p-proceed{background:#FFEDD5;color:#C2410C}
+  .p-gray{background:var(--alt);color:var(--soft)}
+
+  section{margin-top:44px}
+  .role-h{display:flex;align-items:center;gap:12px;margin-bottom:6px}
+  .role-h h2{margin:0;font-size:22px}
+  .role-h + p{margin:0 0 18px;color:var(--soft);font-size:14px;max-width:900px;line-height:20px}
+  .row{display:flex;flex-wrap:wrap;gap:36px;align-items:flex-start}
+  figure{margin:0;width:380px;display:flex;flex-direction:column;gap:12px}
+  figcaption{font-size:14px;font-weight:700}
+  figcaption span{display:block;font-weight:400;color:var(--soft);margin-top:3px;line-height:19px}
+  .need{font-size:12px;color:#7C2D12;background:#FFF7ED;border:1px dashed #C2410C;border-radius:10px;padding:8px 10px;line-height:17px}
+
+  /* phone */
+  .phone{width:380px;height:800px;border:10px solid #0F172A;border-radius:44px;overflow:hidden;position:relative;background:var(--bg);box-shadow:0 18px 40px rgba(15,23,42,.18);font-size:14px}
+  .scroll{height:100%;overflow:hidden}
+  .head{padding:46px 18px 18px;border-radius:0 0 20px 20px;color:#fff}
+  .g-s{background:linear-gradient(135deg,#2563EB,#1E40AF)}
+  .g-b{background:linear-gradient(135deg,#7C3AED,#5B21B6)}
+  .g-y{background:linear-gradient(135deg,#CA8A04,#A16207)}
+  .head .top{display:flex;justify-content:space-between;align-items:center}
+  .ibtn{width:40px;height:40px;border-radius:12px;background:rgba(255,255,255,.22);border:0;color:#fff;display:grid;place-items:center}
+  .head h3{margin:10px 0 0;font-size:21px;font-weight:800}
+  .head .sub{font-size:12.5px;color:rgba(255,255,255,.9);margin-top:2px}
+  .hb{background:rgba(255,255,255,.22);padding:5px 11px;border-radius:999px;font-size:11.5px;font-weight:700}
+  .body{padding:14px;display:flex;flex-direction:column;gap:11px}
+  .cta{height:48px;border:0;border-radius:12px;color:#fff;font:700 14.5px Roboto,system-ui,sans-serif;display:flex;align-items:center;justify-content:center;gap:8px}
+  .cta.s{background:linear-gradient(90deg,#3B82F6,#2563EB);box-shadow:0 6px 14px rgba(37,99,235,.28)}
+  .cta.b{background:linear-gradient(90deg,#8B5CF6,#7C3AED);box-shadow:0 6px 14px rgba(124,58,237,.28)}
+  .cta.f{background:linear-gradient(90deg,#10B981,#059669);box-shadow:0 6px 14px rgba(5,150,105,.28)}
+  .search{display:flex;align-items:center;gap:8px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:0 12px;height:44px;color:var(--muted);font-size:13.5px}
+  .chips{display:flex;gap:7px;overflow:hidden}
+  .chip{padding:7px 14px;border-radius:999px;background:#fff;border:1px solid var(--line);font-size:12.5px;color:var(--muted);white-space:nowrap}
+  .chip.on-s{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:600}
+  .chip.on-f{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:600}
+  .count{display:flex;justify-content:space-between;font-weight:800;font-size:13.5px}
+  .count span{font-weight:500;font-size:11px;color:var(--muted)}
+  .card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:12px;box-shadow:0 1px 3px rgba(15,23,42,.05)}
+  .card .r{display:flex;align-items:center;gap:10px}
+  .tic{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;flex:none}
+  .grow{flex:1;min-width:0}
+  .nm{font-weight:700;font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .no{font-size:11px;color:var(--muted);font-weight:600;margin-top:1px}
+  .meta{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--soft);margin-top:9px;padding-top:9px;border-top:1px solid var(--line)}
+  .meta .i{width:14px;height:14px}
+  .warn{color:#C2410C;font-weight:700}
+  /* forms */
+  .sec{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:10px}
+  .sec-h{display:flex;align-items:center;gap:8px;font-weight:700;font-size:14px}
+  .sec-h .i{color:var(--blue)}
+  .lbl{font-size:12px;font-weight:600;color:var(--muted);margin-bottom:-4px}
+  .inp{min-height:42px;border:1px solid var(--line);background:var(--alt);border-radius:11px;padding:10px 12px;font-size:13.5px;display:flex;align-items:center;gap:8px}
+  .inp .find{margin-left:auto;background:var(--blue);color:#fff;border-radius:8px;padding:5px 10px;font-size:12px;font-weight:700}
+  .found{background:#ECFDF5;border:1px solid #A7F3D0;border-radius:11px;padding:10px 12px;font-size:12.5px;line-height:18px;color:#065F46}
+  .found b{color:#064E3B}
+  .tchips{display:flex;flex-wrap:wrap;gap:6px}
+  .tchip{padding:7px 11px;border-radius:999px;background:var(--alt);border:1px solid var(--line);font-size:12px;color:var(--soft)}
+  .tchip.on{background:#DBEAFE;border-color:var(--blue);color:var(--blue);font-weight:700}
+  .two{display:flex;gap:8px}
+  .btn{flex:1;height:46px;border-radius:12px;border:1px solid var(--line2);background:#fff;font:700 13px Roboto,system-ui,sans-serif;color:var(--ink);display:flex;align-items:center;justify-content:center;gap:6px}
+  /* BM */
+  .kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+  .kpi{background:#fff;border:1px solid var(--line);border-radius:12px;padding:9px 8px}
+  .kpi b{display:block;font-size:20px}
+  .kpi span{font-size:10.5px;color:var(--muted);line-height:13px;display:block}
+  .kpi.red b{color:#B91C1C} .kpi.yel b{color:#854D0E} .kpi.org b{color:#C2410C} .kpi.grn b{color:#047857}
+  .stitle{font-size:13px;font-weight:800;display:flex;justify-content:space-between;margin-top:2px}
+  .stitle span{color:#C2410C}
+  .assign{margin-left:auto;background:var(--purple);color:#fff;border:0;border-radius:9px;padding:7px 12px;font:700 12px Roboto,system-ui,sans-serif}
+  .scrim{position:absolute;inset:0;background:rgba(15,23,42,.45)}
+  .sheet{position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:22px 22px 0 0;padding:10px 16px 20px;display:flex;flex-direction:column;gap:10px}
+  .grab{width:40px;height:5px;border-radius:3px;background:var(--line2);align-self:center}
+  .sheet h4{margin:2px 0 0;font-size:17px}
+  .opt{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:12px;padding:9px 12px;min-height:52px}
+  .opt.on-b{border:2px solid var(--purple);background:#F5F3FF}
+  .opt.on-f{border:2px solid var(--green);background:#ECFDF5}
+  .opt.dis{opacity:.55}
+  .rad{width:20px;height:20px;border-radius:50%;border:2px solid var(--line2);flex:none;display:grid;place-items:center}
+  .on-b .rad{border-color:var(--purple)} .on-b .rad::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--purple)}
+  .on-f .rad{border-color:var(--green)} .on-f .rad::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--green)}
+  .opt b{display:block;font-size:13.5px}
+  .opt small{font-size:11.5px}
+  .free{color:#047857} .busy{color:#B45309} .off{color:var(--muted)}
+  .snote{display:flex;gap:7px;font-size:11.5px;color:var(--muted);line-height:16px}
+  .btn.go-b{background:var(--purple);border-color:var(--purple);color:#fff}
+  .btn.go-f{background:var(--green);border-color:var(--green);color:#fff}
+  .sig{height:62px;border:1px dashed var(--line2);border-radius:11px;display:grid;place-items:center;color:var(--muted);font-size:12.5px}
+  /* FSE home */
+  .bar{display:flex;justify-content:space-between;align-items:center;padding:40px 16px 12px;border-bottom:1px solid var(--line);background:#fff}
+  .bar .l{display:flex;align-items:center;gap:10px}
+  .bar img{height:22px}
+  .duty{display:flex;align-items:center;gap:7px;border:1px solid #6EE7B7;background:#D1FAE5;color:#047857;border-radius:999px;padding:6px 12px;font-size:12.5px;font-weight:700}
+  .duty::before{content:"";width:8px;height:8px;border-radius:50%;background:#10B981}
+  .tech{display:flex;align-items:center;gap:10px}
+  .av{width:42px;height:42px;border-radius:50%;background:var(--blue);color:#fff;display:grid;place-items:center;font-weight:800;position:relative}
+  .av::after{content:"";position:absolute;right:-1px;bottom:-1px;width:11px;height:11px;border-radius:50%;background:#10B981;border:2px solid #fff}
+  .greet{font-weight:800;font-size:15px}
+  .rl{font-size:12px;color:var(--muted);margin-top:2px}
+  .ftag{margin-left:auto;background:#FEE2E2;border:1px solid rgba(239,68,68,.3);color:#DC2626;border-radius:999px;padding:5px 10px;font-size:10.5px;font-weight:800;letter-spacing:.04em}
+  .sched{display:flex;justify-content:space-between;align-items:center}
+  .sched b{font-size:16px}
+  .sched span{background:var(--alt);border-radius:999px;padding:4px 11px;font-size:12px;color:var(--soft)}
+  .job{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px;display:flex;gap:12px}
+  .job.act{border-color:#93C5FD;box-shadow:0 0 0 3px rgba(59,130,246,.10)}
+  .tc{width:62px;flex:none}
+  .tc b{display:block;font-size:13px}
+  .tc span{font-size:11px;color:var(--muted)}
+  .tc span.ip{color:var(--blue);font-weight:700}
+  .jh{display:flex;justify-content:space-between;gap:8px;align-items:center}
+  .jh b{font-size:14.5px}
+  .js{font-size:12.5px;color:var(--soft);margin-top:4px}
+  .jf{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-top:8px;font-weight:600}
+  .hint{margin-top:10px;border:1px solid var(--line);background:var(--alt);border-radius:10px;padding:9px;text-align:center;font-size:12.5px;color:var(--soft)}
+  .prog{margin-top:10px;background:var(--blue);color:#fff;border-radius:10px;padding:9px;text-align:center;font-size:12.5px;font-weight:700}
+  .foot{margin-top:40px;color:var(--soft);font-size:13px}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+  <symbol id="back" viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></symbol>
+  <symbol id="plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></symbol>
+  <symbol id="user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
+  <symbol id="print" viewBox="0 0 24 24"><path d="M7 9V4h10v5M7 17H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2M7 14h10v6H7z"/></symbol>
+  <symbol id="phone" viewBox="0 0 24 24"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></symbol>
+  <symbol id="box" viewBox="0 0 24 24"><path d="M3 7l9-4 9 4-9 4-9-4zM3 7v10l9 4 9-4V7M12 11v10"/></symbol>
+  <symbol id="cal" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></symbol>
+  <symbol id="pin" viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></symbol>
+  <symbol id="hash" viewBox="0 0 24 24"><path d="M5 9h14M5 15h14M10 3L8 21M16 3l-2 18"/></symbol>
+  <symbol id="sync" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.3-4.9L4 8M4 4v4h4M4 13a8 8 0 0 0 14.3 4.9L20 16M20 20v-4h-4"/></symbol>
+  <symbol id="hand" viewBox="0 0 24 24"><path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V12M11 11.5v-7a1.5 1.5 0 0 1 3 0V12M14 11.5V6a1.5 1.5 0 0 1 3 0v8a6 6 0 0 1-6 6h-1a6 6 0 0 1-5-2.7L3.6 14a1.6 1.6 0 0 1 2.6-1.8L8 14"/></symbol>
+</svg>
+
+<div class="wrap">
+  <h1>TechSupport App: 3 roles, connected to the portal</h1>
+  <p class="lead">Option A: the app follows the portal's Support Scheduler, so Support, Branch Manager and FSE work on the same tickets the managers see on the web. Design matches the current app. Sample data only.</p>
+
+  <div class="flow" aria-label="One ticket through the three roles">
+    <b>One ticket:</b>
+    <div class="step"><span class="who w-s">SUPPORT</span> creates it from a NetSuite case</div><span class="arrow">→</span>
+    <span class="pill p-pending">Pending</span><span class="arrow">→</span>
+    <div class="step"><span class="who w-b">BRANCH MGR</span> assigns FSE + date</div><span class="arrow">→</span>
+    <div class="step"><span class="who w-f">FSE</span> starts</div><span class="arrow">→</span>
+    <span class="pill p-ongoing">Ongoing</span><span class="arrow">→</span>
+    <span class="pill p-success">Successful</span> or <span class="pill p-proceed">Proceed to Onsite</span>
+    <span class="arrow">·</span> everyone sees the same status, in the app and in the portal
+  </div>
+
+  <!-- ========== SUPPORT ========== -->
+  <section>
+    <div class="role-h"><span class="who w-s">SUPPORT</span><h2>Support (hotline)</h2></div>
+    <p>Takes the client's call, opens the ticket from the NetSuite case, and closes it right away when it is solved by phone.</p>
+    <div class="row">
+      <figure>
+        <figcaption>1 · All tickets<span>Every ticket of their branches, with the portal's status colours and who is assigned.</span></figcaption>
+        <div class="phone"><div class="scroll">
+          <div class="head g-s">
+            <div class="top"><button class="ibtn" type="button" aria-label="Menu"><svg class="i"><use href="#menu"/></svg></button></div>
+            <h3>Tickets</h3>
+            <div class="sub">Support Desk · Maria Santos</div>
+          </div>
+          <div class="body">
+            <button class="cta s" type="button"><svg class="i"><use href="#plus"/></svg>Create New Ticket</button>
+            <div class="search"><svg class="i"><use href="#search"/></svg>Search client, NetSuite #…</div>
+            <div class="chips"><span class="chip on-s">All</span><span class="chip">Pending</span><span class="chip">Ongoing</span><span class="chip">Proceed to Onsite</span></div>
+            <div class="count">5 tickets<span>MAK · this week</span></div>
+            <div class="card"><div class="r"><div class="tic" style="background:#FEF9C3;color:#854D0E"><svg class="i"><use href="#print"/></svg></div><div class="grow"><div class="nm">Del Mar Hardware</div><div class="no">NetSuite# 10482 · Onsite · Today</div></div><span class="pill p-ongoing">Ongoing</span></div><div class="meta"><svg class="i"><use href="#user"/></svg>Juan dela Cruz · arrived 8:58 AM</div></div>
+            <div class="card"><div class="r"><div class="tic" style="background:#FEE2E2;color:#B91C1C"><svg class="i"><use href="#print"/></svg></div><div class="grow"><div class="nm">Lakeside Pharmacy</div><div class="no">NetSuite# 10491 · Onsite · Fri</div></div><span class="pill p-pending">Pending</span></div><div class="meta warn"><svg class="i"><use href="#user"/></svg>No FSE yet</div></div>
+            <div class="card"><div class="r"><div class="tic" style="background:#FFEDD5;color:#C2410C"><svg class="i"><use href="#print"/></svg></div><div class="grow"><div class="nm">Greenfield School</div><div class="no">NetSuite# 10479 · Onsite · Wed</div></div><span class="pill p-proceed">Proceed to Onsite</span></div><div class="meta"><svg class="i"><use href="#box"/></svg>Needs a new roller</div></div>
+            <div class="card"><div class="r"><div class="tic" style="background:#D1FAE5;color:#047857"><svg class="i"><use href="#phone"/></svg></div><div class="grow"><div class="nm">Northpoint Clinic</div><div class="no">NetSuite# 10475 · Phone Support · Tue</div></div><span class="pill p-success">Successful</span></div><div class="meta"><svg class="i"><use href="#phone"/></svg>Solved by phone · Maria Santos</div></div>
+          </div>
+        </div></div>
+      </figure>
+
+      <figure>
+        <figcaption>2 · New ticket from a NetSuite case<span>Type the case number: client, address and machine fill in from NetSuite. Solved on the call? Save it as Successful.</span></figcaption>
+        <div class="phone"><div class="scroll">
+          <div class="head g-s">
+            <div class="top"><button class="ibtn" type="button" aria-label="Back"><svg class="i"><use href="#back"/></svg></button></div>
+            <h3>New Ticket</h3>
+            <div class="sub">Becomes a job in the portal Scheduler</div>
+          </div>
+          <div class="body">
+            <div class="sec">
+              <div class="sec-h"><svg class="i"><use href="#hash"/></svg>NetSuite case</div>
+              <div class="inp">10495<span class="find">Find</span></div>
+              <div class="found"><b>Riverside Bakery</b><br>Brgy. Kapitolyo, Pasig · Epson SureColor S40600<br>Concern: paper jam on every print</div>
+            </div>
+            <div class="sec">
+              <div class="sec-h"><svg class="i"><use href="#cal"/></svg>Schedule</div>
+              <div class="lbl">Job type</div>
+              <div class="tchips"><span class="tchip">Installation</span><span class="tchip on">Onsite</span><span class="tchip">Phone Support</span><span class="tchip">Remote</span><span class="tchip">Others</span></div>
+              <div class="lbl">Branch · Date</div>
+              <div class="inp">MAK · Fri, Nov 28, 2026</div>
+              <div class="lbl">Note for the FSE</div>
+              <div class="inp">Client available after 10 AM</div>
+            </div>
+            <div class="two">
+              <button class="btn" type="button"><svg class="i"><use href="#phone"/></svg>Solved by phone</button>
+              <button class="btn" type="button" style="background:var(--blue);border-color:var(--blue);color:#fff">Create Ticket</button>
+            </div>
+          </div>
+        </div></div>
+        <div class="need">Needs from the portal: Support may create jobs (today only managers can), and the NetSuite case lookup opened to the app.</div>
+      </figure>
+    </div>
+  </section>
+
+  <!-- ========== BRANCH MANAGER ========== -->
+  <section>
+    <div class="role-h"><span class="who w-b">BRANCH MGR</span><h2>Branch Manager</h2></div>
+    <p>Sees their branches at a glance, gives every waiting ticket an FSE and a date, and can move a schedule.</p>
+    <div class="row">
+      <figure>
+        <figcaption>3 · Branch overview<span>Same numbers as the portal's KPI cards; tickets without an FSE come first.</span></figcaption>
+        <div class="phone"><div class="scroll">
+          <div class="head g-b">
+            <div class="top"><button class="ibtn" type="button" aria-label="Menu"><svg class="i"><use href="#menu"/></svg></button></div>
+            <h3>Branch Overview</h3>
+            <div class="sub">MAK · RIZ · CAV · Jose Reyes, Branch Service Manager</div>
+          </div>
+          <div class="body">
+            <div class="kpis">
+              <div class="kpi yel"><b>3</b><span>Ongoing today</span></div>
+              <div class="kpi red"><b>4</b><span>Pending</span></div>
+              <div class="kpi org"><b>1</b><span>Proceed to Onsite</span></div>
+              <div class="kpi grn"><b>5</b><span>FSE free today</span></div>
+            </div>
+            <div class="stitle">Needs an FSE <span>2</span></div>
+            <div class="card"><div class="r"><div class="grow"><div class="nm">Lakeside Pharmacy</div><div class="no">NetSuite# 10491 · Onsite · Fri · MAK</div></div><button class="assign" type="button">Assign</button></div></div>
+            <div class="card"><div class="r"><div class="grow"><div class="nm">Riverside Bakery</div><div class="no">NetSuite# 10495 · Onsite · Fri · MAK</div></div><button class="assign" type="button">Assign</button></div></div>
+            <div class="stitle">Today</div>
+            <div class="card"><div class="r"><div class="grow"><div class="nm">Del Mar Hardware</div><div class="no">Juan dela Cruz · MAK</div></div><span class="pill p-ongoing">Ongoing</span></div></div>
+            <div class="card"><div class="r"><div class="grow"><div class="nm">Bayview Dental</div><div class="no">Installation 1/2 · Paolo Garcia +1 · RIZ</div></div><span class="pill p-pending">Pending</span></div></div>
+            <div class="card"><div class="r"><div class="grow"><div class="nm">Cavite Print Hub</div><div class="no">Remote Support · Ana Lim · CAV</div></div><span class="pill p-success">Successful</span></div></div>
+          </div>
+        </div></div>
+      </figure>
+
+      <figure>
+        <figcaption>4 · Assign FSE and date<span>Who is free comes from the portal's Staff Schedule. Saving updates the Scheduler for everyone.</span></figcaption>
+        <div class="phone"><div class="scroll">
+          <div class="head g-b">
+            <div class="top"><button class="ibtn" type="button" aria-label="Back"><svg class="i"><use href="#back"/></svg></button><span class="hb">Pending</span></div>
+            <h3>Lakeside Pharmacy</h3>
+            <div class="sub">NetSuite# 10491 · Onsite · MAK</div>
+          </div>
+          <div class="body"><div class="sec"><div class="sec-h"><svg class="i"><use href="#pin"/></svg>Ortigas Ave., Pasig</div></div></div>
+          <div class="scrim" aria-hidden="true"></div>
+          <div class="sheet" role="dialog" aria-label="Assign FSE">
+            <div class="grab" aria-hidden="true"></div>
+            <h4>Assign FSE</h4>
+            <div class="lbl">Date</div>
+            <div class="inp"><svg class="i" style="color:var(--purple)"><use href="#cal"/></svg>Fri, Nov 28, 2026</div>
+            <div class="lbl">Field Service Engineer</div>
+            <div class="opt on-b"><span class="rad" aria-hidden="true"></span><div class="grow"><b>Juan dela Cruz</b><small class="free">Senior FSE · Free that day</small></div></div>
+            <div class="opt"><span class="rad" aria-hidden="true"></span><div class="grow"><b>Paolo Garcia</b><small class="busy">Junior FSE · 1 job that day</small></div></div>
+            <div class="opt dis"><span class="rad" aria-hidden="true"></span><div class="grow"><b>Ana Lim</b><small class="off">Trainee · On leave</small></div></div>
+            <div class="snote"><svg class="i" style="width:14px;height:14px"><use href="#sync"/></svg>Saves to the portal Scheduler: employee and date. Status stays Pending until the FSE starts.</div>
+            <div class="two"><button class="btn" type="button">Cancel</button><button class="btn go-b" type="button">Assign</button></div>
+          </div>
+        </div></div>
+        <div class="need">Needs from the portal: a branch-scoped job list and an "assign" call that changes only the employee and date.</div>
+      </figure>
+    </div>
+  </section>
+
+  <!-- ========== FSE ========== -->
+  <section>
+    <div class="role-h"><span class="who w-f">FSE</span><h2>Field Service Engineer</h2></div>
+    <p>Already built: their own jobs from the Scheduler, and each step sent back to the portal.</p>
+    <div class="row">
+      <figure>
+        <figcaption>5 · My Jobs<span>Role read from the portal ("Senior FSE"). Pull down for new jobs.</span></figcaption>
+        <div class="phone"><div class="scroll">
+          <div class="bar"><div class="l"><svg class="i" style="width:24px;height:24px"><use href="#menu"/></svg><img src="../../assets/es-red-black.png" alt="ES Print"></div><span class="duty">On Duty</span></div>
+          <div class="body">
+            <div class="tech"><div class="av">J</div><div><div class="greet">Good morning, Juan</div><div class="rl">Senior FSE</div></div><span class="ftag">FIELD SERVICE</span></div>
+            <div class="sched"><b>Today's Schedule</b><span>2 Orders</span></div>
+            <div class="chips"><span class="chip on-f">All (2)</span><span class="chip">Active (1)</span><span class="chip">Upcoming (1)</span><span class="chip">Done</span></div>
+            <div class="job act"><div class="tc"><b>Today</b><span class="ip">In Progress</span></div><div class="grow"><div class="jh"><b>Del Mar Hardware</b><span class="pill p-ongoing">Ongoing</span></div><div class="js">Tray 2 jams on every print job</div><div class="jf"><span>NetSuite# 10482</span><span>Onsite</span></div><div class="prog">On-Site In Progress · View Logs</div></div></div>
+            <div class="job"><div class="tc"><b>Today</b><span>Next Up</span></div><div class="grow"><div class="jh"><b>Bayview Dental</b><span class="pill p-pending">Pending</span></div><div class="js">Install 2 new printers · Day 1/2</div><div class="jf"><span>NetSuite# 10487</span><span>Installation</span></div><div class="hint"><svg class="i" style="width:14px;height:14px;vertical-align:-2px"><use href="#hand"/></svg> Tap to view details</div></div></div>
+          </div>
+        </div></div>
+      </figure>
+
+      <figure>
+        <figcaption>6 · Finish visit<span>The result uses the Scheduler's own statuses. Proceed to Onsite needs a note.</span></figcaption>
+        <div class="phone"><div class="scroll">
+          <div class="head g-y">
+            <div class="top"><button class="ibtn" type="button" aria-label="Back"><svg class="i"><use href="#back"/></svg></button><span class="hb">Ongoing</span></div>
+            <h3>Del Mar Hardware</h3>
+            <div class="sub">NetSuite# 10482 · Onsite · Today</div>
+          </div>
+          <div class="scrim" aria-hidden="true"></div>
+          <div class="sheet" role="dialog" aria-label="Finish visit">
+            <div class="grab" aria-hidden="true"></div>
+            <h4>How did the visit end?</h4>
+            <div class="opt on-f"><span class="rad" aria-hidden="true"></span><div class="grow"><b>Successful</b><small>Fixed today</small></div></div>
+            <div class="opt"><span class="rad" aria-hidden="true"></span><div class="grow"><b>Proceed to Onsite</b><small>Needs another visit or a part (note required)</small></div></div>
+            <div class="opt"><span class="rad" aria-hidden="true"></span><div class="grow"><b>Cancelled</b><small>Client not available, or no longer needed</small></div></div>
+            <div class="lbl">Findings</div>
+            <div class="inp">Worn pickup roller on tray 2, replaced. Test prints OK.</div>
+            <div class="lbl">Client signature</div>
+            <div class="sig">Sign here</div>
+            <div class="two"><button class="btn" type="button">Cancel</button><button class="btn go-f" type="button">Save</button></div>
+          </div>
+        </div></div>
+      </figure>
+    </div>
+  </section>
+
+  <p class="foot">Sample names, cases and addresses. Option B (approval, assessment and escalation added to the portal) would add an "Approve" step on the Branch Manager's screens before Assign.</p>
+</div>
+</body>
+</html>

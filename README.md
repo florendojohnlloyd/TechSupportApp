@@ -40,6 +40,7 @@ The login screen's Quick Login buttons fill these in. They are hidden in portal 
 | [NETSUITE_INTEGRATION_PLAN.md](NETSUITE_INTEGRATION_PLAN.md) | How the app connects to the portal and NetSuite: plan, status, open decisions |
 | [docs/CHANGELOG.md](docs/CHANGELOG.md) | What changed, by date |
 | [docs/mockups/portal-integration-mockup.html](docs/mockups/portal-integration-mockup.html) | Mockup of the portal-connected flow (open in a browser) |
+| [docs/mockups/app-roles-mockup.html](docs/mockups/app-roles-mockup.html) | Mockup of the app's screens for Support, Branch Manager and FSE on the portal (option A) |
 
 **When you change the app, add a line to [docs/CHANGELOG.md](docs/CHANGELOG.md) and update the doc it affects in the same commit.**
 

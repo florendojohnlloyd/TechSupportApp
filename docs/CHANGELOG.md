@@ -2,6 +2,11 @@
 
 Newest first. Add a line with every change to the app (and to the portal pieces the app depends on).
 
+## 2026-11-27
+
+- **Decision:** Support, Branch Manager and FSE all use the app (not FSE only). Recorded in `NETSUITE_INTEGRATION_PLAN.md` with options A and B.
+- **Mockup:** `docs/mockups/app-roles-mockup.html`, the app's 6 key screens for the 3 roles connected to the portal (option A), in the app's current design.
+
 ## 2026-11-26
 
 - **Other departments:** a portal account without Scheduler access (and not a programmer or super admin) is not let in: the login screen says "This app is for the Support Scheduler team…" and the portal session is closed. The role line no longer falls back to "Field Service Engineer" ("Scheduler user" instead).
