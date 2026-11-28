@@ -248,6 +248,8 @@ export const TicketProvider = ({ children }) => {
   const createTicket = (body) => sendTeam('POST', body);
   const assignTicket = (id, staffId, date) => sendTeam('PATCH', { id, staff_id: staffId, date });
   const lookupCase = async (caseNo) => (await portalFetch(`/api/scheduler/team?case=${encodeURIComponent(caseNo)}`)).case;
+  // Cases matching what is typed so far (a portal without ?q answers with jobs, so: no list).
+  const searchCases = async (text) => (await portalFetch(`/api/scheduler/team?q=${encodeURIComponent(text)}`)).cases || [];
 
   const addTicket = (ticketData) => {
     const newTicket = {
@@ -326,7 +328,7 @@ export const TicketProvider = ({ children }) => {
   const getTicketsByFSE = (fseUid) => tickets.filter(t => t.assignedFSE === fseUid);
 
   return (
-    <TicketContext.Provider value={{ tickets, addTicket, updateTicket, getTicket, getTicketsByFSE, addPartsRequest, addBudgetRequest, refreshJobs: PORTAL_URL ? loadJobs : null, portalNotice, team, createTicket, assignTicket, lookupCase }}>
+    <TicketContext.Provider value={{ tickets, addTicket, updateTicket, getTicket, getTicketsByFSE, addPartsRequest, addBudgetRequest, refreshJobs: PORTAL_URL ? loadJobs : null, portalNotice, team, createTicket, assignTicket, lookupCase, searchCases }}>
       {children}
     </TicketContext.Provider>
   );

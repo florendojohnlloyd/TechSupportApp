@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, ActivityIndicator } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -20,7 +20,7 @@ const todayIso = () => { const d = new Date(); return `${d.getFullYear()}-${pad(
 export default function PortalCreateTicketScreen({ navigation }) {
   const { colors, spacing, radius, shadow } = useTheme();
   const styles = React.useMemo(() => makeStyles(colors, spacing, radius, shadow), [colors]);
-  const { team, createTicket, lookupCase } = useTickets();
+  const { team, createTicket, lookupCase, searchCases } = useTickets();
 
   const [form, setForm] = useState({ jt_no: '', customer: '', location: '', machine: '', serial_no: '', branch_id: '', type: 'hotline', status_note: '' });
   const [found, setFound] = useState('');
@@ -29,20 +29,43 @@ export default function PortalCreateTicketScreen({ navigation }) {
   const [saving, setSaving] = useState(false);
   const [done, setDone] = useState('');
   const set = (k, v) => setForm(p => ({ ...p, [k]: v }));
+  const [cases, setCases] = useState([]);
+  const typed = useRef('');   // the newest text, so a slow answer for older text is dropped
+  const picked = useRef('');  // the case just chosen: no list for it until the number changes
+
+  // A case from NetSuite fills the form, as on the Scheduler's ticket form.
+  const fill = (c) => {
+    picked.current = c.caseNumber || '';
+    setCases([]);
+    // Pre-pick the branch when exactly one branch code starts the case's ES branch ("MAK" in "MAKATI").
+    const matches = team.branches.filter(b => (c.branch || '').toUpperCase().startsWith(b.name.toUpperCase()));
+    setForm(p => ({
+      ...p, jt_no: c.caseNumber || p.jt_no, customer: c.customer || p.customer, location: c.location || p.location,
+      machine: c.machine || p.machine, serial_no: c.serial || p.serial_no,
+      type: TYPES.some(t => t.key === c.jobType) ? c.jobType : p.type,
+      branch_id: p.branch_id || (matches.length === 1 ? matches[0].id : ''),
+    }));
+    setFound([c.status && `NetSuite: ${c.status}`, c.serviceStatus, c.branch && `Branch ${c.branch}`, c.technician && `Assigned to ${c.technician}`].filter(Boolean).join(' · ') || 'Case found.');
+  };
+
+  // While the NetSuite # is typed (2 or more characters), the matching cases show under it.
+  useEffect(() => {
+    const text = form.jt_no.trim();
+    typed.current = text;
+    if (text.length < 2 || text === picked.current) { setCases([]); return; }
+    const timer = setTimeout(() => {
+      searchCases(text)
+        .then(list => { if (typed.current === text) setCases(list); })
+        .catch(() => { if (typed.current === text) setCases([]); }); // Find still works
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [form.jt_no]);
 
   const findCase = async () => {
     if (!form.jt_no.trim()) { setError('Type the NetSuite case number first.'); return; }
     setError(''); setFound(''); setFinding(true);
     try {
-      const c = await lookupCase(form.jt_no.trim());
-      // Pre-pick the branch when exactly one branch code starts the case's ES branch ("MAK" in "MAKATI").
-      const matches = team.branches.filter(b => (c.branch || '').toUpperCase().startsWith(b.name.toUpperCase()));
-      setForm(p => ({
-        ...p, jt_no: c.caseNumber || p.jt_no, customer: c.customer || p.customer, location: c.location || p.location,
-        machine: c.machine || p.machine, serial_no: c.serial || p.serial_no,
-        branch_id: p.branch_id || (matches.length === 1 ? matches[0].id : ''),
-      }));
-      setFound([c.status && `NetSuite: ${c.status}`, c.branch && `Branch ${c.branch}`, c.technician && `Assigned to ${c.technician}`].filter(Boolean).join(' · ') || 'Case found.');
+      fill(await lookupCase(form.jt_no.trim()));
     } catch (e) {
       setError(e.message);
     } finally {
@@ -90,6 +113,19 @@ export default function PortalCreateTicketScreen({ navigation }) {
               {finding ? <ActivityIndicator color="#fff" /> : <Text style={styles.findText}>Find</Text>}
             </TouchableOpacity>
           </View>
+          {cases.length > 0 && (
+            <View style={styles.caseList} accessibilityLabel="Matching NetSuite cases">
+              {cases.map(c => (
+                <TouchableOpacity key={c.caseNumber} style={styles.caseRow} onPress={() => fill(c)} accessibilityRole="button">
+                  <View style={styles.caseTop}>
+                    <Text style={styles.caseNo}>{c.caseNumber}{c.serviceStatus ? <Text style={styles.caseSub}>{`  ·  ${c.serviceStatus}`}</Text> : null}</Text>
+                    {!!c.branch && <Text style={styles.caseBranch}>{c.branch}</Text>}
+                  </View>
+                  <Text style={styles.caseClient} numberOfLines={1}>{c.customer || 'No client name'}{c.technician ? ` · ${c.technician}` : ''}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          )}
           {!!found && <Text style={styles.found}>{found}</Text>}
           <Field styles={styles} colors={colors} label="Client" value={form.customer} onChangeText={v => set('customer', v)} placeholder="Company or client name" />
           <Field styles={styles} colors={colors} label="Location" value={form.location} onChangeText={v => set('location', v)} placeholder="Address or site" />
@@ -193,6 +229,13 @@ const makeStyles = (colors, spacing, radius, shadow) => StyleSheet.create({
   findBtn: { minWidth: 72, height: 48, borderRadius: radius.md, backgroundColor: colors.primary, justifyContent: 'center', alignItems: 'center', paddingHorizontal: spacing.md },
   findText: { color: '#fff', fontWeight: '700', fontSize: 14 },
   found: { marginTop: 8, fontSize: 12.5, color: colors.success, fontWeight: '600' },
+  caseList: { marginTop: 8, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, overflow: 'hidden' },
+  caseRow: { paddingHorizontal: spacing.md, paddingVertical: 10, minHeight: 48, borderBottomWidth: 1, borderBottomColor: colors.border },
+  caseTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
+  caseNo: { fontSize: 14, fontWeight: '800', color: colors.text },
+  caseSub: { fontSize: 12.5, fontWeight: '500', color: colors.textMuted },
+  caseBranch: { fontSize: 11, fontWeight: '700', color: colors.textMuted, letterSpacing: 0.5 },
+  caseClient: { fontSize: 12.5, color: colors.textMuted, marginTop: 2 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginBottom: 6 },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 40, paddingHorizontal: spacing.md, borderRadius: radius.full, backgroundColor: colors.surfaceAlt, borderWidth: 1, borderColor: colors.border },
   chipOn: { backgroundColor: colors.primary, borderColor: colors.primary },

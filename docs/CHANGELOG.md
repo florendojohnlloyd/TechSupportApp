@@ -2,6 +2,10 @@
 
 Newest first. Add a line with every change to the app (and to the portal pieces the app depends on).
 
+## 2026-11-28
+
+- **New Ticket (Support): NetSuite cases listed while typing,** as on the web Scheduler's ticket form: type 2 or more digits of the NetSuite # and the matching cases show under it (case #, Service Status, branch, client, technician); tapping one fills client, location, machine, serial, branch and the Phone / Remote type. *Find* still works for one exact number. Needs the portal's new `/api/scheduler/team?q=` (portal branch `mobile-api`, not yet on staging); until then the app shows no list.
+
 ## 2026-11-27
 
 - **Bottom tabs instead of the side menu** (like Instagram or TikTok): Home, Tickets (Routes for FSEs) and Profile sit at the bottom of every screen; the ☰ buttons are gone. *View as…* moved to Profile (Branch Managers), and its "Viewing as … · Exit" strip now sits just above the tabs. Sent to the test APK as an auto-update (no reinstall). Metro now ignores Android build folders (`metro.config.js`): after an APK build their ~35,000 files hung the dev server.

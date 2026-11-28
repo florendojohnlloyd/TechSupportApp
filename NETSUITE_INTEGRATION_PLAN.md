@@ -152,10 +152,13 @@ The app does **not** connect to NetSuite directly: a NetSuite token on every pho
 | # | Feature | Needs | Status |
 |---|---|---|---|
 | 1 | Case status on each ticket ("NetSuite: Onsite Support", 🔒 Closed) | Nothing: `netsuite-cases?status=` is open to everyone with Scheduler access | **Built** (app only) |
+| 1b | New Ticket: cases listed while typing the NetSuite #, tap one to fill the form (as on the web ticket form) | `/api/scheduler/team?q=` (Support and Branch Managers; the web's search is for job editors only) | **Built 2026-11-28**, portal part on `mobile-api`, not yet deployed to staging |
 | 2 | Client concern and contact from the case messages, for the FSE's own jobs | Portal team: `netsuite-cases?messages=` is for job editors only | Ask the portal team |
 | 3 | Close Case from the app, for approved closers | Nothing new: they already have a personal token in the portal | Later |
 | 4 | FSE findings and report written to the NetSuite case | NetSuite admin (write access) and the portal team | To discuss |
 | 5 | Service Status updated in NetSuite when the FSE finishes | NetSuite admin and the portal team; whether it should be automatic | To discuss |
+
+**Which NetSuite staging reads (2026-11-28):** the Scheduler's NetSuite connection (`NETSUITE_SCHED_*`) is the production account by design (read-only SuiteQL; closing cases is off). Staging uses whatever account its Render settings name. The owner wants the **NetSuite sandbox** for testing: check the host of a case's *Open in NetSuite* link on staging (a sandbox account has `-sb1` in it) before testers use the lookups. Reads change nothing in NetSuite; any write (features 3–5) must be tried on the sandbox first.
 
 ## Decisions still needed
 
