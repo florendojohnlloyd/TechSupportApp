@@ -109,6 +109,7 @@ export function ticketFromJob(j, owner) {
     productModel: j.machine || '',
     serialNo: j.serial_no || '',
     status,
+    portalStatus: j.status, // the Scheduler's own word, e.g. noupdate (shown as No update)
     pendingReason: status === 'SERVICE_PENDING' ? j.status_note || '' : undefined,
     scheduledDate: j.end_date ? `${j.date} to ${j.end_date}` : j.date,
     assignedFSE: owner ? owner.uid : j.staff_id || null,

@@ -4,10 +4,10 @@ import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../context/AuthContext';
 import { useTickets } from '../../context/TicketContext';
 import { useTheme } from '../../context/ThemeContext';
-import { getStatusColor, getStatusLabel, isDone, dayOf, isoDay, daysOf } from '../../utils/ticketUtils';
+import { getStatusColor, getStatusLabel, isDone, dayOf, isoDay, daysOf, statusLabelOf, statusColorOf, statusBgOf, typeColorOf, statusFilters } from '../../utils/ticketUtils';
 import { AnimatedCard, PressableScale, FadeIn } from '../../components/Animated';
 import { getRoleConfig } from './roleConfig';
-import { PORTAL_URL } from '../../utils/portal';
+import { PORTAL_URL, JOB_TYPE_LABELS } from '../../utils/portal';
 
 // Field-service schedule buckets (shared across roles). Portal tickets go by their day (a later
 // day is upcoming); demo tickets have no dates, so they go by status.
@@ -61,10 +61,13 @@ export default function HomeScreen({ navigation }) {
     upcoming: dayTickets.filter(t => bucketOf(t, today) === 'upcoming').length,
     done: dayTickets.filter(t => bucketOf(t, today) === 'done').length,
   };
-  const filtered = filter === 'all' ? dayTickets : dayTickets.filter(t => bucketOf(t, today) === filter);
+  const filtered = filter === 'all' ? dayTickets
+    : PORTAL_URL ? dayTickets.filter(t => statusLabelOf(t) === filter) : dayTickets.filter(t => bucketOf(t, today) === filter);
   const title = day === today ? "Today's Schedule" : day === 'all' ? 'All Days' : `Schedule · ${dayLabel(day)}`;
 
   const badgeFor = (t) => {
+    // Connected to the portal: the Scheduler's own status word and colour, as in its calendar legend.
+    if (PORTAL_URL) return { text: statusLabelOf(t), bg: statusBgOf(t), color: statusColorOf(t) };
     const s = t.status;
     const b = bucketOf(t, today);
     if (b === 'done') return { text: 'Done', bg: colors.successBg, color: colors.success };
@@ -79,7 +82,7 @@ export default function HomeScreen({ navigation }) {
 
   const openTicket = (id) => navigation.navigate('Tickets', { screen: cfg.detailRoute, params: { ticketId: id } });
 
-  const FILTERS = [
+  const FILTERS = PORTAL_URL ? statusFilters(dayTickets) : [
     { key: 'all', label: `All (${counts.all})` },
     { key: 'active', label: `Active (${counts.active})` },
     { key: 'upcoming', label: `Upcoming (${counts.upcoming})` },
@@ -183,12 +186,12 @@ export default function HomeScreen({ navigation }) {
           const inProgress = bucket === 'active';
           return (
             <AnimatedCard key={t.id} index={i}>
-              <TouchableOpacity activeOpacity={0.85} onPress={() => openTicket(t.id)} style={[styles.jobCard, inProgress && styles.jobCardActive]}>
+              <TouchableOpacity activeOpacity={0.85} onPress={() => openTicket(t.id)} style={[styles.jobCard, inProgress && styles.jobCardActive, PORTAL_URL && { borderLeftWidth: 5, borderLeftColor: typeColorOf(t) }]}>
                 <View style={styles.jobRow}>
                   <View style={styles.timeCol}>
                     <Text style={styles.timeMain}>{dayOf(t)}</Text>
-                    <Text style={[styles.timeTag, inProgress && { color: colors.info }]}>
-                      {bucket === 'done' ? 'Completed' : bucket === 'active' ? 'In Progress' : 'Next Up'}
+                    <Text style={[styles.timeTag, !PORTAL_URL && inProgress && { color: colors.info }]}>
+                      {PORTAL_URL ? (JOB_TYPE_LABELS[t.jobType] || 'Job') : bucket === 'done' ? 'Completed' : bucket === 'active' ? 'In Progress' : 'Next Up'}
                     </Text>
                   </View>
                   <View style={{ flex: 1 }}>

@@ -9,7 +9,7 @@ import * as Location from 'expo-location';
 import { useAuth } from '../../context/AuthContext';
 import { useTickets } from '../../context/TicketContext';
 import { useTheme } from '../../context/ThemeContext';
-import { getStatusColor, getStatusBg, getStatusLabel, isDone, nsLabel } from '../../utils/ticketUtils';
+import { getStatusColor, getStatusBg, getStatusLabel, isDone, nsLabel, statusColorOf, statusLabelOf } from '../../utils/ticketUtils';
 import { AnimatedCard, PressableScale, ConfirmModal, SuccessModal } from '../../components/Animated';
 import CloseCaseButton from '../../components/CloseCaseButton';
 import PartsRequestSheet from '../../components/PartsRequestSheet';
@@ -226,7 +226,7 @@ export default function FSETicketDetailScreen({ route, navigation }) {
     <View style={styles.container}>
       {/* Header */}
       <LinearGradient
-        colors={[getStatusColor(ticket.status), getStatusColor(ticket.status) + 'CC']}
+        colors={[statusColorOf(ticket), statusColorOf(ticket) + 'CC']}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
         style={styles.header}
@@ -237,7 +237,7 @@ export default function FSETicketDetailScreen({ route, navigation }) {
           </TouchableOpacity>
           <View style={styles.headerRight}>
             <View style={styles.headerBadge}>
-              <Text style={styles.headerBadgeText}>{getStatusLabel(ticket.status)}</Text>
+              <Text style={styles.headerBadgeText}>{statusLabelOf(ticket)}</Text>
             </View>
             <TouchableOpacity onPress={() => navigation.popToTop()} style={styles.homeBtn}>
               <Ionicons name="home" size={20} color="#fff" />

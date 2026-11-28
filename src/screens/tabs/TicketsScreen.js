@@ -5,7 +5,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useAuth } from '../../context/AuthContext';
 import { useTickets } from '../../context/TicketContext';
 import { useTheme } from '../../context/ThemeContext';
-import { getStatusColor, getStatusBg, getStatusLabel } from '../../utils/ticketUtils';
+import { getStatusColor, getStatusBg, getStatusLabel, statusColorOf, statusBgOf, statusLabelOf } from '../../utils/ticketUtils';
 import { AnimatedCard, PressableScale } from '../../components/Animated';
 import { getRoleConfig } from './roleConfig';
 
@@ -40,16 +40,16 @@ export default function TicketsScreen({ navigation }) {
       <AnimatedCard index={index}>
         <View style={styles.card}>
           <View style={styles.cardRow}>
-            <View style={[styles.tIcon, { backgroundColor: getStatusColor(item.status) + '1A' }]}>
-              <Ionicons name="document-text" size={20} color={getStatusColor(item.status)} />
+            <View style={[styles.tIcon, { backgroundColor: statusColorOf(item) + '1A' }]}>
+              <Ionicons name="document-text" size={20} color={statusColorOf(item)} />
             </View>
             <View style={{ flex: 1 }}>
               <Text style={styles.clientName} numberOfLines={1}>{item.clientName}</Text>
               <Text style={styles.ticketNo}>{item.ticketNo}{item.nsStatus?.closed ? ' 🔒' : ''}</Text>
             </View>
-            <View style={[styles.statusPill, { backgroundColor: getStatusBg(item.status) }]}>
-              <View style={[styles.statusDot, { backgroundColor: getStatusColor(item.status) }]} />
-              <Text style={[styles.statusPillText, { color: getStatusColor(item.status) }]}>{getStatusLabel(item.status)}</Text>
+            <View style={[styles.statusPill, { backgroundColor: statusBgOf(item) }]}>
+              <View style={[styles.statusDot, { backgroundColor: statusColorOf(item) }]} />
+              <Text style={[styles.statusPillText, { color: statusColorOf(item) }]}>{statusLabelOf(item)}</Text>
             </View>
             <TouchableOpacity
               onPress={() => setExpandedId(expanded ? null : item.id)}

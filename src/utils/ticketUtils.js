@@ -14,10 +14,11 @@ export const TICKET_STATUSES = {
   CANCELLED: 'CANCELLED',
 };
 
-// Connected to the portal, tickets are Scheduler jobs: show the Scheduler's own words and colours
-// (red Pending, yellow Ongoing, orange Proceed to Onsite, green Successful, gray Cancelled).
+// Connected to the portal, tickets are Scheduler jobs: the words and colour coding of the web calendar's legend
+// (red Pending, yellow Ongoing, orange Proceed to Onsite, green Done, gray No update and Cancelled). The text
+// colours are one shade darker than the web's dots so they stay readable on a phone.
 const PORTAL_LABELS = {
-  ASSIGNED_FSE: 'Pending', ONSITE: 'Ongoing', SERVICE_PENDING: 'Proceed to Onsite', CLOSED: 'Successful', CANCELLED: 'Cancelled',
+  ASSIGNED_FSE: 'Pending', ONSITE: 'Ongoing', SERVICE_PENDING: 'Proceed to Onsite', CLOSED: 'Done', CANCELLED: 'Cancelled',
 };
 const PORTAL_COLORS = {
   ASSIGNED_FSE: '#DC2626', ONSITE: '#CA8A04', SERVICE_PENDING: '#EA580C', CLOSED: '#10B981', CANCELLED: '#64748B',
@@ -82,6 +83,26 @@ export const getStatusBg = (status) => {
 
 /** Nothing left to do on the ticket. */
 export const isDone = (status) => status === 'CLOSED' || status === 'CANCELLED';
+
+// A ticket's status as the Scheduler shows it. "No update" (the FSE has not reported) keeps the app's Pending
+// flow, so the FSE can still start it, but shows the Scheduler's gray No update.
+const noUpdate = (t) => !!PORTAL_URL && t?.portalStatus === 'noupdate';
+export const statusLabelOf = (t) => (noUpdate(t) ? 'No update' : getStatusLabel(t?.status));
+export const statusColorOf = (t) => (noUpdate(t) ? '#64748B' : getStatusColor(t?.status));
+export const statusBgOf = (t) => (noUpdate(t) ? '#F1F5F9' : getStatusBg(t?.status));
+
+// The web Scheduler's job type colours (the left edge of each calendar chip).
+export const TYPE_COLORS = {
+  installation: '#4F46E5', onsite: '#2563EB', hotline: '#EA580C', remote: '#0D9488', others: '#475569', leave: '#D97706', absent: '#EF4444',
+};
+export const typeColorOf = (t) => TYPE_COLORS[t?.jobType] || '#94A3B8';
+
+// Home filters in portal mode: All, then the Scheduler's statuses in its legend's order, with counts.
+const STATUS_ORDER = ['Pending', 'Ongoing', 'Proceed to Onsite', 'Done', 'No update', 'Cancelled'];
+export const statusFilters = (list) => [
+  { key: 'all', label: `All (${list.length})` },
+  ...STATUS_ORDER.map(l => ({ key: l, label: `${l} (${list.filter(t => statusLabelOf(t) === l).length})` })),
+];
 
 /** The NetSuite case status as the web Scheduler words it: "NetSuite: Onsite Support · Service Done", or "🔒 Closed in NetSuite". Empty when unknown (demo mode). */
 export const nsLabel = (t) => {

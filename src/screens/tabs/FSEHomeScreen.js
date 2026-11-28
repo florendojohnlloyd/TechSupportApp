@@ -6,7 +6,8 @@ import { useTickets } from '../../context/TicketContext';
 import { useTheme } from '../../context/ThemeContext';
 import { AnimatedCard, PressableScale, FadeIn } from '../../components/Animated';
 import JobDetailSheet from '../../components/JobDetailSheet';
-import { dayOf, isDone } from '../../utils/ticketUtils';
+import { dayOf, isDone, statusLabelOf, statusColorOf, statusBgOf, typeColorOf, statusFilters } from '../../utils/ticketUtils';
+import { PORTAL_URL, JOB_TYPE_LABELS } from '../../utils/portal';
 
 const DUTY = {
   on_duty: { label: 'On Duty', color: '#10B981' },
@@ -33,8 +34,10 @@ export default function FSEHomeScreen({ navigation }) {
   const [filter, setFilter] = useState('all');
   const [detailJob, setDetailJob] = useState(null);
 
-  const badgeFor = (s) => {
-    const b = bucketOf(s);
+  const badgeFor = (job) => {
+    // Connected to the portal: the Scheduler's own status word and colour, as in its calendar legend.
+    if (PORTAL_URL) return { text: statusLabelOf(job), bg: statusBgOf(job), color: statusColorOf(job) };
+    const b = bucketOf(job.status);
     if (b === 'done') return { text: 'Done', bg: colors.successBg, color: colors.success };
     if (b === 'active') return { text: 'Active', bg: colors.infoBg, color: colors.info };
     return { text: 'Scheduled', bg: colors.surfaceAlt, color: colors.textMuted };
@@ -47,7 +50,8 @@ export default function FSEHomeScreen({ navigation }) {
     upcoming: jobs.filter(j => bucketOf(j.status) === 'upcoming').length,
     done: jobs.filter(j => bucketOf(j.status) === 'done').length,
   };
-  const filtered = filter === 'all' ? jobs : jobs.filter(j => bucketOf(j.status) === filter);
+  const filtered = filter === 'all' ? jobs
+    : PORTAL_URL ? jobs.filter(j => statusLabelOf(j) === filter) : jobs.filter(j => bucketOf(j.status) === filter);
 
   const duty = DUTY[dutyStatus] || DUTY.on_duty;
   const cycleDuty = () => {
@@ -66,7 +70,7 @@ export default function FSEHomeScreen({ navigation }) {
     setDetailJob(job);
   };
 
-  const FILTERS = [
+  const FILTERS = PORTAL_URL ? statusFilters(jobs) : [
     { key: 'all', label: `All (${counts.all})` },
     { key: 'active', label: `Active (${counts.active})` },
     { key: 'upcoming', label: `Upcoming (${counts.upcoming})` },
@@ -146,7 +150,7 @@ export default function FSEHomeScreen({ navigation }) {
           </View>
         ) : filtered.map((job, i) => {
           const bucket = bucketOf(job.status);
-          const badge = badgeFor(job.status);
+          const badge = badgeFor(job);
           const canAccept = job.status === 'ASSIGNED_FSE';
           const inProgress = bucket === 'active';
           return (
@@ -154,14 +158,14 @@ export default function FSEHomeScreen({ navigation }) {
               <TouchableOpacity
                 activeOpacity={0.85}
                 onPress={() => canAccept ? acceptTicket(job) : openTicket(job.id)}
-                style={[styles.jobCard, inProgress && styles.jobCardActive]}
+                style={[styles.jobCard, inProgress && styles.jobCardActive, PORTAL_URL && { borderLeftWidth: 5, borderLeftColor: typeColorOf(job) }]}
               >
                 <View style={styles.jobRow}>
                   {/* Left time column */}
                   <View style={styles.timeCol}>
                     <Text style={styles.timeMain}>{dayOf(job)}</Text>
-                    <Text style={[styles.timeTag, inProgress && { color: colors.info }]}>
-                      {bucket === 'done' ? 'Completed' : bucket === 'active' ? 'In Progress' : 'Next Up'}
+                    <Text style={[styles.timeTag, !PORTAL_URL && inProgress && { color: colors.info }]}>
+                      {PORTAL_URL ? (JOB_TYPE_LABELS[job.jobType] || 'Job') : bucket === 'done' ? 'Completed' : bucket === 'active' ? 'In Progress' : 'Next Up'}
                     </Text>
                   </View>
 
