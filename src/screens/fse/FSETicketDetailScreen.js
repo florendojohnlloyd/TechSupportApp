@@ -11,6 +11,7 @@ import { useTickets } from '../../context/TicketContext';
 import { useTheme } from '../../context/ThemeContext';
 import { getStatusColor, getStatusBg, getStatusLabel, isDone, nsLabel } from '../../utils/ticketUtils';
 import { AnimatedCard, PressableScale, ConfirmModal, SuccessModal } from '../../components/Animated';
+import CloseCaseButton from '../../components/CloseCaseButton';
 import PartsRequestSheet from '../../components/PartsRequestSheet';
 import BudgetRequestSheet from '../../components/BudgetRequestSheet';
 import ServiceFeeModal from '../../components/ServiceFeeModal';
@@ -253,6 +254,7 @@ export default function FSETicketDetailScreen({ route, navigation }) {
       </LinearGradient>
 
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+        <CloseCaseButton ticket={ticket} />
 
         {/* Scheduled Visit Banner */}
         {ticket.scheduledDate && !isClosed && (

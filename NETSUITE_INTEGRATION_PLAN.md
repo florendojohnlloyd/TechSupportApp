@@ -155,7 +155,7 @@ The app does **not** connect to NetSuite directly: a NetSuite token on every pho
 | 1 | Case status on each ticket ("NetSuite: Onsite Support", 🔒 Closed) | Nothing: `netsuite-cases?status=` is open to everyone with Scheduler access | **Built** (app only) |
 | 1b | New Ticket: cases listed while typing the NetSuite #, tap one to fill the form (as on the web ticket form) | `/api/scheduler/team?q=` (Support and Branch Managers; the web's search is for job editors only) | **Built 2026-11-28**; portal part deployed to staging 11:33 (`5848ef26`). Waits for staging's NetSuite connection (below) |
 | 2 | Client concern and contact from the case messages, for the FSE's own jobs | Portal team: `netsuite-cases?messages=` is for job editors only | Ask the portal team |
-| 3 | Close Case from the app, for approved closers | Nothing new: they already have a personal token in the portal | Later |
+| 3 | Close Case from the app, for approved closers | Nothing new: they already have a personal token in the portal | **Built 2026-11-28** (app + `me.canCloseCase` on `/team`, portal `mobile-api`). To try on staging: NetSuite sandbox keys, `NETSUITE_SCHED_WRITE=sandbox`, `NETSUITE_SCHED_TOKEN_KEY`, and a closer's **sandbox** token added in the staging Scheduler › Settings › NetSuite Close Access (staging has its own database, so production tokens are not there) |
 | 4 | FSE findings and report written to the NetSuite case | NetSuite admin (write access) and the portal team | To discuss |
 | 5 | Service Status updated in NetSuite when the FSE finishes | NetSuite admin and the portal team; whether it should be automatic | To discuss |
 

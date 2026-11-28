@@ -12,6 +12,7 @@ import { useTheme } from '../../context/ThemeContext';
 import { getStatusColor, getStatusLabel, isDone, nsLabel } from '../../utils/ticketUtils';
 import { PORTAL_URL } from '../../utils/portal';
 import { AnimatedCard, PressableScale, ConfirmModal, SuccessModal } from '../../components/Animated';
+import CloseCaseButton from '../../components/CloseCaseButton';
 
 const FSE_LIST = [{ id: '3', name: 'Juan dela Cruz' }];
 
@@ -187,6 +188,7 @@ export default function BMTicketDetailScreen({ route, navigation }) {
       </LinearGradient>
 
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+        <CloseCaseButton ticket={ticket} />
 
         {/* Actions Card */}
         {!isDone(ticket.status) && (canApprove || canEscalate || canCloseRemote || canAssign || canHold || canMove || canOpenOnsite) && (

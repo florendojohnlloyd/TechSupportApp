@@ -250,6 +250,15 @@ export const TicketProvider = ({ children }) => {
   const lookupCase = async (caseNo) => (await portalFetch(`/api/scheduler/team?case=${encodeURIComponent(caseNo)}`)).case;
   // Cases matching what is typed so far (a portal without ?q answers with jobs, so: no list).
   const searchCases = async (text) => (await portalFetch(`/api/scheduler/team?q=${encodeURIComponent(text)}`)).cases || [];
+  // The web Scheduler's 🔒 Close Case: the portal sets the case's status to CLOSED in NetSuite with the
+  // closer's own NetSuite token (it refuses anyone without one) and logs it. Never while viewing as someone.
+  const closeNetsuiteCase = async (ticket) => {
+    if (viewAs) throw new Error(viewOnlyMessage());
+    const caseNo = ticket.jtNo.replace(/\D/g, '');
+    const result = await portalFetch('/api/scheduler/netsuite-cases', { method: 'POST', body: { action: 'close', caseNo } });
+    if (result.status) setTickets(prev => prev.map(t => (t.jtNo.replace(/\D/g, '') === caseNo ? { ...t, nsStatus: result.status } : t)));
+    return result;
+  };
 
   const addTicket = (ticketData) => {
     const newTicket = {
@@ -328,7 +337,7 @@ export const TicketProvider = ({ children }) => {
   const getTicketsByFSE = (fseUid) => tickets.filter(t => t.assignedFSE === fseUid);
 
   return (
-    <TicketContext.Provider value={{ tickets, addTicket, updateTicket, getTicket, getTicketsByFSE, addPartsRequest, addBudgetRequest, refreshJobs: PORTAL_URL ? loadJobs : null, portalNotice, team, createTicket, assignTicket, lookupCase, searchCases }}>
+    <TicketContext.Provider value={{ tickets, addTicket, updateTicket, getTicket, getTicketsByFSE, addPartsRequest, addBudgetRequest, refreshJobs: PORTAL_URL ? loadJobs : null, portalNotice, team, createTicket, assignTicket, lookupCase, searchCases, closeNetsuiteCase }}>
       {children}
     </TicketContext.Provider>
   );

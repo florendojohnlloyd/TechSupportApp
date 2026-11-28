@@ -8,6 +8,7 @@ import { useTheme } from '../../context/ThemeContext';
 import { getStatusColor, getStatusLabel, isDone, nsLabel } from '../../utils/ticketUtils';
 import { PORTAL_URL } from '../../utils/portal';
 import { AnimatedCard, PressableScale, ConfirmModal } from '../../components/Animated';
+import CloseCaseButton from '../../components/CloseCaseButton';
 
 export default function TicketDetailScreen({ route, navigation }) {
   const { colors, spacing, radius, shadow } = useTheme();
@@ -69,6 +70,7 @@ export default function TicketDetailScreen({ route, navigation }) {
       </LinearGradient>
 
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+        <CloseCaseButton ticket={ticket} />
         <AnimatedCard index={0}>
           <Card styles={styles} colors={colors} icon="person-outline" title="Client">
             <Row styles={styles} label="Name" value={ticket.clientName} />

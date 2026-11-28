@@ -66,7 +66,8 @@ export const AuthProvider = ({ children }) => {
   const startSession = (base, baseLabel, me, ov = overrides, save = true) => {
     const appRole = ['support', 'branch_manager', 'fse'].includes(me?.appRole) ? me.appRole : 'fse';
     const roleLabel = appRole === 'support' && me?.hotline ? 'Hotline Support' : baseLabel;
-    setUser({ ...base, role: appRole, roleLabel, staffId: me?.staffId || null, ...(ov[base.uid] || {}) });
+    // canCloseCase: an approved closer with a NetSuite token in the portal (the web shows them 🔒 Close Case)
+    setUser({ ...base, role: appRole, roleLabel, staffId: me?.staffId || null, canCloseCase: !!me?.canCloseCase, ...(ov[base.uid] || {}) });
     setUserRole(appRole);
     setSessionNotice('');
     if (save) AsyncStorage.setItem(SESSION_KEY, JSON.stringify({ base, baseLabel, me })).catch(() => {});
