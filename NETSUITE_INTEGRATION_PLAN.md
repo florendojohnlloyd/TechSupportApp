@@ -152,13 +152,15 @@ The app does **not** connect to NetSuite directly: a NetSuite token on every pho
 | # | Feature | Needs | Status |
 |---|---|---|---|
 | 1 | Case status on each ticket ("NetSuite: Onsite Support", 🔒 Closed) | Nothing: `netsuite-cases?status=` is open to everyone with Scheduler access | **Built** (app only) |
-| 1b | New Ticket: cases listed while typing the NetSuite #, tap one to fill the form (as on the web ticket form) | `/api/scheduler/team?q=` (Support and Branch Managers; the web's search is for job editors only) | **Built 2026-11-28**, portal part on `mobile-api`, not yet deployed to staging |
+| 1b | New Ticket: cases listed while typing the NetSuite #, tap one to fill the form (as on the web ticket form) | `/api/scheduler/team?q=` (Support and Branch Managers; the web's search is for job editors only) | **Built 2026-11-28**; portal part deployed to staging 11:33 (`5848ef26`). Waits for staging's NetSuite connection (below) |
 | 2 | Client concern and contact from the case messages, for the FSE's own jobs | Portal team: `netsuite-cases?messages=` is for job editors only | Ask the portal team |
 | 3 | Close Case from the app, for approved closers | Nothing new: they already have a personal token in the portal | Later |
 | 4 | FSE findings and report written to the NetSuite case | NetSuite admin (write access) and the portal team | To discuss |
 | 5 | Service Status updated in NetSuite when the FSE finishes | NetSuite admin and the portal team; whether it should be automatic | To discuss |
 
 **Which NetSuite staging reads (2026-11-28):** the Scheduler's NetSuite connection (`NETSUITE_SCHED_*`) is the production account by design (read-only SuiteQL; closing cases is off). Staging uses whatever account its Render settings name. The owner wants the **NetSuite sandbox** for testing: check the host of a case's *Open in NetSuite* link on staging (a sandbox account has `-sb1` in it) before testers use the lookups. Reads change nothing in NetSuite; any write (features 3–5) must be tried on the sandbox first.
+
+**Found 2026-11-28 11:35:** staging has **no** Scheduler NetSuite connection: the app's Find answers "NetSuite lookup is not set up on this server" (so the list while typing stays empty, and the web Scheduler's NetSuite search on staging is off too). To connect it to the NetSuite **sandbox**: in Render › `spmt-sandbox` › Environment, set `NETSUITE_SCHED_ACCOUNT_ID` (the sandbox account, e.g. `1234567_SB1`), `NETSUITE_SCHED_CONSUMER_KEY`, `NETSUITE_SCHED_CONSUMER_SECRET`, `NETSUITE_SCHED_TOKEN_ID`, `NETSUITE_SCHED_TOKEN_SECRET`, from a sandbox integration and a token whose role can view Support Cases and warranty registrations. No code change: the connection follows the account in those settings. Only someone with the keys enters them (not Claude).
 
 ## Decisions still needed
 
