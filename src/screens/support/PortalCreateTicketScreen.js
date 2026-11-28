@@ -145,7 +145,11 @@ export default function PortalCreateTicketScreen({ navigation }) {
               {cases.map(c => (
                 <TouchableOpacity key={c.caseNumber} style={styles.caseRow} onPress={() => fill(c)} accessibilityRole="button">
                   <View style={styles.caseTop}>
-                    <Text style={styles.caseNo}>{c.caseNumber}{c.serviceStatus ? <Text style={styles.caseSub}>{`  ·  ${c.serviceStatus}`}</Text> : null}</Text>
+                    <Text style={styles.caseNo}>
+                      {c.caseNumber}
+                      {/* Closed cases are marked as on the web calendar; an open one shows its case status */}
+                      <Text style={styles.caseSub}>{`  ·  ${/closed/i.test(c.status || '') ? '🔒 Closed' : [c.status, c.serviceStatus].filter(Boolean).join(' · ') || 'Open'}`}</Text>
+                    </Text>
                     {!!c.branch && <Text style={styles.caseBranch}>{c.branch}</Text>}
                   </View>
                   <Text style={styles.caseClient} numberOfLines={1}>{c.customer || 'No client name'}{c.technician ? ` · ${c.technician}` : ''}</Text>
