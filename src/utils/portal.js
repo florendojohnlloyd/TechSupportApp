@@ -82,6 +82,7 @@ export function roleLabelOf(portalUser) {
 
 const JOB_TYPES = {
   installation: 'Installation', onsite: 'Onsite', hotline: 'Phone Support', remote: 'Remote Support', others: 'Others',
+  leave: 'On Leave', absent: 'Absent',
 };
 
 export const JOB_TYPE_LABELS = JOB_TYPES;
@@ -90,11 +91,13 @@ export const JOB_TYPE_LABELS = JOB_TYPES;
 // null for the Support and Branch Manager lists (/team), where each job names its employee.
 export function ticketFromJob(j, owner) {
   const status = STATUS_FROM_PORTAL[j.status] || 'ASSIGNED_FSE';
+  // A leave or absence is a person's day off, shown like the web calendar's "Leave Gerald S." chip.
+  const absence = j.type === 'leave' || j.type === 'absent';
   return {
     id: j.id,
-    ticketNo: j.jt_no ? `NetSuite# ${j.jt_no}` : 'No NetSuite #',
+    ticketNo: absence ? JOB_TYPES[j.type] : j.jt_no ? `NetSuite# ${j.jt_no}` : 'No NetSuite #',
     jtNo: j.jt_no || '',
-    clientName: j.customer || 'No customer name',
+    clientName: absence ? j.staff_name || 'Employee' : j.customer || 'No customer name',
     customer: j.customer || '',
     clientAddress: j.location || '',
     branch: j.branch_name || '',

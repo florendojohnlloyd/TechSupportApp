@@ -107,7 +107,7 @@ Each ticket also shows its **NetSuite case status**, read through the portal lik
 
 **New Ticket (Support):** typing the NetSuite # (2 or more digits) lists the matching cases under it, as the web Scheduler's ticket form does (case #, Service Status, ES branch, client, technician). Tapping one fills the client, location, machine, serial, branch and the type (Phone or Remote Support, when the case status says so). *Find* still looks up one exact number.
 
-**Colours and words** follow the web Scheduler's calendar legend: Pending red, Ongoing yellow, Proceed to Onsite orange, Done green, No update and Cancelled gray, 🔒 Closed in NetSuite; each Home card's left edge has the job type's colour (Installation indigo, Onsite blue, Phone Support orange, Remote Support teal, Others slate). The Home filters are All plus those statuses.
+**Colours and words** follow the web Scheduler's calendar legend: Pending red, Ongoing yellow, Proceed to Onsite orange, Done green, No update and Cancelled gray, 🔒 Closed in NetSuite; each Home card's left edge has the job type's colour (Installation indigo, Onsite blue, Phone Support orange, Remote Support teal, Others slate). The Home filters are All plus those statuses. Leave and absences show as cards too (On Leave amber, Absent red), counted only under All; FSEs don't see their own (the portal's `/my-jobs` leaves them out).
 
 **Branch Manager tickets follow the web Scheduler's job ticket** (same API, fields and rules): New Ticket and *Edit ticket* on any ticket (type incl. Others, On Leave, Mark Absent; date and Est. End Date for an Installation; employees; every status with its required note; *Delete ticket*). The ticket also shows the case's NetSuite messages.
 

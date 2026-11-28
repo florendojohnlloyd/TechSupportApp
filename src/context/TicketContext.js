@@ -215,7 +215,8 @@ export const TicketProvider = ({ children }) => {
         // (main employee or companion), the way /my-jobs picks them.
         const data = await portalFetch('/api/scheduler/team');
         setTeam({ staff: data.staff || [], branches: data.branches || [], jobs: data.jobs || [], me: data.me || null });
-        let jobs = (data.jobs || []).filter(j => j.type !== 'leave' && j.type !== 'absent');
+        // Leave and absences show too, as on the web calendar (each person's own entry).
+        let jobs = data.jobs || [];
         const asFse = viewAs?.role === 'fse';
         if (asFse) jobs = jobs.filter(j => j.staff_id === viewAs.staffId || (j.extra_staff_ids || []).includes(viewAs.staffId));
         list = jobs.map(j => ticketFromJob(j, asFse ? user : null));

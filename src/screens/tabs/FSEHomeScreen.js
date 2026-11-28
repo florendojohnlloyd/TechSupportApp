@@ -6,7 +6,7 @@ import { useTickets } from '../../context/TicketContext';
 import { useTheme } from '../../context/ThemeContext';
 import { AnimatedCard, PressableScale, FadeIn } from '../../components/Animated';
 import JobDetailSheet from '../../components/JobDetailSheet';
-import { dayOf, isDone, statusLabelOf, statusColorOf, statusBgOf, typeColorOf, statusFilters } from '../../utils/ticketUtils';
+import { dayOf, isDone, isAbsence, statusLabelOf, statusColorOf, statusBgOf, typeColorOf, statusFilters } from '../../utils/ticketUtils';
 import { PORTAL_URL, JOB_TYPE_LABELS } from '../../utils/portal';
 
 const DUTY = {
@@ -151,13 +151,14 @@ export default function FSEHomeScreen({ navigation }) {
         ) : filtered.map((job, i) => {
           const bucket = bucketOf(job.status);
           const badge = badgeFor(job);
-          const canAccept = job.status === 'ASSIGNED_FSE';
+          const absence = isAbsence(job); // seen when viewing as someone: a day off, nothing to start
+          const canAccept = job.status === 'ASSIGNED_FSE' && !absence;
           const inProgress = bucket === 'active';
           return (
             <AnimatedCard key={job.id} index={i}>
               <TouchableOpacity
                 activeOpacity={0.85}
-                onPress={() => canAccept ? acceptTicket(job) : openTicket(job.id)}
+                onPress={() => (absence ? null : canAccept ? acceptTicket(job) : openTicket(job.id))}
                 style={[styles.jobCard, inProgress && styles.jobCardActive, PORTAL_URL && { borderLeftWidth: 5, borderLeftColor: typeColorOf(job) }]}
               >
                 <View style={styles.jobRow}>
@@ -198,7 +199,7 @@ export default function FSEHomeScreen({ navigation }) {
                     </View>
 
                     {/* Action */}
-                    {canAccept ? (
+                    {absence ? null : canAccept ? (
                       <View style={styles.viewDetailsHint}>
                         <Ionicons name="hand-right-outline" size={14} color={colors.textMuted} />
                         <Text style={styles.viewDetailsHintText}>Tap to view details</Text>
@@ -206,7 +207,7 @@ export default function FSEHomeScreen({ navigation }) {
                     ) : inProgress ? (
                       <PressableScale style={styles.progressBtn} onPress={() => openTicket(job.id)}>
                         <View style={styles.pulseDot} />
-                        <Text style={styles.progressBtnText}>On-Site In Progress • View Logs</Text>
+                        <Text style={styles.progressBtnText}>{job.status === 'SERVICE_PENDING' ? 'Proceed to Onsite • View details' : 'On-Site In Progress • View Logs'}</Text>
                       </PressableScale>
                     ) : (
                       <View style={styles.doneBtn}>

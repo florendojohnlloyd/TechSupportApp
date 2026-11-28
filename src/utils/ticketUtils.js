@@ -87,9 +87,13 @@ export const isDone = (status) => status === 'CLOSED' || status === 'CANCELLED';
 // A ticket's status as the Scheduler shows it. "No update" (the FSE has not reported) keeps the app's Pending
 // flow, so the FSE can still start it, but shows the Scheduler's gray No update.
 const noUpdate = (t) => !!PORTAL_URL && t?.portalStatus === 'noupdate';
-export const statusLabelOf = (t) => (noUpdate(t) ? 'No update' : getStatusLabel(t?.status));
-export const statusColorOf = (t) => (noUpdate(t) ? '#64748B' : getStatusColor(t?.status));
-export const statusBgOf = (t) => (noUpdate(t) ? '#F1F5F9' : getStatusBg(t?.status));
+// A leave or absence has no job status: it reads On Leave / Absent in the type's colour.
+const ABSENCE = { leave: { label: 'On Leave', color: '#B45309', bg: '#FEF3C7' }, absent: { label: 'Absent', color: '#DC2626', bg: '#FEE2E2' } };
+const absenceOf = (t) => (PORTAL_URL ? ABSENCE[t?.jobType] : undefined);
+export const isAbsence = (t) => !!absenceOf(t);
+export const statusLabelOf = (t) => absenceOf(t)?.label || (noUpdate(t) ? 'No update' : getStatusLabel(t?.status));
+export const statusColorOf = (t) => absenceOf(t)?.color || (noUpdate(t) ? '#64748B' : getStatusColor(t?.status));
+export const statusBgOf = (t) => absenceOf(t)?.bg || (noUpdate(t) ? '#F1F5F9' : getStatusBg(t?.status));
 
 // The web Scheduler's job type colours (the left edge of each calendar chip).
 export const TYPE_COLORS = {
