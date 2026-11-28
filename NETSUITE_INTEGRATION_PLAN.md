@@ -34,6 +34,7 @@ Service Manager / BSM ──► Support Scheduler (portal web) ──► Portal 
 | FSE roles are view-only in the portal; they see only their own tickets, matched to a staff row by name | `SchedulerClient.tsx` (`viewerStaffId`) |
 | The client's concern, contact person and phone are in the **NetSuite case messages**, not on the job | Job Ticket "Report" panel, `modules/scheduler/lib/netsuite-cases.ts` |
 | The portal reads case status live; approved closers close the case with their own NetSuite token | `docs/modules/SCHEDULER.md` › NetSuite close |
+| **Nothing else in the Scheduler writes to NetSuite** (checked 2026-11-28 on `main` and `dev`, code and history): creating or editing a job, its status, employee, date or note stays in the portal. Close Case sets only the case's Service Manager Status to CLOSED. Data flows the other way: the ticket form copies the case into the job (autofill), and the status shown is read live from NetSuite every 5 minutes | `modules/scheduler/lib/netsuite-cases.ts` (`closeCase`, the only `netsuiteWrite` on a case), `docs/SYSTEM_MAP.md` › Data written to NetSuite |
 
 ---
 
