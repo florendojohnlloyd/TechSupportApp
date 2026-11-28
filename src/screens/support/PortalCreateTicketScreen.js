@@ -74,7 +74,8 @@ export default function PortalCreateTicketScreen({ navigation, route }) {
   const { team, createTicket, lookupCase, searchCases, getTicket, saveJob, deleteJob } = useTickets();
 
   // A Branch Manager opening an existing ticket edits it (the web's Edit Job Ticket).
-  const editing = manager && route?.params?.ticketId ? getTicket(route.params.ticketId)?.job || null : null;
+  // Kept from the first render, so the screen stays the Edit form while the list reloads (e.g. after Delete).
+  const [editing] = useState(() => (manager && route?.params?.ticketId ? getTicket(route.params.ticketId)?.job || null : null));
   const [form, setForm] = useState(() => ({
     jt_no: editing?.jt_no || '', customer: editing?.customer || '', location: editing?.location || '',
     machine: editing?.machine || '', serial_no: editing?.serial_no || '', branch_id: editing?.branch_id || '',
@@ -360,7 +361,8 @@ export default function PortalCreateTicketScreen({ navigation, route }) {
               ) : people.map(s => {
                 const on = staffIds.includes(s.id);
                 const main = staffIds[0] === s.id;
-                const load = dayLoad(team.jobs, s.id, iso);
+                // When editing, this ticket itself doesn't count as the person's other work that day.
+                const load = dayLoad(editing ? team.jobs.filter(j => j.id !== editing.id) : team.jobs, s.id, iso);
                 return (
                   <TouchableOpacity key={s.id} style={[styles.person, on && styles.personOn, load.off && { opacity: 0.55 }]}
                     onPress={() => (absence ? setStaffIds(on ? [] : [s.id]) : togglePerson(s.id))}
