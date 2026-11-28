@@ -7,7 +7,7 @@ import { useTickets } from '../../context/TicketContext';
 import { useAuth } from '../../context/AuthContext';
 import { isoDay, dayLoad } from '../../utils/ticketUtils';
 import { useTheme } from '../../context/ThemeContext';
-import { PressableScale, SuccessModal } from '../../components/Animated';
+import { PressableScale, SuccessModal, ConfirmModal } from '../../components/Animated';
 
 // Support takes the call: the ticket is a Phone or Remote Support job in the portal Scheduler,
 // assigned to them. A call that needs a visit is later marked "Proceed to Onsite" on the ticket,
@@ -16,45 +16,92 @@ const SUPPORT_TYPES = [
   { key: 'hotline', label: 'Phone Support', icon: 'call' },
   { key: 'remote', label: 'Remote Support', icon: 'desktop' },
 ];
-// A Branch Manager creates any work ticket for one of their people (the portal's MANAGER_TYPES).
-// shortcut: one day only; a multi-day Installation gets its other days on the web Schedule page
+// A Branch Manager is a job editor of the web Scheduler: the same job ticket as its form (JobModal), saved
+// with its own job API, so its fields and rules apply here too.
 const MANAGER_TYPES = [
-  { key: 'onsite', label: 'Onsite', icon: 'car' },
   { key: 'installation', label: 'Installation', icon: 'construct' },
+  { key: 'onsite', label: 'Onsite', icon: 'car' },
   { key: 'hotline', label: 'Phone Support', icon: 'call' },
   { key: 'remote', label: 'Remote Support', icon: 'desktop' },
   { key: 'others', label: 'Others', icon: 'ellipsis-horizontal' },
+  { key: 'leave', label: 'On Leave', icon: 'umbrella' },
+  { key: 'absent', label: 'Mark Absent', icon: 'close-circle' },
 ];
-const dayText = (d) => d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+const STATUSES = [
+  { key: 'pending', label: 'Pending' }, { key: 'ongoing', label: 'Ongoing' }, { key: 'success', label: 'Done' },
+  { key: 'fail', label: 'Proceed to Onsite' }, { key: 'noupdate', label: 'No update' }, { key: 'cancel', label: 'Cancelled' },
+];
+const NOTE_LABEL = { fail: 'Proceed to Onsite note', ongoing: 'Ongoing note', cancel: 'Reason for cancellation' };
+const MAX_INSTALL_DAYS = 14; // as the web's job-days rule
 
+const dayText = (d) => d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
 const pad = (n) => String(n).padStart(2, '0');
 const todayIso = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+const dateOf = (iso) => (iso ? new Date(`${iso}T00:00:00`) : null);
+const daysBetween = (a, b) => Math.round((dateOf(b) - dateOf(a)) / 86400000);
 
-export default function PortalCreateTicketScreen({ navigation }) {
+/** The web ticket form's checks (JobModal.validate), for a Branch Manager's job. */
+export function jobError(f, staffIds) {
+  const absence = f.type === 'leave' || f.type === 'absent';
+  const field = f.type === 'onsite' || f.type === 'installation';
+  if (!f.type) return 'Job type is required.';
+  if (!staffIds.length) return 'Employee is required.';
+  if (!absence) {
+    if (field && !f.jt_no.trim()) return 'Netsuite# is required for this job type.';
+    if (!f.branch_id) return 'Branch is required.';
+    if (field && !f.customer.trim()) return 'Customer name is required.';
+  }
+  if (f.type === 'others' && !f.type_other.trim()) return 'Please describe the service.';
+  if (f.type === 'installation' && f.end_date) {
+    if (f.end_date < f.date) return "Est. End Date can't be before the Date.";
+    if (daysBetween(f.date, f.end_date) + 1 > MAX_INSTALL_DAYS) return `An installation can cover up to ${MAX_INSTALL_DAYS} days.`;
+  }
+  if (!absence && NOTE_LABEL[f.status] && !f.status_note.trim()) {
+    if (f.status === 'fail') return 'Please add a note for Proceed to Onsite.';
+    if (f.status === 'cancel') return 'Please provide a reason for cancellation.';
+    return 'Please provide an ongoing note.';
+  }
+  return null;
+}
+
+export default function PortalCreateTicketScreen({ navigation, route }) {
   const { colors: theme, spacing, radius, shadow, isDark } = useTheme();
   const { userRole } = useAuth();
   const manager = userRole === 'branch_manager';
   const colors = manager ? { ...theme, primary: theme.manager } : theme; // the Branch Manager's purple
   const types = manager ? MANAGER_TYPES : SUPPORT_TYPES;
   const styles = React.useMemo(() => makeStyles(colors, spacing, radius, shadow), [theme, manager]);
-  const { team, createTicket, lookupCase, searchCases } = useTickets();
+  const { team, createTicket, lookupCase, searchCases, getTicket, saveJob, deleteJob } = useTickets();
 
-  const [form, setForm] = useState({ jt_no: '', customer: '', location: '', machine: '', serial_no: '', branch_id: '', type: manager ? 'onsite' : 'hotline', status_note: '' });
-  const [day, setDay] = useState(new Date());
+  // A Branch Manager opening an existing ticket edits it (the web's Edit Job Ticket).
+  const editing = manager && route?.params?.ticketId ? getTicket(route.params.ticketId)?.job || null : null;
+  const [form, setForm] = useState(() => ({
+    jt_no: editing?.jt_no || '', customer: editing?.customer || '', location: editing?.location || '',
+    machine: editing?.machine || '', serial_no: editing?.serial_no || '', branch_id: editing?.branch_id || '',
+    type: editing?.type || (manager ? 'onsite' : 'hotline'), type_other: editing?.type_other || '',
+    status: editing?.status || 'pending', status_note: editing?.status_note || '',
+    jt_url: editing?.jt_url || '', end_date: editing?.end_date || '',
+  }));
+  const [day, setDay] = useState(dateOf(editing?.date) || new Date());
   const [pickDay, setPickDay] = useState(false);
+  const [pickEnd, setPickEnd] = useState(false);
   // Who does the job, in the order picked: the first is the main employee, the rest go along (as the web's
   // "Select employee(s)"); the portal takes up to 10 more.
-  const [staffIds, setStaffIds] = useState([]);
+  const [staffIds, setStaffIds] = useState(() => (editing ? [editing.staff_id, ...(editing.extra_staff_ids || [])].filter(Boolean) : []));
   const togglePerson = (id) => setStaffIds(p => (p.includes(id) ? p.filter(x => x !== id) : p.length > 10 ? p : [...p, id]));
   const [found, setFound] = useState('');
   const [error, setError] = useState('');
   const [finding, setFinding] = useState(false);
   const [saving, setSaving] = useState(false);
   const [done, setDone] = useState('');
+  const [askDelete, setAskDelete] = useState(false);
   const set = (k, v) => setForm(p => ({ ...p, [k]: v }));
   const [cases, setCases] = useState([]);
   const typed = useRef('');   // the newest text, so a slow answer for older text is dropped
-  const picked = useRef('');  // the case just chosen: no list for it until the number changes
+  const picked = useRef(editing?.jt_no || '');  // the case just chosen: no list for it until the number changes
+
+  const absence = manager && (form.type === 'leave' || form.type === 'absent');
+  const iso = isoDay(day);
 
   // A case from NetSuite fills the form, as on the Scheduler's ticket form.
   const fill = (c) => {
@@ -64,7 +111,7 @@ export default function PortalCreateTicketScreen({ navigation }) {
     const matches = team.branches.filter(b => (c.branch || '').toUpperCase().startsWith(b.name.toUpperCase()));
     setForm(p => ({
       ...p, jt_no: c.caseNumber || p.jt_no, customer: c.customer || p.customer, location: c.location || p.location,
-      machine: c.machine || p.machine, serial_no: c.serial || p.serial_no,
+      machine: c.machine || p.machine, serial_no: c.serial || p.serial_no, jt_url: c.url || p.jt_url,
       type: types.some(t => t.key === c.jobType) ? c.jobType : p.type,
       branch_id: p.branch_id || (matches.length === 1 ? matches[0].id : ''),
     }));
@@ -84,9 +131,11 @@ export default function PortalCreateTicketScreen({ navigation }) {
     return () => clearTimeout(timer);
   }, [form.jt_no]);
 
-  // Who can be picked: the chosen branch's people (everyone the manager sees when that branch lists nobody).
+  // Who can be picked: the chosen branch's people (everyone the manager sees when that branch lists nobody,
+  // or for a leave / absence, which needs no branch).
   const inBranch = team.staff.filter(s => s.home_branch_id === form.branch_id);
   const people = (inBranch.length ? inBranch : team.staff).slice().sort((a, b) => a.name.localeCompare(b.name));
+  const showPeople = !!form.branch_id || absence;
 
   const findCase = async () => {
     if (!form.jt_no.trim()) { setError('Type the NetSuite case number first.'); return; }
@@ -100,22 +149,77 @@ export default function PortalCreateTicketScreen({ navigation }) {
     }
   };
 
-  const save = async (status) => {
+  const names = () => {
+    const list = staffIds.map(id => team.staff.find(s => s.id === id)?.name).filter(Boolean);
+    return list.length > 1 ? `${list.slice(0, -1).join(', ')} and ${list[list.length - 1]}` : list[0] || 'the employee';
+  };
+
+  // Support: a Phone / Remote Support ticket for themself, through the portal's /team.
+  const saveSupport = async (status) => {
     if (!form.branch_id) { setError('Choose a branch.'); return; }
-    if (manager && !staffIds.length) { setError('Choose the employee who does the job.'); return; }
     setError(''); setSaving(true);
     try {
-      await createTicket({ ...form, status, ...(manager ? { date: isoDay(day), staff_id: staffIds[0], extra_staff_ids: staffIds.slice(1) } : { date: todayIso() }) });
-      const names = staffIds.map(id => team.staff.find(s => s.id === id)?.name).filter(Boolean);
-      const who = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0] || 'the employee';
-      setDone(manager ? `Assigned to ${who} on ${dayText(day)}. It is on their Home and in the portal Scheduler now.`
-        : status === 'success' ? 'Saved as Successful: solved on the call.' : 'Saved as Pending in the Scheduler.');
+      await createTicket({ ...form, status, date: todayIso() });
+      setDone(status === 'success' ? 'Saved as Done: solved on the call.' : 'Saved as Pending in the Scheduler.');
     } catch (e) {
       setError(e.message);
     } finally {
       setSaving(false);
     }
   };
+
+  // Branch Manager: the web form's save (JobModal.handleSave) through the web's own job API.
+  const saveManager = async () => {
+    const f = { ...form, date: iso };
+    const problem = jobError(f, staffIds);
+    if (problem) { setError(problem); return; }
+    setError(''); setSaving(true);
+    try {
+      await saveJob({
+        ...(editing ? { id: editing.id } : {}),
+        date: iso,
+        end_date: f.type === 'installation' && f.end_date > iso ? f.end_date : null,
+        jt_no: absence ? '' : f.jt_no.trim(),
+        staff_id: staffIds[0],
+        extra_staff_ids: absence ? [] : staffIds.slice(1),
+        branch_id: f.branch_id || team.staff.find(s => s.id === staffIds[0])?.home_branch_id || null,
+        customer: absence ? '' : f.customer.trim(),
+        type: f.type,
+        type_other: f.type === 'others' ? f.type_other.trim() : '',
+        status: absence ? 'pending' : f.status,
+        status_note: !absence && NOTE_LABEL[f.status] ? f.status_note.trim() : '',
+        ...(absence ? {} : { location: f.location.trim(), machine: f.machine.trim(), serial_no: f.serial_no.trim(), jt_url: f.jt_url }),
+      });
+      setDone(editing ? 'Saved. The portal Scheduler shows the change now.'
+        : absence ? `${names()}: ${f.type === 'leave' ? 'on leave' : 'absent'} on ${dayText(day)}.`
+          : `Assigned to ${names()} on ${dayText(day)}. It is on their Home and in the portal Scheduler now.`);
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const remove = async () => {
+    setAskDelete(false); setSaving(true);
+    try {
+      await deleteJob(editing.id);
+      setDone('Ticket deleted.');
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const dateButton = (label, value, onPress, extra) => (
+    <TouchableOpacity style={styles.dayBtn} onPress={onPress} accessibilityRole="button" accessibilityLabel={`${label}: ${value}. Tap to change`}>
+      <Ionicons name="calendar-outline" size={18} color={colors.primary} />
+      <Text style={styles.dayText}>{value}</Text>
+      {extra}
+      <Ionicons name="chevron-down" size={16} color={colors.textMuted} />
+    </TouchableOpacity>
+  );
 
   return (
     <View style={styles.container}>
@@ -124,118 +228,176 @@ export default function PortalCreateTicketScreen({ navigation }) {
           <Ionicons name="arrow-back" size={22} color="#fff" />
         </TouchableOpacity>
         <View style={{ flex: 1 }}>
-          <Text style={styles.headerTitle}>New Ticket</Text>
-          <Text style={styles.headerSub}>{manager ? 'A job for one of your people, in the portal Scheduler' : 'Becomes a job in the portal Scheduler'}</Text>
+          <Text style={styles.headerTitle}>{editing ? 'Edit Ticket' : 'New Ticket'}</Text>
+          <Text style={styles.headerSub}>{manager ? 'A job ticket in the portal Scheduler, as on the web' : 'Becomes a job in the portal Scheduler'}</Text>
         </View>
       </LinearGradient>
 
       <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-        <Section styles={styles} colors={colors} icon="pricetag-outline" title="NetSuite case">
-          <View style={styles.findRow}>
-            <TextInput
-              style={[styles.input, { flex: 1 }]}
-              value={form.jt_no}
-              onChangeText={v => set('jt_no', v)}
-              placeholder="Case number, e.g. 10495"
-              placeholderTextColor={colors.textLight}
-              keyboardType="number-pad"
-            />
-            <TouchableOpacity style={styles.findBtn} onPress={findCase} disabled={finding} accessibilityRole="button">
-              {finding ? <ActivityIndicator color="#fff" /> : <Text style={styles.findText}>Find</Text>}
-            </TouchableOpacity>
-          </View>
-          {cases.length > 0 && (
-            <View style={styles.caseList} accessibilityLabel="Matching NetSuite cases">
-              {cases.map(c => (
-                <TouchableOpacity key={c.caseNumber} style={styles.caseRow} onPress={() => fill(c)} accessibilityRole="button">
-                  <View style={styles.caseTop}>
-                    <Text style={styles.caseNo}>
-                      {c.caseNumber}
-                      {/* Closed cases are marked as on the web calendar; an open one shows its case status */}
-                      <Text style={styles.caseSub}>{`  ·  ${/closed/i.test(c.status || '') ? '🔒 Closed' : [c.status, c.serviceStatus].filter(Boolean).join(' · ') || 'Open'}`}</Text>
-                    </Text>
-                    {!!c.branch && <Text style={styles.caseBranch}>{c.branch}</Text>}
-                  </View>
-                  <Text style={styles.caseClient} numberOfLines={1}>{c.customer || 'No client name'}{c.technician ? ` · ${c.technician}` : ''}</Text>
-                </TouchableOpacity>
-              ))}
+        {manager && (
+          <Section styles={styles} colors={colors} icon="briefcase-outline" title="Job type">
+            <View style={styles.chips}>
+              {types.map(t => {
+                const on = form.type === t.key;
+                return (
+                  <TouchableOpacity key={t.key} style={[styles.chip, on && styles.chipOn]} onPress={() => set('type', t.key)} accessibilityRole="radio" accessibilityState={{ selected: on }}>
+                    <Ionicons name={t.icon} size={15} color={on ? '#fff' : colors.textMuted} />
+                    <Text style={[styles.chipText, on && styles.chipTextOn]}>{t.label}</Text>
+                  </TouchableOpacity>
+                );
+              })}
             </View>
-          )}
-          {!!found && <Text style={styles.found}>{found}</Text>}
-          <Field styles={styles} colors={colors} label="Client" value={form.customer} onChangeText={v => set('customer', v)} placeholder="Company or client name" />
-          <Field styles={styles} colors={colors} label="Location" value={form.location} onChangeText={v => set('location', v)} placeholder="Address or site" />
-          <Field styles={styles} colors={colors} label="Machine" value={form.machine} onChangeText={v => set('machine', v)} placeholder="e.g. Epson SureColor S40600" />
-          <Field styles={styles} colors={colors} label="Serial number" value={form.serial_no} onChangeText={v => set('serial_no', v)} placeholder="Serial" />
-        </Section>
+            {form.type === 'others' && (
+              <Field styles={styles} colors={colors} label="Describe the service" value={form.type_other} onChangeText={v => set('type_other', v)} placeholder="e.g. Delivery of spare parts" />
+            )}
+          </Section>
+        )}
 
-        <Section styles={styles} colors={colors} icon={manager ? 'briefcase-outline' : 'call-outline'} title={manager ? 'The job' : 'The call'}>
-          <Text style={styles.label}>Type</Text>
-          <View style={styles.chips}>
-            {types.map(t => {
-              const on = form.type === t.key;
-              return (
-                <TouchableOpacity key={t.key} style={[styles.chip, on && styles.chipOn]} onPress={() => set('type', t.key)} accessibilityRole="radio" accessibilityState={{ selected: on }}>
-                  <Ionicons name={t.icon} size={15} color={on ? '#fff' : colors.textMuted} />
-                  <Text style={[styles.chipText, on && styles.chipTextOn]}>{t.label}</Text>
-                </TouchableOpacity>
-              );
-            })}
-          </View>
+        {!absence && (
+          <Section styles={styles} colors={colors} icon="pricetag-outline" title="NetSuite case">
+            <View style={styles.findRow}>
+              <TextInput
+                style={[styles.input, { flex: 1 }]}
+                value={form.jt_no}
+                onChangeText={v => set('jt_no', v)}
+                placeholder="Case number, e.g. 10495"
+                placeholderTextColor={colors.textLight}
+                keyboardType="number-pad"
+              />
+              <TouchableOpacity style={styles.findBtn} onPress={findCase} disabled={finding} accessibilityRole="button">
+                {finding ? <ActivityIndicator color="#fff" /> : <Text style={styles.findText}>Find</Text>}
+              </TouchableOpacity>
+            </View>
+            {cases.length > 0 && (
+              <View style={styles.caseList} accessibilityLabel="Matching NetSuite cases">
+                {cases.map(c => (
+                  <TouchableOpacity key={c.caseNumber} style={styles.caseRow} onPress={() => fill(c)} accessibilityRole="button">
+                    <View style={styles.caseTop}>
+                      <Text style={styles.caseNo}>
+                        {c.caseNumber}
+                        {/* Closed cases are marked as on the web calendar; an open one shows its case status */}
+                        <Text style={styles.caseSub}>{`  ·  ${/closed/i.test(c.status || '') ? '🔒 Closed' : [c.status, c.serviceStatus].filter(Boolean).join(' · ') || 'Open'}`}</Text>
+                      </Text>
+                      {!!c.branch && <Text style={styles.caseBranch}>{c.branch}</Text>}
+                    </View>
+                    <Text style={styles.caseClient} numberOfLines={1}>{c.customer || 'No client name'}{c.technician ? ` · ${c.technician}` : ''}</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            )}
+            {!!found && <Text style={styles.found}>{found}</Text>}
+            <Field styles={styles} colors={colors} label="Client" value={form.customer} onChangeText={v => set('customer', v)} placeholder="Company or client name" />
+            <Field styles={styles} colors={colors} label="Location" value={form.location} onChangeText={v => set('location', v)} placeholder="Address or site" />
+            <Field styles={styles} colors={colors} label="Machine" value={form.machine} onChangeText={v => set('machine', v)} placeholder="e.g. Epson SureColor S40600" />
+            <Field styles={styles} colors={colors} label="Serial number" value={form.serial_no} onChangeText={v => set('serial_no', v)} placeholder="Serial" />
+          </Section>
+        )}
+
+        <Section styles={styles} colors={colors} icon={manager ? 'people-outline' : 'call-outline'} title={manager ? 'When and who' : 'The call'}>
+          {!manager && (
+            <>
+              <Text style={styles.label}>Type</Text>
+              <View style={styles.chips}>
+                {types.map(t => {
+                  const on = form.type === t.key;
+                  return (
+                    <TouchableOpacity key={t.key} style={[styles.chip, on && styles.chipOn]} onPress={() => set('type', t.key)} accessibilityRole="radio" accessibilityState={{ selected: on }}>
+                      <Ionicons name={t.icon} size={15} color={on ? '#fff' : colors.textMuted} />
+                      <Text style={[styles.chipText, on && styles.chipTextOn]}>{t.label}</Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            </>
+          )}
           {manager && (
             <>
-              <Text style={styles.label}>Day</Text>
-              <TouchableOpacity style={styles.dayBtn} onPress={() => setPickDay(true)} accessibilityRole="button" accessibilityLabel={`Day: ${dayText(day)}. Tap to change`}>
-                <Ionicons name="calendar-outline" size={18} color={colors.primary} />
-                <Text style={styles.dayText}>{dayText(day)}</Text>
-                <Ionicons name="chevron-down" size={16} color={colors.textMuted} />
-              </TouchableOpacity>
+              <Text style={styles.label}>Date</Text>
+              {dateButton('Date', dayText(day), () => setPickDay(true))}
               {pickDay && (
-                <DateTimePicker
-                  value={day}
-                  mode="date"
-                  display={Platform.OS === 'ios' ? 'inline' : 'default'}
-                  themeVariant={isDark ? 'dark' : 'light'}
-                  onChange={(_, picked) => { if (Platform.OS === 'android') setPickDay(false); if (picked) setDay(picked); }}
-                />
+                <DateTimePicker value={day} mode="date" display={Platform.OS === 'ios' ? 'inline' : 'default'} themeVariant={isDark ? 'dark' : 'light'}
+                  onChange={(_, d) => { if (Platform.OS === 'android') setPickDay(false); if (d) setDay(d); }} />
+              )}
+              {form.type === 'installation' && (
+                <>
+                  <Text style={styles.label}>Est. End Date (optional, for an installation over several days)</Text>
+                  {dateButton('Est. End Date', form.end_date ? dayText(dateOf(form.end_date)) : 'One day only', () => setPickEnd(true),
+                    form.end_date > iso ? <Text style={styles.daysTag}>{daysBetween(iso, form.end_date) + 1} days</Text> : null)}
+                  {!!form.end_date && (
+                    <TouchableOpacity onPress={() => set('end_date', '')} style={styles.clearBtn} accessibilityRole="button">
+                      <Text style={styles.clearText}>Clear end date</Text>
+                    </TouchableOpacity>
+                  )}
+                  {pickEnd && (
+                    <DateTimePicker value={dateOf(form.end_date) || day} mode="date" minimumDate={day} display={Platform.OS === 'ios' ? 'inline' : 'default'} themeVariant={isDark ? 'dark' : 'light'}
+                      onChange={(_, d) => { if (Platform.OS === 'android') setPickEnd(false); if (d) set('end_date', isoDay(d)); }} />
+                  )}
+                </>
               )}
             </>
           )}
-          <Text style={styles.label}>Branch</Text>
-          <View style={styles.chips}>
-            {team.branches.map(b => {
-              const on = form.branch_id === b.id;
-              return (
-                <TouchableOpacity key={b.id} style={[styles.chip, on && styles.chipOn]} onPress={() => set('branch_id', b.id)} accessibilityRole="radio" accessibilityState={{ selected: on }}>
-                  <Text style={[styles.chipText, on && styles.chipTextOn]}>{b.name}</Text>
-                </TouchableOpacity>
-              );
-            })}
-          </View>
+          {!absence && (
+            <>
+              <Text style={styles.label}>Branch</Text>
+              <View style={styles.chips}>
+                {team.branches.map(b => {
+                  const on = form.branch_id === b.id;
+                  return (
+                    <TouchableOpacity key={b.id} style={[styles.chip, on && styles.chipOn]} onPress={() => set('branch_id', b.id)} accessibilityRole="radio" accessibilityState={{ selected: on }}>
+                      <Text style={[styles.chipText, on && styles.chipTextOn]}>{b.name}</Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            </>
+          )}
           {manager && (
             <>
-              <Text style={styles.label}>Employees{staffIds.length ? ` (${staffIds.length} picked)` : ''}</Text>
-              {!!form.branch_id && <Text style={styles.hint}>Tap everyone who goes. The first one you tap is the main employee.</Text>}
-              {!form.branch_id ? (
+              <Text style={styles.label}>{absence ? 'Employee' : 'Employees'}{staffIds.length ? ` (${staffIds.length} picked)` : ''}</Text>
+              {showPeople && !absence && <Text style={styles.hint}>Tap everyone who goes. The first one you tap is the main employee.</Text>}
+              {!showPeople ? (
                 <Text style={styles.hint}>Choose a branch to see its people.</Text>
               ) : people.map(s => {
                 const on = staffIds.includes(s.id);
                 const main = staffIds[0] === s.id;
-                const load = dayLoad(team.jobs, s.id, isoDay(day));
+                const load = dayLoad(team.jobs, s.id, iso);
                 return (
-                  <TouchableOpacity key={s.id} style={[styles.person, on && styles.personOn, load.off && { opacity: 0.55 }]} onPress={() => togglePerson(s.id)} accessibilityRole="checkbox" accessibilityState={{ checked: on }}>
+                  <TouchableOpacity key={s.id} style={[styles.person, on && styles.personOn, load.off && { opacity: 0.55 }]}
+                    onPress={() => (absence ? setStaffIds(on ? [] : [s.id]) : togglePerson(s.id))}
+                    accessibilityRole={absence ? 'radio' : 'checkbox'} accessibilityState={absence ? { selected: on } : { checked: on }}>
                     <View style={{ flex: 1 }}>
                       <Text style={styles.personName}>{s.name}</Text>
                       <Text style={[styles.personLoad, { color: load.free ? colors.success : load.off ? colors.textMuted : colors.warning }]}>{load.text}</Text>
                     </View>
-                    {main && <Text style={styles.mainTag}>Main</Text>}
-                    <Ionicons name={on ? 'checkbox' : 'square-outline'} size={22} color={on ? colors.primary : colors.textLight} />
+                    {main && !absence && <Text style={styles.mainTag}>Main</Text>}
+                    <Ionicons name={on ? (absence ? 'radio-button-on' : 'checkbox') : (absence ? 'radio-button-off' : 'square-outline')} size={22} color={on ? colors.primary : colors.textLight} />
                   </TouchableOpacity>
                 );
               })}
             </>
           )}
-          <Field styles={styles} colors={colors} label="Concern / notes" value={form.status_note} onChangeText={v => set('status_note', v)} placeholder="What the client reported" multiline />
+          {!manager && (
+            <Field styles={styles} colors={colors} label="Concern / notes" value={form.status_note} onChangeText={v => set('status_note', v)} placeholder="What the client reported" multiline />
+          )}
         </Section>
+
+        {manager && !absence && (
+          <Section styles={styles} colors={colors} icon="flag-outline" title="Status">
+            <View style={styles.chips}>
+              {STATUSES.map(s => {
+                const on = form.status === s.key;
+                return (
+                  <TouchableOpacity key={s.key} style={[styles.chip, on && styles.chipOn]} onPress={() => set('status', s.key)} accessibilityRole="radio" accessibilityState={{ selected: on }}>
+                    <Text style={[styles.chipText, on && styles.chipTextOn]}>{s.label}</Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+            {!!NOTE_LABEL[form.status] && (
+              <Field styles={styles} colors={colors} label={`${NOTE_LABEL[form.status]} (required)`} value={form.status_note} onChangeText={v => set('status_note', v)} placeholder="Type the note" multiline />
+            )}
+          </Section>
+        )}
 
         {!!error && (
           <View style={styles.errorBox}>
@@ -246,25 +408,41 @@ export default function PortalCreateTicketScreen({ navigation }) {
 
         <View style={styles.actions}>
           {!manager && (
-            <PressableScale style={[styles.btn, styles.btnOutline]} onPress={() => save('success')} disabled={saving}>
+            <PressableScale style={[styles.btn, styles.btnOutline]} onPress={() => saveSupport('success')} disabled={saving}>
               <Ionicons name="checkmark-done" size={18} color={colors.success} />
               <Text style={[styles.btnText, { color: colors.success }]}>Solved by phone</Text>
             </PressableScale>
           )}
-          <PressableScale style={[styles.btn, { backgroundColor: colors.primary }]} onPress={() => save('pending')} disabled={saving}>
-            {saving ? <ActivityIndicator color="#fff" /> : <Ionicons name="add-circle" size={18} color="#fff" />}
-            <Text style={[styles.btnText, { color: '#fff' }]}>{manager ? 'Create and assign' : 'Create Ticket'}</Text>
+          <PressableScale style={[styles.btn, { backgroundColor: colors.primary }]} onPress={() => (manager ? saveManager() : saveSupport('pending'))} disabled={saving}>
+            {saving ? <ActivityIndicator color="#fff" /> : <Ionicons name={editing ? 'save-outline' : 'add-circle'} size={18} color="#fff" />}
+            <Text style={[styles.btnText, { color: '#fff' }]}>{editing ? 'Save changes' : manager ? 'Create and assign' : 'Create Ticket'}</Text>
           </PressableScale>
         </View>
+        {editing && (
+          <TouchableOpacity style={styles.deleteBtn} onPress={() => setAskDelete(true)} disabled={saving} accessibilityRole="button">
+            <Ionicons name="trash-outline" size={18} color={colors.danger} />
+            <Text style={[styles.btnText, { color: colors.danger }]}>Delete ticket</Text>
+          </TouchableOpacity>
+        )}
         <View style={{ height: 40 }} />
       </ScrollView>
 
+      <ConfirmModal
+        visible={askDelete}
+        title="Delete Job Ticket?"
+        message="It is removed from the portal Scheduler for everyone. The NetSuite case is not changed."
+        confirmLabel="Delete ticket"
+        cancelLabel="Keep it"
+        variant="danger"
+        onConfirm={remove}
+        onCancel={() => setAskDelete(false)}
+      />
       <SuccessModal
         visible={!!done}
-        title="Ticket saved"
+        title={done === 'Ticket deleted.' ? 'Deleted' : 'Ticket saved'}
         message={done}
         variant="success"
-        onClose={() => { setDone(''); navigation.goBack(); }}
+        onClose={() => { const gone = done === 'Ticket deleted.'; setDone(''); gone ? navigation.popToTop() : navigation.goBack(); }}
       />
     </View>
   );
@@ -323,6 +501,9 @@ const makeStyles = (colors, spacing, radius, shadow) => StyleSheet.create({
   hint: { fontSize: 13, color: colors.textMuted, marginBottom: 6 },
   dayBtn: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48, paddingHorizontal: spacing.md, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surfaceAlt, marginBottom: 6 },
   dayText: { flex: 1, fontSize: 15, fontWeight: '600', color: colors.text },
+  daysTag: { fontSize: 12, fontWeight: '700', color: colors.primary },
+  clearBtn: { alignSelf: 'flex-start', paddingVertical: 6, marginBottom: 6 },
+  clearText: { fontSize: 13, fontWeight: '600', color: colors.primary },
   person: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 52, paddingHorizontal: spacing.md, paddingVertical: 8, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, marginBottom: 8 },
   personOn: { borderColor: colors.primary, borderWidth: 1.5, backgroundColor: colors.primary + '12' },
   personName: { fontSize: 14.5, fontWeight: '600', color: colors.text },
@@ -334,4 +515,5 @@ const makeStyles = (colors, spacing, radius, shadow) => StyleSheet.create({
   btn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: radius.md, minHeight: 52 },
   btnOutline: { backgroundColor: colors.successBg, borderWidth: 1, borderColor: colors.success },
   btnText: { fontSize: 14.5, fontWeight: '700' },
+  deleteBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 48, marginTop: spacing.md, borderRadius: radius.md, borderWidth: 1, borderColor: colors.danger + '66', backgroundColor: colors.dangerBg },
 });

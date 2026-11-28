@@ -252,6 +252,22 @@ export const TicketProvider = ({ children }) => {
   const searchCases = async (text) => (await portalFetch(`/api/scheduler/team?q=${encodeURIComponent(text)}`)).cases || [];
   // The web Scheduler's 🔒 Close Case: the portal sets the case's status to CLOSED in NetSuite with the
   // closer's own NetSuite token (it refuses anyone without one) and logs it. Never while viewing as someone.
+  // Branch Managers are the web Scheduler's job editors: they save and delete with its own job API
+  // (/api/scheduler/jobs), so the web's rules and fields apply in the app too.
+  const saveJob = async (job) => {
+    if (viewAs) throw new Error(viewOnlyMessage());
+    const result = await portalFetch('/api/scheduler/jobs', { method: 'POST', body: job });
+    await loadJobs();
+    return result;
+  };
+  const deleteJob = async (id) => {
+    if (viewAs) throw new Error(viewOnlyMessage());
+    await portalFetch(`/api/scheduler/jobs?id=${encodeURIComponent(id)}`, { method: 'DELETE' });
+    await loadJobs();
+  };
+  // The NetSuite case's messages (the web ticket's Report panel): concern, contact, updates. Job editors only.
+  const caseMessages = async (jtNo) => (await portalFetch(`/api/scheduler/netsuite-cases?messages=${encodeURIComponent(jtNo)}`)).messages || [];
+
   const closeNetsuiteCase = async (ticket) => {
     if (viewAs) throw new Error(viewOnlyMessage());
     const caseNo = ticket.jtNo.replace(/\D/g, '');
@@ -337,7 +353,7 @@ export const TicketProvider = ({ children }) => {
   const getTicketsByFSE = (fseUid) => tickets.filter(t => t.assignedFSE === fseUid);
 
   return (
-    <TicketContext.Provider value={{ tickets, addTicket, updateTicket, getTicket, getTicketsByFSE, addPartsRequest, addBudgetRequest, refreshJobs: PORTAL_URL ? loadJobs : null, portalNotice, team, createTicket, assignTicket, lookupCase, searchCases, closeNetsuiteCase }}>
+    <TicketContext.Provider value={{ tickets, addTicket, updateTicket, getTicket, getTicketsByFSE, addPartsRequest, addBudgetRequest, refreshJobs: PORTAL_URL ? loadJobs : null, portalNotice, team, createTicket, assignTicket, lookupCase, searchCases, closeNetsuiteCase, saveJob, deleteJob, caseMessages }}>
       {children}
     </TicketContext.Provider>
   );

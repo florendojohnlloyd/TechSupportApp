@@ -109,6 +109,7 @@ export function ticketFromJob(j, owner) {
     productModel: j.machine || '',
     serialNo: j.serial_no || '',
     status,
+    job: j, // the Scheduler job as the portal sent it, for editing it with the web's own job API
     portalStatus: j.status, // the Scheduler's own word, e.g. noupdate (shown as No update)
     pendingReason: status === 'SERVICE_PENDING' ? j.status_note || '' : undefined,
     scheduledDate: j.end_date ? `${j.date} to ${j.end_date}` : j.date,

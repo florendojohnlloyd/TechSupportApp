@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity,
   Modal, TextInput, Platform
@@ -31,7 +31,7 @@ export default function BMTicketDetailScreen({ route, navigation }) {
 
   const { ticketId } = route.params;
   const { user } = useAuth();
-  const { getTicket, updateTicket, team, assignTicket, createTicket } = useTickets();
+  const { getTicket, updateTicket, team, assignTicket, createTicket, caseMessages } = useTickets();
   const [portalAction, setPortalAction] = useState(null); // 'move' | 'onsite'
   const [saving, setSaving] = useState(false);
 
@@ -48,6 +48,19 @@ export default function BMTicketDetailScreen({ route, navigation }) {
   const closeModal = () => setModal(null);
 
   const ticket = getTicket(ticketId);
+
+  // The NetSuite case's messages, as the web ticket's Report panel (job editors only): concern, contact, updates.
+  const caseNo = (ticket?.jtNo || '').replace(/\D/g, '');
+  const [messages, setMessages] = useState(null);
+  const [messagesNote, setMessagesNote] = useState('');
+  useEffect(() => {
+    if (!PORTAL_URL || !caseNo) return undefined;
+    let live = true;
+    setMessages(null); setMessagesNote('');
+    caseMessages(caseNo).then(m => live && setMessages(m)).catch(e => live && setMessagesNote(e.message));
+    return () => { live = false; };
+  }, [caseNo]);
+
   if (!ticket) return <View style={styles.center}><Text style={{ color: colors.text }}>Ticket not found.</Text></View>;
 
   const update = (status, note, extra = {}) => {
@@ -181,6 +194,12 @@ export default function BMTicketDetailScreen({ route, navigation }) {
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
         <CloseCaseButton ticket={ticket} />
 
+        {/* Portal mode: the whole job ticket, as on the web Scheduler (Edit Job Ticket) */}
+        {PORTAL_URL && (
+          <ActionBtn styles={styles} icon="create-outline" label="Edit ticket" color={colors.manager} outline
+            onPress={() => navigation.navigate('CreateTicket', { ticketId: ticket.id })} />
+        )}
+
         {/* Actions Card */}
         {!isDone(ticket.status) && (canApprove || canEscalate || canCloseRemote || canAssign || canHold || canMove || canOpenOnsite) && (
           <AnimatedCard index={0} style={styles.actionsCard}>
@@ -216,6 +235,27 @@ export default function BMTicketDetailScreen({ route, navigation }) {
             </View>
           </Card>
         </AnimatedCard>
+
+        {PORTAL_URL && !!caseNo && (
+          <AnimatedCard index={3}>
+            <Card styles={styles} icon="chatbubbles-outline" title="NetSuite messages" accent={colors.manager}>
+              {messagesNote ? (
+                <Text style={styles.concernText}>{messagesNote}</Text>
+              ) : messages === null ? (
+                <Text style={styles.concernText}>Loading the case's messages…</Text>
+              ) : messages.length === 0 ? (
+                <Text style={styles.concernText}>No messages on this case.</Text>
+              ) : messages.slice(0, 10).map(m => (
+                <View key={m.id} style={styles.messageItem}>
+                  <Text style={styles.messageMeta}>
+                    {m.incoming === true ? 'Client' : m.incoming === false ? 'Support' : 'Message'}{m.author ? ` · ${m.author}` : ''}{m.date ? ` · ${m.date}` : ''}
+                  </Text>
+                  <Text style={styles.messageText} numberOfLines={8}>{m.text}</Text>
+                </View>
+              ))}
+            </Card>
+          </AnimatedCard>
+        )}
 
         {ticket.onholdReason && (
           <View style={[styles.banner, { backgroundColor: colors.warningBg }]}>
@@ -428,6 +468,9 @@ function ActionBtn({ styles, icon, label, color, outline, onPress }) {
 }
 
 const makeStyles = (colors, spacing, radius, shadow) => StyleSheet.create({
+  messageItem: { paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: colors.border },
+  messageMeta: { fontSize: 12, fontWeight: '700', color: colors.textMuted, marginBottom: 4 },
+  messageText: { fontSize: 14, color: colors.text, lineHeight: 20 },
   container: { flex: 1, backgroundColor: colors.bg },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: colors.bg },
   header: {
