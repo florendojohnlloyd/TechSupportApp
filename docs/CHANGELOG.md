@@ -4,7 +4,7 @@ Newest first. Add a line with every change to the app (and to the portal pieces 
 
 ## 2026-11-28
 
-- **New Ticket (Support): NetSuite cases listed while typing,** as on the web Scheduler's ticket form: type 2 or more digits of the NetSuite # and the matching cases show under it (case #, Service Status, branch, client, technician); tapping one fills client, location, machine, serial, branch and the Phone / Remote type. *Find* still works for one exact number. Needs the portal's new `/api/scheduler/team?q=` (portal branch `mobile-api`, not yet on staging); until then the app shows no list.
+- **New Ticket (Support): NetSuite cases listed while typing,** as on the web Scheduler's ticket form: type 2 or more digits of the NetSuite # and the matching cases show under it (case #, Service Status, branch, client, technician); tapping one fills client, location, machine, serial, branch and the Phone / Remote type. *Find* still works for one exact number. Needs the portal's new `/api/scheduler/team?q=`: deployed to staging 11:33 (`5848ef26`), but staging has no Scheduler NetSuite connection yet ("NetSuite lookup is not set up on this server"), so the list stays empty there until the NetSuite sandbox settings are added on Render (see `NETSUITE_INTEGRATION_PLAN.md`). Not yet sent as an app update.
 
 ## 2026-11-27
 
