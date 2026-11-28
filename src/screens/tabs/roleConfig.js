@@ -7,7 +7,8 @@ const PORTAL_FILTERS = ['ALL', 'ASSIGNED_FSE', 'ONSITE', 'SERVICE_PENDING', 'CLO
 
 export const getRoleConfig = (role, colors) => {
   const cfg = roleConfig(role, colors);
-  return PORTAL_URL ? { ...cfg, statusFilters: PORTAL_FILTERS } : cfg;
+  // Connected to the portal, a Branch Manager also creates tickets (a job for one of their people).
+  return PORTAL_URL ? { ...cfg, statusFilters: PORTAL_FILTERS, canCreate: cfg.canCreate || role === 'branch_manager' } : cfg;
 };
 
 const roleConfig = (role, colors) => {

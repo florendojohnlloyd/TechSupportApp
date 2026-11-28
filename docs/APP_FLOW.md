@@ -107,6 +107,8 @@ Each ticket also shows its **NetSuite case status**, read through the portal lik
 
 **New Ticket (Support):** typing the NetSuite # (2 or more digits) lists the matching cases under it, as the web Scheduler's ticket form does (case #, Service Status, ES branch, client, technician). Tapping one fills the client, location, machine, serial, branch and the type (Phone or Remote Support, when the case status says so). *Find* still looks up one exact number.
 
+**New Ticket (Branch Manager):** the same NetSuite # list and autofill, then type (Onsite, Installation, Phone, Remote, Others), day, branch and employee (with Free / N jobs / On leave for that day) › *Create and assign*: a Pending job for that person, on their Home at once. Multi-day Installations get their other days on the web Schedule page.
+
 **🔒 Close NetSuite case** (approved closers only, any role): a card on the ticket while its NetSuite case is open ("Done here. Close the NetSuite case too?" once the job is done). A confirm first; then the portal closes the case with the person's own NetSuite token, as the web Scheduler's Close Case does. Jobs marked Done or Solved do **not** close the NetSuite case by themselves. The list needs the portal's `/api/scheduler/team?q=`; on a portal without it, no list shows and *Find* works as before.
 
 GPS, findings, the service fee, the report and the signature stay on the phone for now. Details and open decisions: [NETSUITE_INTEGRATION_PLAN.md](../NETSUITE_INTEGRATION_PLAN.md).

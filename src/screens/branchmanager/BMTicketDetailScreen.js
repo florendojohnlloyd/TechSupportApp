@@ -9,7 +9,7 @@ import DateTimePicker from '@react-native-community/datetimepicker';
 import { useAuth } from '../../context/AuthContext';
 import { useTickets } from '../../context/TicketContext';
 import { useTheme } from '../../context/ThemeContext';
-import { getStatusColor, getStatusLabel, isDone, nsLabel } from '../../utils/ticketUtils';
+import { getStatusColor, getStatusLabel, isDone, nsLabel, dayLoad } from '../../utils/ticketUtils';
 import { PORTAL_URL } from '../../utils/portal';
 import { AnimatedCard, PressableScale, ConfirmModal, SuccessModal } from '../../components/Animated';
 import CloseCaseButton from '../../components/CloseCaseButton';
@@ -18,15 +18,6 @@ const FSE_LIST = [{ id: '3', name: 'Juan dela Cruz' }];
 
 const pad = (n) => String(n).padStart(2, '0');
 const isoOf = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-
-// Portal mode: how busy a person is on a day, from the Scheduler's jobs (leave and absence included).
-const dayLoad = (jobs, staffId, iso) => {
-  const theirs = jobs.filter(j => j.date === iso && (j.staff_id === staffId || (j.extra_staff_ids || []).includes(staffId)));
-  if (theirs.some(j => j.type === 'leave')) return { text: 'On leave', free: false, off: true };
-  if (theirs.some(j => j.type === 'absent')) return { text: 'Absent', free: false, off: true };
-  const open = theirs.filter(j => j.status !== 'success' && j.status !== 'cancel').length;
-  return open ? { text: `${open} job${open > 1 ? 's' : ''} that day`, free: false } : { text: 'Free that day', free: true };
-};
 
 const formatDate = (date) => {
   return date.toLocaleDateString('en-US', {

@@ -120,3 +120,12 @@ export const dayOf = (t) => {
   const m = first.match(/^([A-Za-z]{3})[a-z]*\.? (\d{1,2})/);
   return m ? `${m[1]} ${m[2]}` : '—';
 };
+
+// Portal mode: how busy a person is on a day, from the Scheduler's jobs (leave and absence included).
+export const dayLoad = (jobs, staffId, iso) => {
+  const theirs = jobs.filter(j => j.date === iso && (j.staff_id === staffId || (j.extra_staff_ids || []).includes(staffId)));
+  if (theirs.some(j => j.type === 'leave')) return { text: 'On leave', free: false, off: true };
+  if (theirs.some(j => j.type === 'absent')) return { text: 'Absent', free: false, off: true };
+  const open = theirs.filter(j => j.status !== 'success' && j.status !== 'cancel').length;
+  return open ? { text: `${open} job${open > 1 ? 's' : ''} that day`, free: false } : { text: 'Free that day', free: true };
+};

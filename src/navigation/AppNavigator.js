@@ -42,6 +42,7 @@ const DETAIL_SCREENS = {
   ],
   branch_manager: [
     { name: 'BMTicketDetail', component: BMTicketDetailScreen },
+    ...(PORTAL_URL ? [{ name: 'CreateTicket', component: CreateTicketScreen }] : []),
   ],
   fse: [
     { name: 'FSETicketDetail', component: FSETicketDetailScreen },
@@ -55,7 +56,7 @@ function HomeStack() {
   return (
     <Stack.Navigator screenOptions={{ headerShown: false }}>
       <Stack.Screen name="HomeMain" component={Home} />
-      {userRole === 'support' && <Stack.Screen name="CreateTicket" component={CreateTicketScreen} />}
+      {(userRole === 'support' || (PORTAL_URL && userRole === 'branch_manager')) && <Stack.Screen name="CreateTicket" component={CreateTicketScreen} />}
       {userRole === 'fse' && <Stack.Screen name="FSETicketDetail" component={FSETicketDetailScreen} />}
     </Stack.Navigator>
   );
