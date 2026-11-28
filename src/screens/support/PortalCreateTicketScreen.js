@@ -42,7 +42,10 @@ export default function PortalCreateTicketScreen({ navigation }) {
   const [form, setForm] = useState({ jt_no: '', customer: '', location: '', machine: '', serial_no: '', branch_id: '', type: manager ? 'onsite' : 'hotline', status_note: '' });
   const [day, setDay] = useState(new Date());
   const [pickDay, setPickDay] = useState(false);
-  const [staffId, setStaffId] = useState('');
+  // Who does the job, in the order picked: the first is the main employee, the rest go along (as the web's
+  // "Select employee(s)"); the portal takes up to 10 more.
+  const [staffIds, setStaffIds] = useState([]);
+  const togglePerson = (id) => setStaffIds(p => (p.includes(id) ? p.filter(x => x !== id) : p.length > 10 ? p : [...p, id]));
   const [found, setFound] = useState('');
   const [error, setError] = useState('');
   const [finding, setFinding] = useState(false);
@@ -99,11 +102,12 @@ export default function PortalCreateTicketScreen({ navigation }) {
 
   const save = async (status) => {
     if (!form.branch_id) { setError('Choose a branch.'); return; }
-    if (manager && !staffId) { setError('Choose the employee who does the job.'); return; }
+    if (manager && !staffIds.length) { setError('Choose the employee who does the job.'); return; }
     setError(''); setSaving(true);
     try {
-      await createTicket({ ...form, status, ...(manager ? { date: isoDay(day), staff_id: staffId } : { date: todayIso() }) });
-      const who = team.staff.find(s => s.id === staffId)?.name || 'the employee';
+      await createTicket({ ...form, status, ...(manager ? { date: isoDay(day), staff_id: staffIds[0], extra_staff_ids: staffIds.slice(1) } : { date: todayIso() }) });
+      const names = staffIds.map(id => team.staff.find(s => s.id === id)?.name).filter(Boolean);
+      const who = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0] || 'the employee';
       setDone(manager ? `Assigned to ${who} on ${dayText(day)}. It is on their Home and in the portal Scheduler now.`
         : status === 'success' ? 'Saved as Successful: solved on the call.' : 'Saved as Pending in the Scheduler.');
     } catch (e) {
@@ -209,19 +213,22 @@ export default function PortalCreateTicketScreen({ navigation }) {
           </View>
           {manager && (
             <>
-              <Text style={styles.label}>Employee</Text>
+              <Text style={styles.label}>Employees{staffIds.length ? ` (${staffIds.length} picked)` : ''}</Text>
+              {!!form.branch_id && <Text style={styles.hint}>Tap everyone who goes. The first one you tap is the main employee.</Text>}
               {!form.branch_id ? (
                 <Text style={styles.hint}>Choose a branch to see its people.</Text>
               ) : people.map(s => {
-                const on = staffId === s.id;
+                const on = staffIds.includes(s.id);
+                const main = staffIds[0] === s.id;
                 const load = dayLoad(team.jobs, s.id, isoDay(day));
                 return (
-                  <TouchableOpacity key={s.id} style={[styles.person, on && styles.personOn, load.off && { opacity: 0.55 }]} onPress={() => setStaffId(s.id)} accessibilityRole="radio" accessibilityState={{ selected: on }}>
+                  <TouchableOpacity key={s.id} style={[styles.person, on && styles.personOn, load.off && { opacity: 0.55 }]} onPress={() => togglePerson(s.id)} accessibilityRole="checkbox" accessibilityState={{ checked: on }}>
                     <View style={{ flex: 1 }}>
                       <Text style={styles.personName}>{s.name}</Text>
                       <Text style={[styles.personLoad, { color: load.free ? colors.success : load.off ? colors.textMuted : colors.warning }]}>{load.text}</Text>
                     </View>
-                    {on && <Ionicons name="checkmark-circle" size={20} color={colors.primary} />}
+                    {main && <Text style={styles.mainTag}>Main</Text>}
+                    <Ionicons name={on ? 'checkbox' : 'square-outline'} size={22} color={on ? colors.primary : colors.textLight} />
                   </TouchableOpacity>
                 );
               })}
@@ -320,6 +327,7 @@ const makeStyles = (colors, spacing, radius, shadow) => StyleSheet.create({
   personOn: { borderColor: colors.primary, borderWidth: 1.5, backgroundColor: colors.primary + '12' },
   personName: { fontSize: 14.5, fontWeight: '600', color: colors.text },
   personLoad: { fontSize: 12, marginTop: 2 },
+  mainTag: { fontSize: 11, fontWeight: '800', color: colors.primary, backgroundColor: colors.primary + '1A', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, overflow: 'hidden' },
   errorBox: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: colors.dangerBg, borderRadius: radius.md, padding: spacing.md, marginBottom: spacing.md },
   errorText: { flex: 1, color: colors.danger, fontSize: 13, fontWeight: '600' },
   actions: { flexDirection: 'row', gap: spacing.md },

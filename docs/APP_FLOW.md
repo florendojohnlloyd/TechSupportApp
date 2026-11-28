@@ -109,7 +109,7 @@ Each ticket also shows its **NetSuite case status**, read through the portal lik
 
 **Colours and words** follow the web Scheduler's calendar legend: Pending red, Ongoing yellow, Proceed to Onsite orange, Done green, No update and Cancelled gray, 🔒 Closed in NetSuite; each Home card's left edge has the job type's colour (Installation indigo, Onsite blue, Phone Support orange, Remote Support teal, Others slate). The Home filters are All plus those statuses.
 
-**New Ticket (Branch Manager):** the same NetSuite # list and autofill, then type (Onsite, Installation, Phone, Remote, Others), day, branch and employee (with Free / N jobs / On leave for that day) › *Create and assign*: a Pending job for that person, on their Home at once. Multi-day Installations get their other days on the web Schedule page.
+**New Ticket (Branch Manager):** the same NetSuite # list and autofill, then type (Onsite, Installation, Phone, Remote, Others), day, branch and employees (tap everyone who goes; the first tapped is the main one; each shows Free / N jobs / On leave for that day) › *Create and assign*: a Pending job for that person, on their Home at once. Multi-day Installations get their other days on the web Schedule page.
 
 **🔒 Close NetSuite case** (approved closers only, any role): a card on the ticket while its NetSuite case is open ("Done here. Close the NetSuite case too?" once the job is done). A confirm first; then the portal closes the case with the person's own NetSuite token, as the web Scheduler's Close Case does. Jobs marked Done or Solved do **not** close the NetSuite case by themselves. The list needs the portal's `/api/scheduler/team?q=`; on a portal without it, no list shows and *Find* works as before.
 
