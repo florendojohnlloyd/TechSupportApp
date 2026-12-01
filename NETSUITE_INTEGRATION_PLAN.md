@@ -1,203 +1,184 @@
-# NetSuite Integration Plan
+# Portal Integration Plan
 ## ES Print Tech Support Mobile App
 
----
-
-## Overview
-
-Ang layunin ay i-connect ang mobile app sa NetSuite bilang single source of truth — lahat ng tickets, users, requisitions, at status updates ay galing at napupunta sa NetSuite.
+*Updated 2026-11-26. This replaces the earlier plan for a separate Node/Express server that talked to NetSuite directly. Reading the portal (`esprint-portal`) showed that its Support Scheduler already does the scheduling and the NetSuite link, so the app plugs into the portal instead.*
 
 ---
 
-## Architecture
+## Summary
+
+- **The app is the Field Service Engineer's tool in the field.** Managers keep scheduling in the portal's Support Scheduler.
+- **The app talks only to the portal.** The portal already talks to NetSuite, and NetSuite tokens never reach a phone.
+- **No new server.** The portal's backend (Next.js on AWS Amplify, PostgreSQL on RDS, Cognito) is the hub.
+- **Ticket number = the NetSuite case number** (`jt_no` on the Scheduler job).
 
 ```
-┌─────────────────────┐        HTTPS         ┌──────────────────────┐
-│   Mobile App        │ ◄──────────────────► │   Backend Server     │
-│   (React Native)    │                      │   (Node.js/Express)  │
-└─────────────────────┘                      └──────────┬───────────┘
-                                                        │ OAuth 1.0 TBA
-                                                        ▼
-                                             ┌──────────────────────┐
-                                             │      NetSuite        │
-                                             │   REST API +         │
-                                             │   SuiteScript        │
-                                             └──────────────────────┘
+Service Manager / BSM ──► Support Scheduler (portal web) ──► Portal backend ◄──► NetSuite
+                                                               ▲      │        (case status,
+                                                status, note   │      │ my jobs  Close Case)
+                                                               │      ▼
+                                                        TechSupport App (FSE)
 ```
 
 ---
 
-## Phase 1 — NetSuite SuiteScript Setup
+## How the Scheduler works (from the portal code)
 
-Gagawa ng SuiteScript 2.x RESTlets sa NetSuite para i-expose ang mga endpoints.
-
-### RESTlets to Create
-
-| Script | Purpose | HTTP Methods |
-|--------|---------|-------------|
-| `SS_Auth.js` | Verify employee login | POST |
-| `SS_Tickets.js` | Get/Create/Update support cases | GET, POST, PUT |
-| `SS_Requisition.js` | Get/Create parts & budget requisitions | GET, POST |
-| `SS_Employees.js` | Get FSE list, employee info | GET |
-| `SS_Assignments.js` | Assign FSE to ticket | PUT |
-
-### NetSuite Records Mapping
-
-| App Concept | NetSuite Record |
-|------------|----------------|
-| Ticket | Support Case (`supportcase`) |
-| Parts Request | Requisition (`requisition`) |
-| Budget Request | Expense Report / Requisition |
-| FSE User | Employee (`employee`) |
-| Branch Manager | Employee (with role) |
-| Support Agent | Employee (with role) |
-| Ticket Status | Case Status (custom field) |
+| Fact | Where |
+|---|---|
+| Jobs live in `scheduler.jobs` in the portal's database, linked to an existing NetSuite support case by `jt_no`. The portal does not create cases | `modules/scheduler/types.ts`, `app/api/scheduler/jobs/route.ts` |
+| Jobs are created by Admin, Service Manager and BSM, or from a Chatbot "Request Onsite Repair" | `lib/rbac.ts` (`getSchedulerPermissions`), `modules/chatbot/lib/service-requests.ts` |
+| Job status: `pending`, `ongoing`, `success`, `fail` (shown "Proceed to Onsite", needs a note), `cancel`, `noupdate` | `modules/scheduler/constants.ts` |
+| Job type: `installation` (can span days), `onsite`, `hotline`, `remote`, `others`, `leave`, `absent` | same |
+| A job has a date but no time; one job can have several FSEs (`staff_id` + `extra_staff_ids`) | `modules/scheduler/types.ts` |
+| FSE roles are view-only in the portal; they see only their own tickets, matched to a staff row by name | `SchedulerClient.tsx` (`viewerStaffId`) |
+| The client's concern, contact person and phone are in the **NetSuite case messages**, not on the job | Job Ticket "Report" panel, `modules/scheduler/lib/netsuite-cases.ts` |
+| The portal reads case status live; approved closers close the case with their own NetSuite token | `docs/modules/SCHEDULER.md` › NetSuite close |
+| **Nothing else in the Scheduler writes to NetSuite** (checked 2026-11-28 on `main` and `dev`, code and history): creating or editing a job, its status, employee, date or note stays in the portal. Close Case sets only the case's Service Manager Status to CLOSED. Data flows the other way: the ticket form copies the case into the job (autofill), and the status shown is read live from NetSuite every 5 minutes | `modules/scheduler/lib/netsuite-cases.ts` (`closeCase`, the only `netsuiteWrite` on a case), `docs/SYSTEM_MAP.md` › Data written to NetSuite |
 
 ---
 
-## Phase 2 — Backend Server (Middleware)
+## What is built (2026-11-26)
 
-Node.js + Express server na nag-a-act bilang proxy sa pagitan ng app at NetSuite.
+### Portal: branch `mobile-api` (worktree `C:\Users\WEB-DEV\esprint-portal-mobile`, from `dev`)
 
-### Endpoints
-
-```
-POST   /api/auth/login          → Verify user sa NetSuite employees
-GET    /api/tickets             → Fetch all support cases
-GET    /api/tickets/:id         → Get single ticket details
-POST   /api/tickets             → Create new ticket (support role)
-PUT    /api/tickets/:id/status  → Update ticket status
-POST   /api/tickets/:id/assign  → Assign FSE + schedule
-GET    /api/tickets/fse/:uid    → Get tickets assigned to FSE
-POST   /api/requisitions/parts  → Submit parts requisition
-POST   /api/requisitions/budget → Submit budget request
-GET    /api/employees/fse       → Get list of available FSEs
-```
-
-### Authentication Flow
-
-```
-1. User enters email + password sa app
-2. App sends POST /api/auth/login
-3. Backend queries NetSuite employee record
-4. Backend verifies credentials
-5. Backend returns JWT token
-6. App stores token, uses it for all subsequent requests
-7. Token expires → re-login
-```
-
-### Tech Stack
-
-```
-Runtime:     Node.js 20+
-Framework:   Express.js
-Auth:        JWT + NetSuite TBA (OAuth 1.0)
-Hosting:     Any VPS / AWS EC2 / Railway / Render
-ENV vars:    NETSUITE_ACCOUNT_ID, CONSUMER_KEY,
-             CONSUMER_SECRET, TOKEN_KEY, TOKEN_SECRET
-```
-
----
-
-## Phase 3 — Mobile App Changes
-
-### Files to Update
+Two commits: the my-jobs API and the 403 without Scheduler access. On 2026-11-26 they were rebased onto the new `dev` (`3de0caf5`) and are now `a625b09e` and `cea38065` locally (backup tag `backup/mobile-api-72c71aec`); GitHub's `mobile-api` still has the older `fc1f10fa` / `72c71aec` until it is force-pushed. On `sandbox` as `a168beac` and `fc49c5fc`, deployed on Render. Not in `dev` or `main` yet.
 
 | File | Change |
-|------|--------|
-| `src/services/api.js` | New file — all API calls |
-| `src/services/auth.js` | New file — login/token management |
-| `src/context/AuthContext.js` | Replace demo users with real API login |
-| `src/context/TicketContext.js` | Replace mock data with API calls |
-| `src/context/SyncContext.js` | New file — real-time polling |
+|---|---|
+| `app/api/scheduler/my-jobs/route.ts` | **New.** `GET`: the signed-in person's own jobs, last 30 days on. `PATCH { id, status, status_note? }`: changes only the status, the note and "last edited by" on one of their own jobs. A Proceed to Onsite note is required |
+| `modules/scheduler/utils/job-staff.ts` | `staffNameKey()`: the existing name matching, moved here so the page and the API share it |
+| `modules/scheduler/components/SchedulerClient.tsx` | Uses `staffNameKey()` (same behaviour) |
+| `docs/modules/SCHEDULER.md` | Lists the new route |
 
-### Real-time Sync Strategy
+`npx tsc --noEmit` passes. Login needs no portal change: the app uses `POST /api/auth/login` and keeps the session cookie.
 
-Since NetSuite walang native WebSocket push, gagamit tayo ng **polling**:
+### App
 
-```
-Every 30 seconds → GET /api/tickets → compare with local state
-If may changes   → update UI automatically
-User pulls down  → manual refresh
-```
+| File | Change |
+|---|---|
+| `src/utils/portal.js` | **New.** Portal URL, `portalFetch()`, status mapping, job → ticket |
+| `src/context/AuthContext.js` | With a portal URL: logs in with the portal account (as FSE), logs out of the portal |
+| `src/context/TicketContext.js` | With a portal URL: loads My Jobs from the portal; a status change is sent to the portal |
+| `src/screens/auth/LoginScreen.js` | Hides the demo Quick Login when connected to the portal |
+| `src/screens/tabs/FSEHomeScreen.js` | Pull down to refresh My Jobs; shows the job's day (jobs have no time); fake title and SLA removed |
+| `src/components/JobDetailSheet.js` | Onsite checklist fills the Job Ticket # from the NetSuite# |
 
----
+**Setting:** `EXPO_PUBLIC_PORTAL_URL` in `.env` (see `.env.example`). Empty = the built-in demo data, as before.
 
-## Phase 4 — Data Flow Examples
+### Status mapping
 
-### Login
-```
-App: POST /api/auth/login { email, password }
-Server: Query NetSuite Employee by email
-Server: Verify password hash
-Server: Return { token, userId, role, name }
-App: Store token in SecureStore
-```
+| Scheduler | App | App → Scheduler |
+|---|---|---|
+| `pending`, `noupdate` | `ASSIGNED_FSE` | `pending` |
+| `ongoing` | `ONSITE` (started, on the way, arrived) | `ongoing` |
+| `fail` (Proceed to Onsite) | `SERVICE_PENDING`, note = pending reason | `fail` + note |
+| `success` | `CLOSED` | `success` |
+| `cancel` | `CLOSED` (the app has no Cancelled) | — |
 
-### Create Ticket (Support Role)
-```
-App: POST /api/tickets { clientName, concern, ... }
-Server: Create NetSuite Support Case
-NetSuite: Returns case ID (TKT-XXXXXX)
-Server: Return new ticket to app
-App: Add to local state → show in list
-```
+### Field mapping
 
-### Submit Parts Requisition (FSE)
-```
-App: POST /api/requisitions/parts { parts[], urgency, ... }
-Server: Create NetSuite Requisition record
-Server: Link to Support Case
-NetSuite: Requisition pending approval
-App: Show "PENDING" status
-```
-
-### Status Update (BM Approves Ticket)
-```
-BM updates in NetSuite UI
-App polling detects change (every 30s)
-App updates ticket status automatically
-FSE sees updated status on their screen
-```
+| Scheduler job | App ticket |
+|---|---|
+| `jt_no` | `ticketNo` ("NetSuite# 10482") |
+| `customer`, `location` | `clientName`, `clientAddress` |
+| `machine`, `serial_no` | `productModel`, `serialNo` |
+| `type` / `type_other` | `concernType` |
+| `date` (+ `end_date`) | `scheduledDate` |
+| `status_note` | `concern` for now; `pendingReason` when Proceed to Onsite |
 
 ---
 
-## Phase 5 — Environment & Security
+## Rollout
 
-### .env file (Backend Server)
-```env
-NETSUITE_ACCOUNT_ID=your_account_id
-NETSUITE_CONSUMER_KEY=xxx
-NETSUITE_CONSUMER_SECRET=xxx
-NETSUITE_TOKEN_KEY=xxx
-NETSUITE_TOKEN_SECRET=xxx
-JWT_SECRET=your_jwt_secret
-PORT=3000
-```
+1. **On staging** (pushed and deployed by hand 2026-11-26): `sandbox` → Render `https://spmt-sandbox.onrender.com`. Render does not deploy on push: use Manual Deploy › Deploy latest commit. Staging has its own database but the **same Cognito as production**, so test logins are real accounts. Still to do: the lead's review, then `dev`.
+2. **Test the app on staging:** set `EXPO_PUBLIC_PORTAL_URL` to the staging URL, sign in with an FSE account on the Android emulator and on a real Android phone and iPhone. Check: My Jobs matches the Scheduler, Start turns the chip Ongoing, Done turns it Successful, Pending with a reason turns it Proceed to Onsite.
+3. **Pilot** with a few FSEs, then upload the portal change to `main`.
 
-### .env file (Mobile App)
-```env
-API_BASE_URL=https://your-backend-server.com
-```
+**Test APK (2026-11-27 12:56):** built on this PC (Gradle, 22 min; steps in `docs/SETUP.md`), points at staging, 80 MB (phones with arm64 or 32-bit arm, plus the emulator). Opens to the portal login on the emulator. Rebuilt the same day with **auto-update** on (EAS Update, Expo project `@muckfaru/techsupportapp`, channel `main`; the owner logged in with `eas login --device`), so later code fixes reach phones without a new install; that build replaces the first one, which must not be sent. Test update published and received on the emulator (13:47; the portal address now comes from the Expo project's preview environment). APK to send: `apk/TechSupport-test-2026-11-27.apk` (80 MB). **Checked on the APK 14:23** (owner's account, staging): sign-in works; stay signed in (closed and reopened, still on Home); the bottom-tabs update (`01a21bab…`) arrived on its own (Profile › About: "update Nov 27, 2:22 PM"); View as an FSE and Exit work. **Ready to send to the first testers.** Not yet tried by a real FSE or Support account (Start/Done, New Ticket).
 
 ---
 
-## Implementation Order
+## Test results (2026-11-26, staging)
 
-```
-Week 1:  Phase 1 — SuiteScript RESTlets sa NetSuite
-Week 2:  Phase 2 — Backend Server setup + NetSuite connection
-Week 3:  Phase 3 — Update mobile app (Auth + TicketContext)
-Week 4:  Phase 4 — Testing, bug fixes, real-time sync
-Week 5:  Phase 5 — Security hardening + deployment
-```
+| Check | Result |
+|---|---|
+| `my-jobs` live on staging, refuses without login (GET and PATCH) | Pass |
+| App in portal mode reaches staging; a wrong login shows the portal's "Invalid email or password." | Pass |
+| Quick Login hidden in portal mode; demo mode unchanged | Pass |
+| Real FSE login, My Jobs, status changes showing in the Scheduler | **Not yet**: needs a real FSE account typed in by its owner |
 
----
+Holes found (from the test and the portal's session code). **1–5 fixed in the app on 2026-11-26** (see docs/CHANGELOG.md); one part of #1 stays a portal decision: a phone left unused for over 60 minutes must sign in again.
 
-## What's Needed to Start
+| # | Hole | Effect | Fix |
+|---|---|---|---|
+| 1 | The portal session ends after 60 minutes without a token refresh; the browser portal refreshes on its own, the app does not | After an hour every save fails with "Unauthorized" while the app still looks signed in | App calls `/api/auth/refresh` while open and before saves; on 401 it returns to the login screen. A phone left idle over 60 minutes still has to sign in again unless the portal team allows a longer mobile session |
+| 2 | A failed status save is only alerted | The Scheduler keeps the old status; the FSE may not redo it | Keep failed saves and resend them after the next sign-in or refresh |
+| 3 | A person whose name is not on the Scheduler staff list gets an empty My Jobs with no reason | Looks like "no jobs" | Show "Your name is not on the Scheduler staff list" (`staffId` is null) |
+| 4 | First sign-in with a shared default password answers "New password required." | The FSE cannot get in from the app | Tell them to set their password on the portal website first, or add a set-password screen |
+| 5 | "Forgot Password?" and "Remember me" do nothing | Dead buttons | Forgot Password opens the portal's reset page; Remember me keeps the email, or is removed |
+| 6 | Staging sleeps on Render's free plan | First sign-in of the day can take about a minute | Staging only; production on Amplify does not sleep |
 
-1. NetSuite account access (SuiteScript enabled)
-2. NetSuite TBA credentials (Consumer Key/Secret, Token Key/Secret)
-3. Server/hosting para sa backend (kahit libre — Railway, Render)
-4. NetSuite Account ID
-5. Custom fields sa NetSuite (kung may kailangan i-add sa Support Case)
+## Known limits (next work)
+
+| Limit | Next step |
+|---|---|
+| GPS, findings, signature and report stay on the phone | Portal columns or S3 for them, once the managers say what they need |
+| Concern and contact need the case messages, but the portal lets only job ticket editors read them (`netsuite-cases?messages=`) | Portal team decides whether FSEs may read the messages of their own jobs |
+| New jobs appear on pull-to-refresh, not on their own | Push notifications on assignment |
+| Failed status saves are kept and resent by themselves (app reopened, every minute), but GPS, findings and the report are lost when the app is closed or the list refreshes; the jobs list is not kept, so the app can't open without signal | Decide whether FSEs must work fully without signal |
+| A phone unused for over 60 minutes must sign in again (portal idle rule) | Portal team decides whether mobile sessions may last longer |
+| The web preview cannot sign in to the portal (browser blocks the cookie across sites) | Test on the emulator or a phone |
+| Support and Branch Manager screens remain | Used by the demo data only; remove once the pilot confirms the FSE-only app |
+
+## Decision 2026-11-27: all three roles use the app
+
+Management: **Support, Branch Manager and FSE all use the app** (not FSE only). The app's demo workflow (Pending Approval → In Assessment → Escalated → Assigned) does not exist in the portal Scheduler, so one of these is needed:
+
+- **A. The app follows the portal:** Support creates Scheduler jobs linked to a NetSuite #, the Branch Manager sees their branches' jobs and assigns FSE and date, the FSE works as now. Approval, Assessment and Escalate leave the app; the portal needs a few more endpoints.
+- **B. The portal grows the app's steps:** add approval, assessment and escalation to the Scheduler. Larger portal change; needs the portal team.
+
+**Chosen: A** (2026-11-27), built the way the portal already works: every Scheduler ticket keeps an employee, so Support opens a Phone Support ticket for themself; a call that needs a visit is saved *Proceed to Onsite*, and the Branch Manager opens the Onsite ticket for an FSE with the same NetSuite #. "Support" = Hotline Staff (☎ on the staff list) and Service Coordinators. No approval step. Details: docs/APP_FLOW.md › Portal mode.
+
+Built: portal `/api/scheduler/team` (branch `mobile-api`; on `sandbox`, deployed on Render 2026-11-27 09:45); app screens for Support and Branch Manager in portal mode.
+
+**Testing data:** testers use a copy of the production Scheduler on staging (`scripts/scheduler-sandbox-clone.mjs`): real branches, staff, dates, types, statuses, NetSuite # and machines from the last 60 days, with client names, addresses and contact details masked (the sandbox keeps no personal client data). Testers may edit, delete and add. It reads production only after 18:00 (Mon–Sat office hours are refused), and it also gives the Scheduler's people their Scheduler access on staging.
+
+**Copied 2026-11-27 10:10** (in office hours with `--force`, approved by the user: the production read is 5 small read-only queries and took 4.6 s): 20 branches, 135 staff, 118 jobs from 2026-09-28 on, Scheduler access for 140 people. Running it again overwrites testers' changes to the copied jobs, so run it only to reset the test data.
+
+## NetSuite through the portal (decided 2026-11-27)
+
+The app does **not** connect to NetSuite directly: a NetSuite token on every phone could be pulled out of the app, it would skip the portal's permissions (e.g. only approved closers may Close Case), two writers could disagree, and every phone would count against NetSuite's API limits. NetSuite features come through the portal instead:
+
+| # | Feature | Needs | Status |
+|---|---|---|---|
+| 1 | Case status on each ticket ("NetSuite: Onsite Support", 🔒 Closed) | Nothing: `netsuite-cases?status=` is open to everyone with Scheduler access | **Built** (app only) |
+| 1b | New Ticket: cases listed while typing the NetSuite #, tap one to fill the form (as on the web ticket form) | `/api/scheduler/team?q=` (Support and Branch Managers; the web's search is for job editors only) | **Built 2026-11-28, working on staging** (13:04, NetSuite sandbox): typing 285 lists the cases, tapping one fills the form. Portal `5848ef26`; app update `01a2208c` |
+| 2 | Client concern and contact from the case messages, for the FSE's own jobs | Portal team: `netsuite-cases?messages=` is for job editors only | Ask the portal team |
+| 3 | Close Case from the app, for approved closers | Nothing new: they already have a personal token in the portal | **Built 2026-11-28** (app + `me.canCloseCase` on `/team`, portal `mobile-api`). To try on staging: NetSuite sandbox keys, `NETSUITE_SCHED_WRITE=sandbox`, `NETSUITE_SCHED_TOKEN_KEY`, and a closer's **sandbox** token added in the staging Scheduler › Settings › NetSuite Close Access (staging has its own database, so production tokens are not there) |
+| 4 | FSE findings and report written to the NetSuite case | NetSuite admin (write access) and the portal team | To discuss |
+| 5 | Service Status updated in NetSuite when the FSE finishes | NetSuite admin and the portal team; whether it should be automatic | To discuss |
+
+**Which NetSuite staging reads (2026-11-28):** the Scheduler's NetSuite connection (`NETSUITE_SCHED_*`) is the production account by design (read-only SuiteQL; closing cases is off). Staging uses whatever account its Render settings name. The owner wants the **NetSuite sandbox** for testing: check the host of a case's *Open in NetSuite* link on staging (a sandbox account has `-sb1` in it) before testers use the lookups. Reads change nothing in NetSuite; any write (features 3–5) must be tried on the sandbox first.
+
+**Found 2026-11-28 11:35:** staging has **no** Scheduler NetSuite connection: the app's Find answers "NetSuite lookup is not set up on this server" (so the list while typing stays empty, and the web Scheduler's NetSuite search on staging is off too). To connect it to the NetSuite **sandbox**: in Render › `spmt-sandbox` › Environment, set `NETSUITE_SCHED_ACCOUNT_ID` (the sandbox account, e.g. `1234567_SB1`), `NETSUITE_SCHED_CONSUMER_KEY`, `NETSUITE_SCHED_CONSUMER_SECRET`, `NETSUITE_SCHED_TOKEN_ID`, `NETSUITE_SCHED_TOKEN_SECRET`, from a sandbox integration and a token whose role can view Support Cases and warranty registrations. No code change: the connection follows the account in those settings. Only someone with the keys enters them (not Claude). **Done 2026-11-28 ~12:30:** the owner copied the portal's NetSuite **sandbox** connection (Amplify's `NETSUITE_ACCOUNT_ID` / `NETSUITE_CONSUMER_*` / `NETSUITE_TOKEN_*`, not the production `NETSUITE_SCHED_*`) into staging's `NETSUITE_SCHED_*` and `NETSUITE_*`, added `NETSUITE_SCHED_WRITE=sandbox` and a generated `NETSUITE_SCHED_TOKEN_KEY`; deployed with portal `8b494ee0`.
+
+## Decisions still needed
+
+1. Who approves parts and budget requests (the old app design says budget needs manager approval)?
+2. Must the app work offline?
+3. Push notifications: needed for the pilot or later? Today the app has none, and the Notifications screen is hidden in portal mode (2026-11-27). Push needs the portal to send them when a job is assigned or changed (a portal change), a Firebase project for Android, and an Apple Developer account for iPhone.
+
+## Requests to the portal team (drafted 2026-11-27, to be sent by the app owner)
+
+| # | Request | Why |
+|---|---|---|
+| 1 | A longer session for sign-ins from the app (e.g. one work shift, 12 hours unused), instead of the 60-minute idle rule (`IDLE_TIMEOUT_MS`, `lib/session.ts`; `/api/auth/refresh`) | FSEs leave the phone unused for over an hour in the field and must sign in again. The app keeps the sign-in across restarts but cannot (and must not) get around the portal's idle rule |
+| 2 | Let an FSE read the NetSuite case messages of their own jobs (`netsuite-cases?messages=` is for job editors only) | The client's concern, contact person and phone are only in the messages |
+| 3 | Review the shared first-login default passwords the login route accepts for RDS-only accounts | The login is now used from phones |
+| 4 | Review `mobile-api` (my-jobs, team, clone script) as a pull request to `main` when the pilot is approved | Uploads to `main` go through a PR (rule of 2026-11-27) |
+
+## Security notes for the portal team
+
+- `GET /api/scheduler/data` returns every branch's jobs to anyone with Scheduler access; the FSE "own tickets" filter runs in the browser. The new `my-jobs` route filters on the server.
+- The login route accepts shared first-login default passwords for RDS-only accounts. Review this before the login is used from phones.

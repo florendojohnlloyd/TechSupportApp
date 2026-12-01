@@ -1,11 +1,13 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Image } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Image, RefreshControl } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../context/AuthContext';
 import { useTickets } from '../../context/TicketContext';
 import { useTheme } from '../../context/ThemeContext';
-import { AnimatedCard, PressableScale, FadeIn, HamburgerIcon } from '../../components/Animated';
+import { AnimatedCard, PressableScale, FadeIn } from '../../components/Animated';
 import JobDetailSheet from '../../components/JobDetailSheet';
+import { dayOf, isDone, isAbsence, statusLabelOf, statusColorOf, statusBgOf, typeColorOf, statusFilters } from '../../utils/ticketUtils';
+import { PORTAL_URL, JOB_TYPE_LABELS } from '../../utils/portal';
 
 const DUTY = {
   on_duty: { label: 'On Duty', color: '#10B981' },
@@ -16,26 +18,26 @@ const DUTY_ORDER = ['on_duty', 'on_break', 'off_duty'];
 
 // Map ticket status -> mock's schedule buckets
 const bucketOf = (s) => {
-  if (s === 'CLOSED') return 'done';
+  if (isDone(s)) return 'done';
   if (s === 'ONSITE' || s === 'SERVICE_PENDING') return 'active';
   return 'upcoming';
-};
-const timeOf = (t) => {
-  const d = t.createdAt instanceof Date ? t.createdAt : new Date(t.createdAt);
-  return d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
 };
 
 export default function FSEHomeScreen({ navigation }) {
   const { colors, spacing, radius, shadow } = useTheme();
   const { user, dutyStatus, updateDutyStatus } = useAuth();
-  const { getTicketsByFSE, updateTicket } = useTickets();
+  const { getTicketsByFSE, updateTicket, refreshJobs, portalNotice } = useTickets();
+  const [refreshing, setRefreshing] = useState(false);
+  const onRefresh = async () => { setRefreshing(true); await refreshJobs(); setRefreshing(false); };
   const styles = React.useMemo(() => makeStyles(colors, spacing, radius, shadow), [colors]);
 
   const [filter, setFilter] = useState('all');
   const [detailJob, setDetailJob] = useState(null);
 
-  const badgeFor = (s) => {
-    const b = bucketOf(s);
+  const badgeFor = (job) => {
+    // Connected to the portal: the Scheduler's own status word and colour, as in its calendar legend.
+    if (PORTAL_URL) return { text: statusLabelOf(job), bg: statusBgOf(job), color: statusColorOf(job) };
+    const b = bucketOf(job.status);
     if (b === 'done') return { text: 'Done', bg: colors.successBg, color: colors.success };
     if (b === 'active') return { text: 'Active', bg: colors.infoBg, color: colors.info };
     return { text: 'Scheduled', bg: colors.surfaceAlt, color: colors.textMuted };
@@ -48,7 +50,8 @@ export default function FSEHomeScreen({ navigation }) {
     upcoming: jobs.filter(j => bucketOf(j.status) === 'upcoming').length,
     done: jobs.filter(j => bucketOf(j.status) === 'done').length,
   };
-  const filtered = filter === 'all' ? jobs : jobs.filter(j => bucketOf(j.status) === filter);
+  const filtered = filter === 'all' ? jobs
+    : PORTAL_URL ? jobs.filter(j => statusLabelOf(j) === filter) : jobs.filter(j => bucketOf(j.status) === filter);
 
   const duty = DUTY[dutyStatus] || DUTY.on_duty;
   const cycleDuty = () => {
@@ -67,7 +70,7 @@ export default function FSEHomeScreen({ navigation }) {
     setDetailJob(job);
   };
 
-  const FILTERS = [
+  const FILTERS = PORTAL_URL ? statusFilters(jobs) : [
     { key: 'all', label: `All (${counts.all})` },
     { key: 'active', label: `Active (${counts.active})` },
     { key: 'upcoming', label: `Upcoming (${counts.upcoming})` },
@@ -79,12 +82,6 @@ export default function FSEHomeScreen({ navigation }) {
       {/* Brand top bar */}
       <View style={styles.brandBar}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          <HamburgerIcon
-            open={false}
-            color={colors.text}
-            size={26}
-            onPress={() => navigation.openDrawer?.()}
-          />
           <Image
             source={require('../../../assets/es-red-black.png')}
             style={{ width: 44, height: 44 }}
@@ -101,7 +98,11 @@ export default function FSEHomeScreen({ navigation }) {
         </TouchableOpacity>
       </View>
 
-      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={styles.scroll}
+        showsVerticalScrollIndicator={false}
+        refreshControl={refreshJobs ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} /> : undefined}
+      >
         {/* Tech header */}
         <FadeIn>
           <View style={styles.techHeader}>
@@ -112,7 +113,7 @@ export default function FSEHomeScreen({ navigation }) {
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={styles.greeting}>{greet}, {firstName} 👋</Text>
-                <Text style={styles.role}>Senior Field Tech • Dallas Zone B</Text>
+                <Text style={styles.role}>{user?.roleLabel || 'Field Service Engineer'}</Text>
               </View>
             </View>
             <View style={styles.serviceTag}>
@@ -145,26 +146,27 @@ export default function FSEHomeScreen({ navigation }) {
         {filtered.length === 0 ? (
           <View style={styles.empty}>
             <Ionicons name="clipboard-outline" size={44} color={colors.textLight} />
-            <Text style={styles.emptyText}>No orders in this view</Text>
+            <Text style={[styles.emptyText, { textAlign: 'center' }]}>{portalNotice || 'No orders in this view'}</Text>
           </View>
         ) : filtered.map((job, i) => {
           const bucket = bucketOf(job.status);
-          const badge = badgeFor(job.status);
-          const canAccept = job.status === 'ASSIGNED_FSE';
+          const badge = badgeFor(job);
+          const absence = isAbsence(job); // seen when viewing as someone: a day off, nothing to start
+          const canAccept = job.status === 'ASSIGNED_FSE' && !absence;
           const inProgress = bucket === 'active';
           return (
             <AnimatedCard key={job.id} index={i}>
               <TouchableOpacity
                 activeOpacity={0.85}
-                onPress={() => canAccept ? acceptTicket(job) : openTicket(job.id)}
-                style={[styles.jobCard, inProgress && styles.jobCardActive]}
+                onPress={() => (absence ? null : canAccept ? acceptTicket(job) : openTicket(job.id))}
+                style={[styles.jobCard, inProgress && styles.jobCardActive, PORTAL_URL && { borderLeftWidth: 5, borderLeftColor: typeColorOf(job) }]}
               >
                 <View style={styles.jobRow}>
                   {/* Left time column */}
                   <View style={styles.timeCol}>
-                    <Text style={styles.timeMain}>{timeOf(job)}</Text>
-                    <Text style={[styles.timeTag, inProgress && { color: colors.info }]}>
-                      {bucket === 'done' ? 'Completed' : bucket === 'active' ? 'In Progress' : 'Next Up'}
+                    <Text style={styles.timeMain}>{dayOf(job)}</Text>
+                    <Text style={[styles.timeTag, !PORTAL_URL && inProgress && { color: colors.info }]}>
+                      {PORTAL_URL ? (JOB_TYPE_LABELS[job.jobType] || 'Job') : bucket === 'done' ? 'Completed' : bucket === 'active' ? 'In Progress' : 'Next Up'}
                     </Text>
                   </View>
 
@@ -190,16 +192,14 @@ export default function FSEHomeScreen({ navigation }) {
                       </View>
                     ) : null}
                     <View style={styles.jobFooter}>
-                      <Text style={styles.jobNo}>{job.ticketNo}</Text>
-                      {inProgress ? (
-                        <Text style={styles.slaText}>SLA: 1h 45m left</Text>
-                      ) : job.scheduledDate ? (
+                      <Text style={styles.jobNo}>{job.ticketNo}{job.nsStatus?.closed ? ' 🔒' : ''}</Text>
+                      {job.scheduledDate ? (
                         <Text style={styles.estText}>{job.scheduledDate}</Text>
                       ) : null}
                     </View>
 
                     {/* Action */}
-                    {canAccept ? (
+                    {absence ? null : canAccept ? (
                       <View style={styles.viewDetailsHint}>
                         <Ionicons name="hand-right-outline" size={14} color={colors.textMuted} />
                         <Text style={styles.viewDetailsHintText}>Tap to view details</Text>
@@ -207,7 +207,7 @@ export default function FSEHomeScreen({ navigation }) {
                     ) : inProgress ? (
                       <PressableScale style={styles.progressBtn} onPress={() => openTicket(job.id)}>
                         <View style={styles.pulseDot} />
-                        <Text style={styles.progressBtnText}>On-Site In Progress • View Logs</Text>
+                        <Text style={styles.progressBtnText}>{job.status === 'SERVICE_PENDING' ? 'Proceed to Onsite • View details' : 'On-Site In Progress • View Logs'}</Text>
                       </PressableScale>
                     ) : (
                       <View style={styles.doneBtn}>
@@ -286,7 +286,6 @@ const makeStyles = (colors, spacing, radius, shadow) => StyleSheet.create({
   contactPhone: { fontSize: 11, color: colors.textLight, flexShrink: 1 },
   jobFooter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 },
   jobNo: { fontSize: 11, color: colors.textLight, fontWeight: '600' },
-  slaText: { fontSize: 11, color: colors.warning, fontWeight: '700' },
   estText: { fontSize: 11, color: colors.textLight, fontWeight: '600' },
 
   acceptBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, backgroundColor: '#EF4444', borderRadius: 10, paddingVertical: 10 },

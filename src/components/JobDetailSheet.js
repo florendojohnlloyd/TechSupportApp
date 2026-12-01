@@ -10,7 +10,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
 import { useTickets } from '../context/TicketContext';
-import { getStatusLabel } from '../utils/ticketUtils';
+import { getStatusLabel, statusLabelOf } from '../utils/ticketUtils';
 import BlurBottomSheet from './BlurBottomSheet';
 import { PressableScale } from './Animated';
 
@@ -149,7 +149,10 @@ export default function JobDetailSheet({ visible, ticket, onClose, onOpenFull })
   }, []);
 
   useEffect(() => {
-    if (visible) reset();
+    if (!visible) return;
+    reset();
+    // Portal jobs already carry their NetSuite job ticket number.
+    if (ticket?.jtNo) { setJobTicket(true); setJobTicketNo(ticket.jtNo); }
   }, [visible, ticket?.id]);
 
   const addPart = useCallback((name) => {
@@ -257,7 +260,7 @@ export default function JobDetailSheet({ visible, ticket, onClose, onOpenFull })
   const blue     = '#3B82F6';
   const blueTxt  = '#60A5FA';
   const blueBg   = isDark ? 'rgba(59,130,246,0.15)' : 'rgba(59,130,246,0.1)';
-  const statusLabel = getStatusLabel(ticket.status).toUpperCase();
+  const statusLabel = statusLabelOf(ticket).toUpperCase();
 
   return (
     <BlurBottomSheet visible={visible} onClose={onClose} maxHeight={0.92}>

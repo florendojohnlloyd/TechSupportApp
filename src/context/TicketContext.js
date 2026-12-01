@@ -1,4 +1,8 @@
-import React, { createContext, useState, useContext } from 'react';
+import React, { createContext, useState, useContext, useEffect, useRef } from 'react';
+import { Alert, AppState } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useAuth } from './AuthContext';
+import { PORTAL_URL, portalFetch, ticketFromJob, STATUS_TO_PORTAL } from '../utils/portal';
 
 // Parts catalog from NetSuite
 export const PARTS_CATALOG = [
@@ -128,7 +132,150 @@ const INITIAL_TICKETS = [
 ];
 
 export const TicketProvider = ({ children }) => {
-  const [tickets, setTickets] = useState(INITIAL_TICKETS);
+  const { user, userRole, viewAs } = useAuth();
+  const [tickets, setTickets] = useState(PORTAL_URL ? [] : INITIAL_TICKETS);
+  const [portalNotice, setPortalNotice] = useState('');
+  // Support and Branch Manager (portal mode): the people, branches and all jobs (leave included, for who is free).
+  const [team, setTeam] = useState({ staff: [], branches: [], jobs: [], me: null });
+
+  // Status changes the portal has not accepted yet (no signal, session ended), kept on the phone
+  // per FSE and job (latest wins) and sent again before the jobs load.
+  const pendingKey = `@techsupport_pending_saves:${user?.uid}`;
+  const readPending = async () => JSON.parse((await AsyncStorage.getItem(pendingKey)) || '{}');
+  const writePending = (p) => AsyncStorage.setItem(pendingKey, JSON.stringify(p));
+  const sendSave = (save) => portalFetch('/api/scheduler/my-jobs', { method: 'PATCH', body: save });
+  // A 400/403/404 will never succeed (bad status, not on the job any more): drop it instead of retrying.
+  const isPermanent = (e) => !e.sessionEnded && e.status >= 400 && e.status < 500;
+
+  const flushing = useRef(false);
+  const flushPending = async () => {
+    if (flushing.current) return;
+    flushing.current = true;
+    try {
+      const pending = await readPending();
+      const sent = [];
+      for (const save of Object.values(pending)) {
+        try {
+          await sendSave(save);
+          sent.push(save);
+        } catch (e) {
+          if (isPermanent(e)) sent.push(save);
+          else break;
+        }
+      }
+      if (!sent.length) return;
+      // Read again before writing: a newer save for a job may have been kept while these were sending.
+      const now = await readPending();
+      for (const s of sent) if (JSON.stringify(now[s.id]) === JSON.stringify(s)) delete now[s.id];
+      await writePending(now);
+    } finally {
+      flushing.current = false;
+    }
+  };
+
+  // Send kept saves by themselves: when the app comes back to the screen, and every minute while any wait.
+  useEffect(() => {
+    if (!PORTAL_URL || !user || viewAs) return;
+    const retry = async () => {
+      if (Object.keys(await readPending()).length) flushPending().catch(() => {});
+    };
+    const sub = AppState.addEventListener('change', (s) => { if (s === 'active') retry(); });
+    const timer = setInterval(retry, 60 * 1000);
+    return () => { sub.remove(); clearInterval(timer); };
+  }, [user?.uid, viewAs]);
+
+  const NOT_ON_STAFF = "Your name is not on the Scheduler's staff list, so no jobs can be shown. Ask your Service Manager to add you.";
+
+  // The NetSuite case status of each ticket, read through the portal like the web Scheduler does
+  // (open to everyone with Scheduler access). Loaded after the list so a slow NetSuite never holds it up.
+  // shortcut: the portal answers at most 600 case numbers per call; split the call if a list ever has more
+  const loadCaseStatuses = async (list) => {
+    const nos = [...new Set(list.map(t => t.jtNo.replace(/\D/g, '')).filter(Boolean))];
+    if (!nos.length) return;
+    try {
+      const { statuses = {} } = await portalFetch(`/api/scheduler/netsuite-cases?status=${nos.join(',')}`);
+      setTickets(prev => prev.map(t => {
+        const ns = statuses[t.jtNo.replace(/\D/g, '')];
+        return ns ? { ...t, nsStatus: ns } : t;
+      }));
+    } catch { /* NetSuite not set up on this portal, or not reachable: the tickets show without it */ }
+  };
+
+  // shortcut: no push when a manager assigns a job; people pull down to refresh until push notifications are added
+  const loadJobs = async () => {
+    try {
+      await flushPending();
+      let list;
+      if (userRole === 'fse' && !viewAs) {
+        const { jobs, staffId } = await portalFetch('/api/scheduler/my-jobs');
+        list = (jobs || []).map(j => ticketFromJob(j, user));
+        setPortalNotice(staffId ? '' : NOT_ON_STAFF);
+      } else {
+        // Viewing as someone also loads the manager's own list; an FSE's view keeps only their jobs
+        // (main employee or companion), the way /my-jobs picks them.
+        const data = await portalFetch('/api/scheduler/team');
+        setTeam({ staff: data.staff || [], branches: data.branches || [], jobs: data.jobs || [], me: data.me || null });
+        // Leave and absences show too, as on the web calendar (each person's own entry).
+        let jobs = data.jobs || [];
+        const asFse = viewAs?.role === 'fse';
+        if (asFse) jobs = jobs.filter(j => j.staff_id === viewAs.staffId || (j.extra_staff_ids || []).includes(viewAs.staffId));
+        list = jobs.map(j => ticketFromJob(j, asFse ? user : null));
+        setPortalNotice(userRole === 'support' && !viewAs && !data.me?.staffId ? NOT_ON_STAFF : '');
+      }
+      setTickets(list);
+      loadCaseStatuses(list);
+    } catch (e) {
+      if (e.data?.noAccess) { setTickets([]); setPortalNotice(e.message); return; }
+      if (!e.sessionEnded) Alert.alert('Could not load the tickets', e.message);
+    }
+  };
+
+  useEffect(() => {
+    if (!PORTAL_URL) return;
+    if (!user) { setTickets([]); return; }
+    loadJobs();
+  }, [user?.uid, userRole, viewAs?.staffId]);
+
+  const viewOnlyMessage = () => `You are viewing ${viewAs.name}'s screens, so nothing is saved. Tap Exit on the bar at the bottom to work as yourself.`;
+
+  // Support and Branch Manager actions on the portal Scheduler (/api/scheduler/team). They throw the
+  // portal's message so the screen can show it, and reload the list on success.
+  const sendTeam = async (method, body) => {
+    if (viewAs) throw new Error(viewOnlyMessage());
+    const result = await portalFetch('/api/scheduler/team', { method, body });
+    await loadJobs();
+    return result;
+  };
+  const createTicket = (body) => sendTeam('POST', body);
+  const assignTicket = (id, staffId, date) => sendTeam('PATCH', { id, staff_id: staffId, date });
+  const lookupCase = async (caseNo) => (await portalFetch(`/api/scheduler/team?case=${encodeURIComponent(caseNo)}`)).case;
+  // Cases matching what is typed so far (a portal without ?q answers with jobs, so: no list).
+  const searchCases = async (text) => (await portalFetch(`/api/scheduler/team?q=${encodeURIComponent(text)}`)).cases || [];
+  // The web Scheduler's 🔒 Close Case: the portal sets the case's status to CLOSED in NetSuite with the
+  // closer's own NetSuite token (it refuses anyone without one) and logs it. Never while viewing as someone.
+  // Branch Managers are the web Scheduler's job editors: they save and delete with its own job API
+  // (/api/scheduler/jobs), so the web's rules and fields apply in the app too.
+  const saveJob = async (job) => {
+    if (viewAs) throw new Error(viewOnlyMessage());
+    const result = await portalFetch('/api/scheduler/jobs', { method: 'POST', body: job });
+    await loadJobs();
+    return result;
+  };
+  const deleteJob = async (id) => {
+    if (viewAs) throw new Error(viewOnlyMessage());
+    await portalFetch(`/api/scheduler/jobs?id=${encodeURIComponent(id)}`, { method: 'DELETE' });
+    await loadJobs();
+  };
+  // The NetSuite case's messages (the web ticket's Report panel): concern, contact, updates. Job editors only.
+  const caseMessages = async (jtNo) => (await portalFetch(`/api/scheduler/netsuite-cases?messages=${encodeURIComponent(jtNo)}`)).messages || [];
+
+  const closeNetsuiteCase = async (ticket) => {
+    if (viewAs) throw new Error(viewOnlyMessage());
+    const caseNo = ticket.jtNo.replace(/\D/g, '');
+    const result = await portalFetch('/api/scheduler/netsuite-cases', { method: 'POST', body: { action: 'close', caseNo } });
+    if (result.status) setTickets(prev => prev.map(t => (t.jtNo.replace(/\D/g, '') === caseNo ? { ...t, nsStatus: result.status } : t)));
+    return result;
+  };
 
   const addTicket = (ticketData) => {
     const newTicket = {
@@ -145,6 +292,28 @@ export const TicketProvider = ({ children }) => {
   };
 
   const updateTicket = (ticketId, updates, historyEntry) => {
+    if (viewAs) { Alert.alert('View only', viewOnlyMessage()); return; }
+    const portalStatus = STATUS_TO_PORTAL[updates.status];
+    if (PORTAL_URL && portalStatus && updates.status !== getTicket(ticketId)?.status) {
+      const save = { id: ticketId, status: portalStatus, status_note: updates.pendingReason };
+      sendSave(save)
+        .then(async () => {
+          // An older failed save for this job must not overwrite this one later.
+          const pending = await readPending();
+          if (pending[ticketId]) { delete pending[ticketId]; await writePending(pending); }
+        })
+        .catch(async (e) => {
+          if (isPermanent(e)) { Alert.alert('Not saved to the portal', e.message); return; }
+          const pending = await readPending();
+          pending[ticketId] = save;
+          await writePending(pending);
+          if (!e.sessionEnded) {
+            Alert.alert('Saved on this phone', e.offline
+              ? "No internet right now. This update is kept on this phone and sent by itself when you're back online."
+              : 'The portal could not take it right now. This update is kept on this phone and sent again by itself.');
+          }
+        });
+    }
     setTickets(prev => prev.map(t => {
       if (t.id !== ticketId) return t;
       return {
@@ -157,6 +326,7 @@ export const TicketProvider = ({ children }) => {
   };
 
   const addPartsRequest = (ticketId, partsRequest) => {
+    if (viewAs) { Alert.alert('View only', viewOnlyMessage()); return; }
     setTickets(prev => prev.map(t => {
       if (t.id !== ticketId) return t;
       return {
@@ -168,6 +338,7 @@ export const TicketProvider = ({ children }) => {
   };
 
   const addBudgetRequest = (ticketId, budgetRequest) => {
+    if (viewAs) { Alert.alert('View only', viewOnlyMessage()); return; }
     setTickets(prev => prev.map(t => {
       if (t.id !== ticketId) return t;
       return {
@@ -183,7 +354,7 @@ export const TicketProvider = ({ children }) => {
   const getTicketsByFSE = (fseUid) => tickets.filter(t => t.assignedFSE === fseUid);
 
   return (
-    <TicketContext.Provider value={{ tickets, addTicket, updateTicket, getTicket, getTicketsByFSE, addPartsRequest, addBudgetRequest }}>
+    <TicketContext.Provider value={{ tickets, addTicket, updateTicket, getTicket, getTicketsByFSE, addPartsRequest, addBudgetRequest, refreshJobs: PORTAL_URL ? loadJobs : null, portalNotice, team, createTicket, assignTicket, lookupCase, searchCases, closeNetsuiteCase, saveJob, deleteJob, caseMessages }}>
       {children}
     </TicketContext.Provider>
   );

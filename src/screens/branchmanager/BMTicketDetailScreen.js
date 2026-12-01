@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity,
   Modal, TextInput, Platform
@@ -9,10 +9,15 @@ import DateTimePicker from '@react-native-community/datetimepicker';
 import { useAuth } from '../../context/AuthContext';
 import { useTickets } from '../../context/TicketContext';
 import { useTheme } from '../../context/ThemeContext';
-import { getStatusColor, getStatusLabel } from '../../utils/ticketUtils';
+import { getStatusColor, getStatusLabel, isDone, nsLabel, statusColorOf, statusLabelOf, dayLoad } from '../../utils/ticketUtils';
+import { PORTAL_URL } from '../../utils/portal';
 import { AnimatedCard, PressableScale, ConfirmModal, SuccessModal } from '../../components/Animated';
+import CloseCaseButton from '../../components/CloseCaseButton';
 
 const FSE_LIST = [{ id: '3', name: 'Juan dela Cruz' }];
+
+const pad = (n) => String(n).padStart(2, '0');
+const isoOf = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 
 const formatDate = (date) => {
   return date.toLocaleDateString('en-US', {
@@ -26,7 +31,9 @@ export default function BMTicketDetailScreen({ route, navigation }) {
 
   const { ticketId } = route.params;
   const { user } = useAuth();
-  const { getTicket, updateTicket } = useTickets();
+  const { getTicket, updateTicket, team, assignTicket, createTicket, caseMessages } = useTickets();
+  const [portalAction, setPortalAction] = useState(null); // 'move' | 'onsite'
+  const [saving, setSaving] = useState(false);
 
   const [selectedFSE, setSelectedFSE] = useState('');
   const [selectedFSEName, setSelectedFSEName] = useState('');
@@ -41,6 +48,19 @@ export default function BMTicketDetailScreen({ route, navigation }) {
   const closeModal = () => setModal(null);
 
   const ticket = getTicket(ticketId);
+
+  // The NetSuite case's messages, as the web ticket's Report panel (job editors only): concern, contact, updates.
+  const caseNo = (ticket?.jtNo || '').replace(/\D/g, '');
+  const [messages, setMessages] = useState(null);
+  const [messagesNote, setMessagesNote] = useState('');
+  useEffect(() => {
+    if (!PORTAL_URL || !caseNo) return undefined;
+    let live = true;
+    setMessages(null); setMessagesNote('');
+    caseMessages(caseNo).then(m => live && setMessages(m)).catch(e => live && setMessagesNote(e.message));
+    return () => { live = false; };
+  }, [caseNo]);
+
   if (!ticket) return <View style={styles.center}><Text style={{ color: colors.text }}>Ticket not found.</Text></View>;
 
   const update = (status, note, extra = {}) => {
@@ -84,11 +104,44 @@ export default function BMTicketDetailScreen({ route, navigation }) {
     setHoldReason('');
   };
 
+  // Portal mode: save to the Scheduler. "move" changes the employee and date of a Pending ticket;
+  // "onsite" opens the Onsite ticket for a hotline call marked Proceed to Onsite (same NetSuite #).
+  const savePortal = async () => {
+    setSaving(true);
+    try {
+      const date = isoOf(scheduledDate);
+      if (portalAction === 'onsite') {
+        await createTicket({
+          type: 'onsite', date, branch_id: ticket.branchId, staff_id: selectedFSE, jt_no: ticket.jtNo,
+          customer: ticket.customer, location: ticket.clientAddress, machine: ticket.productModel, serial_no: ticket.serialNo,
+          status_note: ticket.pendingReason ? `From the call: ${ticket.pendingReason}` : '',
+        });
+      } else {
+        await assignTicket(ticket.id, selectedFSE, date);
+      }
+      setShowFSEModal(false);
+      setModal({ type: 'success', variant: 'success', title: 'Saved', message: `${selectedFSEName} · ${formatDate(scheduledDate)}. The portal Scheduler shows it now.` });
+    } catch (e) {
+      setModal({ type: 'success', variant: 'warning', title: 'Not saved', message: e.message });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const openPortalAction = (action) => {
+    setPortalAction(action);
+    setSelectedFSE(action === 'move' ? ticket.staffId : '');
+    setSelectedFSEName(action === 'move' ? ticket.assignedFSEName : '');
+    if (action === 'move' && /^\d{4}-\d{2}-\d{2}$/.test(ticket.scheduledDate || '')) setScheduledDate(new Date(`${ticket.scheduledDate}T00:00:00`));
+    setShowFSEModal(true);
+  };
+
   const confirmAssign = () => {
     if (!selectedFSE) {
       setModal({ type: 'success', variant: 'warning', title: 'Required', message: 'Please select an FSE.' });
       return;
     }
+    if (PORTAL_URL) { savePortal(); return; }
     const dateStr = formatDate(scheduledDate);
     update('ASSIGNED_FSE',
       `Assigned to ${selectedFSEName} · Scheduled ${dateStr}`,
@@ -102,16 +155,21 @@ export default function BMTicketDetailScreen({ route, navigation }) {
     if (selected) setScheduledDate(selected);
   };
 
-  const canApprove = ticket.status === 'PENDING_ACCOUNTING';
-  const canHold = ['PENDING_ACCOUNTING', 'IN_ASSESSMENT', 'ESCALATED'].includes(ticket.status);
-  const canEscalate = ticket.status === 'IN_ASSESSMENT';
-  const canCloseRemote = ticket.status === 'IN_ASSESSMENT';
-  const canAssign = ticket.status === 'ESCALATED';
+  // Demo mode: the app's own approval flow. Portal mode: the Scheduler's (assign / move, open onsite).
+  const demo = !PORTAL_URL;
+  const canApprove = demo && ticket.status === 'PENDING_ACCOUNTING';
+  const canHold = demo && ['PENDING_ACCOUNTING', 'IN_ASSESSMENT', 'ESCALATED'].includes(ticket.status);
+  const canEscalate = demo && ticket.status === 'IN_ASSESSMENT';
+  const canCloseRemote = demo && ticket.status === 'IN_ASSESSMENT';
+  const canAssign = demo && ticket.status === 'ESCALATED';
+  const canMove = !demo && ticket.status === 'ASSIGNED_FSE' && !ticket.endDate;
+  const canOpenOnsite = !demo && ticket.status === 'SERVICE_PENDING' && ['hotline', 'remote'].includes(ticket.jobType);
+  const fseOptions = demo ? FSE_LIST : team.staff;
 
   return (
     <View style={styles.container}>
       <LinearGradient
-        colors={[getStatusColor(ticket.status), getStatusColor(ticket.status) + 'CC']}
+        colors={[statusColorOf(ticket), statusColorOf(ticket) + 'CC']}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
         style={styles.header}
@@ -122,23 +180,32 @@ export default function BMTicketDetailScreen({ route, navigation }) {
           </TouchableOpacity>
           <View style={styles.headerRight}>
             <View style={styles.headerBadge}>
-              <Text style={styles.headerBadgeText}>{getStatusLabel(ticket.status)}</Text>
+              <Text style={styles.headerBadgeText}>{statusLabelOf(ticket)}</Text>
             </View>
             <TouchableOpacity onPress={() => navigation.popToTop()} style={styles.homeBtn}>
               <Ionicons name="home" size={20} color="#fff" />
             </TouchableOpacity>
           </View>
         </View>
-        <Text style={styles.headerTicketNo}>{ticket.ticketNo}</Text>
+        <Text style={styles.headerTicketNo}>{ticket.ticketNo}{nsLabel(ticket) ? `\n${nsLabel(ticket)}` : ''}</Text>
         <Text style={styles.headerClient}>{ticket.clientName}</Text>
       </LinearGradient>
 
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+        <CloseCaseButton ticket={ticket} />
+
+        {/* Portal mode: the whole job ticket, as on the web Scheduler (Edit Job Ticket) */}
+        {PORTAL_URL && (
+          <ActionBtn styles={styles} icon="create-outline" label="Edit ticket" color={colors.manager} outline
+            onPress={() => navigation.navigate('CreateTicket', { ticketId: ticket.id })} />
+        )}
 
         {/* Actions Card */}
-        {ticket.status !== 'CLOSED' && (canApprove || canEscalate || canCloseRemote || canAssign || canHold) && (
+        {!isDone(ticket.status) && (canApprove || canEscalate || canCloseRemote || canAssign || canHold || canMove || canOpenOnsite) && (
           <AnimatedCard index={0} style={styles.actionsCard}>
             <Text style={styles.actionsTitle}>Available Actions</Text>
+            {canOpenOnsite && <ActionBtn styles={styles} icon="car" label="Open onsite ticket for an FSE" color={colors.manager} onPress={() => openPortalAction('onsite')} />}
+            {canMove && <ActionBtn styles={styles} icon="swap-horizontal" label="Move or reassign" color={colors.manager} onPress={() => openPortalAction('move')} />}
             {canApprove && <ActionBtn styles={styles} icon="checkmark-circle" label="Approve for Assessment" color={colors.success} onPress={approve} />}
             {canEscalate && <ActionBtn styles={styles} icon="trending-up" label="Escalate to Onsite" color={colors.info} onPress={escalate} />}
             {canCloseRemote && <ActionBtn styles={styles} icon="call" label="Close — Phone/Remote" color={colors.fse} onPress={closeRemote} />}
@@ -168,6 +235,27 @@ export default function BMTicketDetailScreen({ route, navigation }) {
             </View>
           </Card>
         </AnimatedCard>
+
+        {PORTAL_URL && !!caseNo && (
+          <AnimatedCard index={3}>
+            <Card styles={styles} icon="chatbubbles-outline" title="NetSuite messages" accent={colors.manager}>
+              {messagesNote ? (
+                <Text style={styles.concernText}>{messagesNote}</Text>
+              ) : messages === null ? (
+                <Text style={styles.concernText}>Loading the case's messages…</Text>
+              ) : messages.length === 0 ? (
+                <Text style={styles.concernText}>No messages on this case.</Text>
+              ) : messages.slice(0, 10).map(m => (
+                <View key={m.id} style={styles.messageItem}>
+                  <Text style={styles.messageMeta}>
+                    {m.incoming === true ? 'Client' : m.incoming === false ? 'Support' : 'Message'}{m.author ? ` · ${m.author}` : ''}{m.date ? ` · ${m.date}` : ''}
+                  </Text>
+                  <Text style={styles.messageText} numberOfLines={8}>{m.text}</Text>
+                </View>
+              ))}
+            </Card>
+          </AnimatedCard>
+        )}
 
         {ticket.onholdReason && (
           <View style={[styles.banner, { backgroundColor: colors.warningBg }]}>
@@ -215,25 +303,35 @@ export default function BMTicketDetailScreen({ route, navigation }) {
         <View style={styles.modalOverlay}>
           <View style={styles.modalCard}>
             <View style={styles.modalHandle} />
-            <Text style={styles.modalTitle}>Schedule & Assign FSE</Text>
+            <Text style={styles.modalTitle}>
+              {demo ? 'Schedule & Assign FSE' : portalAction === 'onsite' ? 'Open onsite ticket' : 'Move or reassign'}
+            </Text>
 
             <Text style={styles.modalLabel}>Select Field Engineer</Text>
-            {FSE_LIST.map(fse => {
+            <ScrollView style={{ maxHeight: 260 }} nestedScrollEnabled>
+            {fseOptions.map(fse => {
               const active = selectedFSE === fse.id;
+              const load = demo ? null : dayLoad(team.jobs, fse.id, isoOf(scheduledDate));
               return (
                 <TouchableOpacity
                   key={fse.id}
-                  style={[styles.fseRow, active && styles.fseRowActive]}
+                  style={[styles.fseRow, active && styles.fseRowActive, load?.off && { opacity: 0.55 }]}
                   onPress={() => { setSelectedFSE(fse.id); setSelectedFSEName(fse.name); }}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected: active }}
                 >
                   <View style={[styles.fseAvatar, { backgroundColor: active ? colors.manager : colors.border }]}>
                     <Ionicons name="person" size={18} color={active ? '#fff' : colors.textMuted} />
                   </View>
-                  <Text style={styles.fseName}>{fse.name}</Text>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.fseName}>{fse.name}</Text>
+                    {load && <Text style={{ fontSize: 12, color: load.free ? colors.success : colors.warning }}>{load.text}</Text>}
+                  </View>
                   {active && <Ionicons name="checkmark-circle" size={20} color={colors.manager} />}
                 </TouchableOpacity>
               );
             })}
+            </ScrollView>
 
             <Text style={[styles.modalLabel, { marginTop: spacing.lg }]}>Schedule Date</Text>
 
@@ -271,9 +369,9 @@ export default function BMTicketDetailScreen({ route, navigation }) {
               <TouchableOpacity style={styles.cancelBtn} onPress={() => setShowFSEModal(false)}>
                 <Text style={styles.cancelBtnText}>Cancel</Text>
               </TouchableOpacity>
-              <TouchableOpacity style={[styles.confirmBtn, { backgroundColor: colors.manager }]} onPress={confirmAssign}>
+              <TouchableOpacity style={[styles.confirmBtn, { backgroundColor: colors.manager }, saving && { opacity: 0.6 }]} onPress={confirmAssign} disabled={saving}>
                 <Ionicons name="checkmark" size={18} color="#fff" />
-                <Text style={styles.confirmBtnText}>Assign</Text>
+                <Text style={styles.confirmBtnText}>{saving ? 'Saving…' : 'Assign'}</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -370,6 +468,9 @@ function ActionBtn({ styles, icon, label, color, outline, onPress }) {
 }
 
 const makeStyles = (colors, spacing, radius, shadow) => StyleSheet.create({
+  messageItem: { paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: colors.border },
+  messageMeta: { fontSize: 12, fontWeight: '700', color: colors.textMuted, marginBottom: 4 },
+  messageText: { fontSize: 14, color: colors.text, lineHeight: 20 },
   container: { flex: 1, backgroundColor: colors.bg },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: colors.bg },
   header: {

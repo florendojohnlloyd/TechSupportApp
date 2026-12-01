@@ -6,16 +6,24 @@ import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import { AnimatedCard, PressableScale, SuccessModal, ConfirmModal } from '../../components/Animated';
 import { getRoleConfig } from './roleConfig';
+import { ViewAsPicker } from '../../components/ViewAs';
+import * as Updates from 'expo-updates';
+
+// Which version this phone runs, for testers' reports: the APK's own code, or the date of the
+// auto-update it got (EAS Update, see docs/SETUP.md).
+const VERSION = `${Updates.runtimeVersion || '1.0.0'} · ${!Updates.createdAt ? 'dev' : Updates.isEmbeddedLaunch ? 'APK' : 'update'} ${
+  Updates.createdAt ? Updates.createdAt.toLocaleString('en-PH', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : ''}`.trim();
 
 export default function ProfileScreen({ navigation }) {
   const { colors, spacing, radius, shadow, isDark, toggleTheme } = useTheme();
-  const { user, logout, updateProfile } = useAuth();
+  const { user, realUser, logout, updateProfile, canViewAs, viewAs, stopViewAs } = useAuth();
   const cfg = getRoleConfig(user?.role, colors);
   const styles = React.useMemo(() => makeStyles(colors, spacing, radius, shadow, cfg.accent), [colors, cfg.accent]);
 
   const [editing, setEditing] = useState(false);
   const [form, setForm] = useState({ name: user?.name || '', email: user?.email || '', phone: user?.phone || '' });
   const [modal, setModal] = useState(null);
+  const [pickerOpen, setPickerOpen] = useState(false);
   const closeModal = () => setModal(null);
 
   const initials = (user?.name || 'U').split(' ').map(w => w[0]).slice(0, 2).join('').toUpperCase();
@@ -38,7 +46,7 @@ export default function ProfileScreen({ navigation }) {
   const doLogout = () => setModal({
     type: 'confirm', variant: 'danger',
     title: 'Log Out',
-    message: `Sign out of ${user?.name}'s account?`,
+    message: `Sign out of ${(realUser || user)?.name}'s account?`,
     confirmLabel: 'Log Out',
     onConfirm: () => { closeModal(); logout(); },
   });
@@ -46,9 +54,6 @@ export default function ProfileScreen({ navigation }) {
   return (
     <View style={styles.container}>
       <LinearGradient colors={cfg.gradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.openDrawer?.()} style={styles.menuBtn} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
-          <Ionicons name="menu" size={24} color="#fff" />
-        </TouchableOpacity>
         <Text style={styles.headerTitle}>Profile</Text>
       </LinearGradient>
 
@@ -76,6 +81,15 @@ export default function ProfileScreen({ navigation }) {
         <AnimatedCard index={1}>
           <Row styles={styles} colors={colors} icon="person-outline" iconBg={cfg.accent} title="Account Settings" sub="Manage your account details" onPress={openEdit} />
           <Row styles={styles} colors={colors} icon="call-outline" iconBg={colors.info} title="Phone" sub={user?.phone || 'Not set'} onPress={openEdit} />
+          {/* Branch Managers and programmers: see the app as one of their people (view only) */}
+          {canViewAs && (
+            <Row
+              styles={styles} colors={colors} icon={viewAs ? 'eye-off-outline' : 'eye-outline'} iconBg={colors.purple}
+              title={viewAs ? 'Exit View as' : 'View as…'}
+              sub={viewAs ? 'Back to your own screens' : 'See the app as one of your people (view only)'}
+              onPress={() => (viewAs ? stopViewAs() : setPickerOpen(true))}
+            />
+          )}
         </AnimatedCard>
 
         {/* Preferences */}
@@ -95,7 +109,7 @@ export default function ProfileScreen({ navigation }) {
         <AnimatedCard index={2}>
           <Row styles={styles} colors={colors} icon="notifications-outline" iconBg={colors.warning} title="Notification Settings" sub="Customize your notifications" onPress={() => setModal({ type: 'success', variant: 'info', title: 'Notifications', message: 'Notification preferences coming soon.' })} />
           <Row styles={styles} colors={colors} icon="help-circle-outline" iconBg={colors.success} title="Help & Support" sub="FAQs and contact information" onPress={() => setModal({ type: 'success', variant: 'info', title: 'Help & Support', message: 'Contact your IT administrator for assistance.' })} />
-          <Row styles={styles} colors={colors} icon="information-circle-outline" iconBg={colors.info} title="About" sub="App version 1.0.0" onPress={() => setModal({ type: 'success', variant: 'info', title: 'About', message: 'TechSupport v1.0.0' })} last />
+          <Row styles={styles} colors={colors} icon="information-circle-outline" iconBg={colors.info} title="About" sub={`App version ${VERSION}`} onPress={() => setModal({ type: 'success', variant: 'info', title: 'About', message: `Tech Support ${VERSION}` })} last />
         </AnimatedCard>
 
         {/* Logout */}
@@ -137,6 +151,8 @@ export default function ProfileScreen({ navigation }) {
           </View>
         </View>
       </Modal>
+
+      <ViewAsPicker visible={pickerOpen} onClose={() => setPickerOpen(false)} onPicked={() => navigation.navigate('Home')} />
 
       {/* Confirm / Success modals */}
       {modal?.type === 'confirm' && (
@@ -202,7 +218,6 @@ function Field({ styles, colors, label, icon, value, onChangeText, placeholder, 
 const makeStyles = (colors, spacing, radius, shadow, accent) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
   header: { paddingTop: 54, paddingHorizontal: spacing.xl, paddingBottom: spacing.lg, borderBottomLeftRadius: radius.xl, borderBottomRightRadius: radius.xl },
-  menuBtn: { marginBottom: spacing.md },
   headerTitle: { fontSize: 22, fontWeight: '800', color: '#fff' },
   scroll: { padding: spacing.lg },
 
