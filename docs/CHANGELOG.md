@@ -2,6 +2,10 @@
 
 Newest first. Add a line with every change to the app (and to the portal pieces the app depends on).
 
+## 2026-12-01
+
+- **Pull requests opened.** App: [florendojohnlloyd/TechSupportApp#1](https://github.com/florendojohnlloyd/TechSupportApp/pull/1) (`feat/portal-integration` → `main`, 39 commits). Portal: [abemelwin/esprint-portal#28](https://github.com/abemelwin/esprint-portal/pull/28): branch `feat/mobile-app-api`, a copy of the 7 `mobile-api` commits (my-jobs, team, sandbox clone script) on top of the portal's `main`. Only a docs line conflicted. Locally `tsc` is clean and `npm test` passes. Merging #28 deploys the portal to production (Amplify), which the app needs before it can point at production. The app on the phones still points at staging.
+
 ## 2026-11-28
 
 - **Tested on the emulator (15:20–15:32, staging):** Branch Manager New Ticket from NetSuite case 2859 with two employees (main + companion) and status Ongoing: saving without a note was refused with the web's "Please provide an ongoing note."; with a note it saved and showed on Home as Onsite, Ongoing, assigned to the main employee. *Edit ticket* opened with every value filled; changed to Done (the note field went away, as on the web) and saved. NetSuite messages showed on the ticket. *Delete ticket* asked first and removed it (the test ticket is gone from staging). Support's New Ticket looks as before, and saving while viewing as someone is refused. Two fixes from the test: after Delete the screen stayed an Edit form instead of turning into a blank New Ticket for a moment, and an edited ticket no longer counts as the employee's own "1 job that day".

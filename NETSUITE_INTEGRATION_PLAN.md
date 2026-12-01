@@ -44,6 +44,8 @@ Service Manager / BSM ──► Support Scheduler (portal web) ──► Portal 
 
 Two commits: the my-jobs API and the 403 without Scheduler access. On 2026-11-26 they were rebased onto the new `dev` (`3de0caf5`) and are now `a625b09e` and `cea38065` locally (backup tag `backup/mobile-api-72c71aec`); GitHub's `mobile-api` still has the older `fc1f10fa` / `72c71aec` until it is force-pushed. On `sandbox` as `a168beac` and `fc49c5fc`, deployed on Render. Not in `dev` or `main` yet.
 
+**Pull request to `main` (2026-12-01):** [abemelwin/esprint-portal#28](https://github.com/abemelwin/esprint-portal/pull/28). Branch `feat/mobile-app-api` was made from `origin/main`, then the 7 `mobile-api` commits were copied onto it: my-jobs, the 403 fix, team, the sandbox clone, multi-day, `?q=` and `canCloseCase`. Locally `tsc` is clean and `npm test` passes. Merging it is the production deploy (Amplify), so it waits for Mark's go. The app's own PR is [florendojohnlloyd/TechSupportApp#1](https://github.com/florendojohnlloyd/TechSupportApp/pull/1).
+
 | File | Change |
 |---|---|
 | `app/api/scheduler/my-jobs/route.ts` | **New.** `GET`: the signed-in person's own jobs, last 30 days on. `PATCH { id, status, status_note? }`: changes only the status, the note and "last edited by" on one of their own jobs. A Proceed to Onsite note is required |
@@ -176,7 +178,7 @@ The app does **not** connect to NetSuite directly: a NetSuite token on every pho
 | 1 | A longer session for sign-ins from the app (e.g. one work shift, 12 hours unused), instead of the 60-minute idle rule (`IDLE_TIMEOUT_MS`, `lib/session.ts`; `/api/auth/refresh`) | FSEs leave the phone unused for over an hour in the field and must sign in again. The app keeps the sign-in across restarts but cannot (and must not) get around the portal's idle rule |
 | 2 | Let an FSE read the NetSuite case messages of their own jobs (`netsuite-cases?messages=` is for job editors only) | The client's concern, contact person and phone are only in the messages |
 | 3 | Review the shared first-login default passwords the login route accepts for RDS-only accounts | The login is now used from phones |
-| 4 | Review `mobile-api` (my-jobs, team, clone script) as a pull request to `main` when the pilot is approved | Uploads to `main` go through a PR (rule of 2026-11-27) |
+| 4 | Review `mobile-api` (my-jobs, team, clone script) as a pull request to `main` when the pilot is approved: **opened 2026-12-01 as #28**, waiting for review and merge | Uploads to `main` go through a PR (rule of 2026-11-27) |
 
 ## Security notes for the portal team
 
