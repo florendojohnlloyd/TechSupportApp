@@ -98,6 +98,7 @@ export default function PortalCreateTicketScreen({ navigation, route }) {
   const [askDelete, setAskDelete] = useState(false);
   const set = (k, v) => setForm(p => ({ ...p, [k]: v }));
   const [cases, setCases] = useState([]);
+  const [searching, setSearching] = useState(false);
   const typed = useRef('');   // the newest text, so a slow answer for older text is dropped
   const picked = useRef(editing?.jt_no || '');  // the case just chosen: no list for it until the number changes
 
@@ -123,11 +124,13 @@ export default function PortalCreateTicketScreen({ navigation, route }) {
   useEffect(() => {
     const text = form.jt_no.trim();
     typed.current = text;
-    if (text.length < 2 || text === picked.current) { setCases([]); return; }
+    if (text.length < 2 || text === picked.current) { setCases([]); setSearching(false); return; }
+    setSearching(true); // shown from the first keystroke: NetSuite can take a few seconds
     const timer = setTimeout(() => {
       searchCases(text)
         .then(list => { if (typed.current === text) setCases(list); })
-        .catch(() => { if (typed.current === text) setCases([]); }); // Find still works
+        .catch(() => { if (typed.current === text) setCases([]); }) // Find still works
+        .finally(() => { if (typed.current === text) setSearching(false); });
     }, 350);
     return () => clearTimeout(timer);
   }, [form.jt_no]);
@@ -269,6 +272,12 @@ export default function PortalCreateTicketScreen({ navigation, route }) {
                 {finding ? <ActivityIndicator color="#fff" /> : <Text style={styles.findText}>Find</Text>}
               </TouchableOpacity>
             </View>
+            {searching && (
+              <View style={styles.searching} accessibilityLiveRegion="polite">
+                <ActivityIndicator size="small" color={colors.primary} />
+                <Text style={styles.searchingText}>Searching NetSuite…</Text>
+              </View>
+            )}
             {cases.length > 0 && (
               <View style={styles.caseList} accessibilityLabel="Matching NetSuite cases">
                 {cases.map(c => (
@@ -488,6 +497,8 @@ const makeStyles = (colors, spacing, radius, shadow) => StyleSheet.create({
   findBtn: { minWidth: 72, height: 48, borderRadius: radius.md, backgroundColor: colors.primary, justifyContent: 'center', alignItems: 'center', paddingHorizontal: spacing.md },
   findText: { color: '#fff', fontWeight: '700', fontSize: 14 },
   found: { marginTop: 8, fontSize: 12.5, color: colors.success, fontWeight: '600' },
+  searching: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 },
+  searchingText: { fontSize: 12.5, color: colors.textMuted, fontWeight: '600' },
   caseList: { marginTop: 8, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, overflow: 'hidden' },
   caseRow: { paddingHorizontal: spacing.md, paddingVertical: 10, minHeight: 48, borderBottomWidth: 1, borderBottomColor: colors.border },
   caseTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },

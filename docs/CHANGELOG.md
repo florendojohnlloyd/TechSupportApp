@@ -4,6 +4,7 @@ Newest first. Add a line with every change to the app (and to the portal pieces 
 
 ## 2026-12-01
 
+- **New Ticket: "Searching NetSuite…" while typing the NetSuite #.** A spinner shows under the number from the first keystroke until NetSuite answers, so a slow lookup no longer looks like nothing is happening. It goes away when the list arrives, when the number is cleared or under 2 digits, or when a case is picked. Same screen for Support and Branch Managers.
 - **Pull requests opened.** App: [florendojohnlloyd/TechSupportApp#1](https://github.com/florendojohnlloyd/TechSupportApp/pull/1) (`feat/portal-integration` → `main`, 39 commits). Portal: [abemelwin/esprint-portal#28](https://github.com/abemelwin/esprint-portal/pull/28): branch `feat/mobile-app-api`, a copy of the 7 `mobile-api` commits (my-jobs, team, sandbox clone script) on top of the portal's `main`. Only a docs line conflicted. Locally `tsc` is clean and `npm test` passes. Merging #28 deploys the portal to production (Amplify), which the app needs before it can point at production. The app on the phones still points at staging.
 
 ## 2026-11-28
