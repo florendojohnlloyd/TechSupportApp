@@ -72,11 +72,12 @@ Two commits: the my-jobs API and the 403 without Scheduler access. On 2026-11-26
 
 | Scheduler | App | App → Scheduler |
 |---|---|---|
-| `pending`, `noupdate` | `ASSIGNED_FSE` | `pending` |
+| `pending`, `scheduled`, `noupdate` | `ASSIGNED_FSE` (shown as Pending, Scheduled, No update) | `pending` |
 | `ongoing` | `ONSITE` (started, on the way, arrived) | `ongoing` |
 | `fail` (Proceed to Onsite) | `SERVICE_PENDING`, note = pending reason | `fail` + note |
 | `success` | `CLOSED` | `success` |
-| `cancel` | `CLOSED` (the app has no Cancelled) | — |
+| `cancel` | `CANCELLED` | — |
+| `rescheduled` (moved to another day, web only) | `CANCELLED` (shown as Rescheduled) | — |
 
 ### Field mapping
 
@@ -131,6 +132,8 @@ Holes found (from the test and the portal's session code). **1–5 fixed in the 
 | Failed status saves are kept and resent by themselves (app reopened, every minute), but GPS, findings and the report are lost when the app is closed or the list refreshes; the jobs list is not kept, so the app can't open without signal | Decide whether FSEs must work fully without signal |
 | A phone unused for over 60 minutes must sign in again (portal idle rule) | Portal team decides whether mobile sessions may last longer |
 | The web preview cannot sign in to the portal (browser blocks the cookie across sites) | Test on the emulator or a phone |
+| The `/team` API (PR #28) does not check the web's newer job rules: busy technician (an open ticket from an earlier day; an advance ticket only as Scheduled) and one Leave / Absent per person per day. Support's New Ticket and Move or reassign go through it | Bring `main` into PR #28 and use `openTicketBlock` / `absenceTaken` there (2026-12-02: app first, portal later) |
+| Staging (`sandbox`, last updated 2026-11-28) lacks Scheduled, Reschedule and the busy-technician rules | Update `sandbox` from `main` and redeploy on Render |
 | Support and Branch Manager screens remain | Used by the demo data only; remove once the pilot confirms the FSE-only app |
 
 ## Decision 2026-11-27: all three roles use the app

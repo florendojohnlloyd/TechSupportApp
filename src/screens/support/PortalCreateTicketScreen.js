@@ -5,7 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useTickets } from '../../context/TicketContext';
 import { useAuth } from '../../context/AuthContext';
-import { isoDay, dayLoad } from '../../utils/ticketUtils';
+import { isoDay, dayLoad, NOTE_LABEL } from '../../utils/ticketUtils';
 import { useTheme } from '../../context/ThemeContext';
 import { PressableScale, SuccessModal, ConfirmModal } from '../../components/Animated';
 
@@ -28,10 +28,9 @@ const MANAGER_TYPES = [
   { key: 'absent', label: 'Mark Absent', icon: 'close-circle' },
 ];
 const STATUSES = [
-  { key: 'pending', label: 'Pending' }, { key: 'ongoing', label: 'Ongoing' }, { key: 'success', label: 'Done' },
+  { key: 'pending', label: 'Pending' }, { key: 'scheduled', label: 'Scheduled' }, { key: 'ongoing', label: 'Ongoing' }, { key: 'success', label: 'Successful' },
   { key: 'fail', label: 'Proceed to Onsite' }, { key: 'noupdate', label: 'No update' }, { key: 'cancel', label: 'Cancelled' },
 ];
-const NOTE_LABEL = { fail: 'Proceed to Onsite note', ongoing: 'Ongoing note', cancel: 'Reason for cancellation' };
 const MAX_INSTALL_DAYS = 14; // as the web's job-days rule
 
 const dayText = (d) => d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
@@ -239,7 +238,7 @@ export default function PortalCreateTicketScreen({ navigation, route }) {
 
       <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         {manager && (
-          <Section styles={styles} colors={colors} icon="briefcase-outline" title="Job type">
+          <Section styles={styles} colors={colors} icon="briefcase-outline" title="Job Type">
             <View style={styles.chips}>
               {types.map(t => {
                 const on = form.type === t.key;
@@ -252,7 +251,7 @@ export default function PortalCreateTicketScreen({ navigation, route }) {
               })}
             </View>
             {form.type === 'others' && (
-              <Field styles={styles} colors={colors} label="Describe the service" value={form.type_other} onChangeText={v => set('type_other', v)} placeholder="e.g. Delivery of spare parts" />
+              <Field styles={styles} colors={colors} label="Describe Service" value={form.type_other} onChangeText={v => set('type_other', v)} placeholder="e.g. Delivery of spare parts" />
             )}
           </Section>
         )}
@@ -296,10 +295,10 @@ export default function PortalCreateTicketScreen({ navigation, route }) {
               </View>
             )}
             {!!found && <Text style={styles.found}>{found}</Text>}
-            <Field styles={styles} colors={colors} label="Client" value={form.customer} onChangeText={v => set('customer', v)} placeholder="Company or client name" />
-            <Field styles={styles} colors={colors} label="Location" value={form.location} onChangeText={v => set('location', v)} placeholder="Address or site" />
-            <Field styles={styles} colors={colors} label="Machine" value={form.machine} onChangeText={v => set('machine', v)} placeholder="e.g. Epson SureColor S40600" />
-            <Field styles={styles} colors={colors} label="Serial number" value={form.serial_no} onChangeText={v => set('serial_no', v)} placeholder="Serial" />
+            <Field styles={styles} colors={colors} label="Customer Name" value={form.customer} onChangeText={v => set('customer', v)} placeholder="Company or client name" />
+            <Field styles={styles} colors={colors} label="Location / Department" value={form.location} onChangeText={v => set('location', v)} placeholder="Address or site" />
+            <Field styles={styles} colors={colors} label="Machine Model" value={form.machine} onChangeText={v => set('machine', v)} placeholder="e.g. Epson SureColor S40600" />
+            <Field styles={styles} colors={colors} label="Serial Number" value={form.serial_no} onChangeText={v => set('serial_no', v)} placeholder="Serial" />
           </Section>
         )}
 
@@ -330,7 +329,7 @@ export default function PortalCreateTicketScreen({ navigation, route }) {
               )}
               {form.type === 'installation' && (
                 <>
-                  <Text style={styles.label}>Est. End Date (optional, for an installation over several days)</Text>
+                  <Text style={styles.label}>Est. End Date (if more than one day)</Text>
                   {dateButton('Est. End Date', form.end_date ? dayText(dateOf(form.end_date)) : 'One day only', () => setPickEnd(true),
                     form.end_date > iso ? <Text style={styles.daysTag}>{daysBetween(iso, form.end_date) + 1} days</Text> : null)}
                   {!!form.end_date && (
@@ -348,7 +347,7 @@ export default function PortalCreateTicketScreen({ navigation, route }) {
           )}
           {!absence && (
             <>
-              <Text style={styles.label}>Branch</Text>
+              <Text style={styles.label}>Branch Serviced</Text>
               <View style={styles.chips}>
                 {team.branches.map(b => {
                   const on = form.branch_id === b.id;
@@ -394,6 +393,10 @@ export default function PortalCreateTicketScreen({ navigation, route }) {
 
         {manager && !absence && (
           <Section styles={styles} colors={colors} icon="flag-outline" title="Status">
+            {/* As the web: Rescheduled is set only by Reschedule, so it shows what happened instead of the buttons. */}
+            {form.status === 'rescheduled' ? (
+              <Text style={styles.found}>↻ Rescheduled{form.status_note ? `\n${form.status_note}` : ''}</Text>
+            ) : (
             <View style={styles.chips}>
               {STATUSES.map(s => {
                 const on = form.status === s.key;
@@ -404,6 +407,7 @@ export default function PortalCreateTicketScreen({ navigation, route }) {
                 );
               })}
             </View>
+            )}
             {!!NOTE_LABEL[form.status] && (
               <Field styles={styles} colors={colors} label={`${NOTE_LABEL[form.status]} (required)`} value={form.status_note} onChangeText={v => set('status_note', v)} placeholder="Type the note" multiline />
             )}

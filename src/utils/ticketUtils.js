@@ -20,6 +20,8 @@ export const TICKET_STATUSES = {
 const PORTAL_LABELS = {
   ASSIGNED_FSE: 'Pending', ONSITE: 'Ongoing', SERVICE_PENDING: 'Proceed to Onsite', CLOSED: 'Done', CANCELLED: 'Cancelled',
 };
+// The Scheduler form's label for a job's status note (JobModal statusNoteLabel), by the job's status.
+export const NOTE_LABEL = { fail: 'Proceed to Onsite note', ongoing: 'Ongoing note', cancel: 'Reason for cancellation' };
 const PORTAL_COLORS = {
   ASSIGNED_FSE: '#DC2626', ONSITE: '#CA8A04', SERVICE_PENDING: '#EA580C', CLOSED: '#10B981', CANCELLED: '#64748B',
 };
@@ -84,16 +86,22 @@ export const getStatusBg = (status) => {
 /** Nothing left to do on the ticket. */
 export const isDone = (status) => status === 'CLOSED' || status === 'CANCELLED';
 
-// A ticket's status as the Scheduler shows it. "No update" (the FSE has not reported) keeps the app's Pending
-// flow, so the FSE can still start it, but shows the Scheduler's gray No update.
-const noUpdate = (t) => !!PORTAL_URL && t?.portalStatus === 'noupdate';
+// A ticket's status as the Scheduler shows it. Scheduler statuses with no app status of their own keep the app flow
+// of the one they map to (portal.js), with the Scheduler's word and colour: No update (the FSE has not reported)
+// and Scheduled flow like Pending, so the FSE can still start them; Rescheduled flows like Cancelled.
+const PORTAL_ONLY = {
+  noupdate: { label: 'No update', color: '#64748B', bg: '#F1F5F9' },
+  scheduled: { label: 'Scheduled', color: '#7C3AED', bg: '#EDE9FE' },
+  rescheduled: { label: 'Rescheduled', color: '#0D9488', bg: '#CCFBF1' },
+};
 // A leave or absence has no job status: it reads On Leave / Absent in the type's colour.
 const ABSENCE = { leave: { label: 'On Leave', color: '#B45309', bg: '#FEF3C7' }, absent: { label: 'Absent', color: '#DC2626', bg: '#FEE2E2' } };
 const absenceOf = (t) => (PORTAL_URL ? ABSENCE[t?.jobType] : undefined);
+const shownOf = (t) => absenceOf(t) || (PORTAL_URL ? PORTAL_ONLY[t?.portalStatus] : undefined);
 export const isAbsence = (t) => !!absenceOf(t);
-export const statusLabelOf = (t) => absenceOf(t)?.label || (noUpdate(t) ? 'No update' : getStatusLabel(t?.status));
-export const statusColorOf = (t) => absenceOf(t)?.color || (noUpdate(t) ? '#64748B' : getStatusColor(t?.status));
-export const statusBgOf = (t) => absenceOf(t)?.bg || (noUpdate(t) ? '#F1F5F9' : getStatusBg(t?.status));
+export const statusLabelOf = (t) => shownOf(t)?.label || getStatusLabel(t?.status);
+export const statusColorOf = (t) => shownOf(t)?.color || getStatusColor(t?.status);
+export const statusBgOf = (t) => shownOf(t)?.bg || getStatusBg(t?.status);
 
 // The web Scheduler's job type colours (the left edge of each calendar chip).
 export const TYPE_COLORS = {
@@ -102,7 +110,7 @@ export const TYPE_COLORS = {
 export const typeColorOf = (t) => TYPE_COLORS[t?.jobType] || '#94A3B8';
 
 // Home filters in portal mode: All, then the Scheduler's statuses in its legend's order, with counts.
-const STATUS_ORDER = ['Pending', 'Ongoing', 'Proceed to Onsite', 'Done', 'No update', 'Cancelled'];
+const STATUS_ORDER = ['Pending', 'Scheduled', 'Ongoing', 'Proceed to Onsite', 'Done', 'No update', 'Cancelled', 'Rescheduled'];
 export const statusFilters = (list) => [
   { key: 'all', label: `All (${list.length})` },
   ...STATUS_ORDER.map(l => ({ key: l, label: `${l} (${list.filter(t => statusLabelOf(t) === l).length})` })),
@@ -127,7 +135,27 @@ export const daysOf = (t) => {
   const end = /^\d{4}-\d{2}-\d{2}$/.test(last || '') ? last : first;
   const out = [];
   for (const d = new Date(`${first}T00:00:00`); isoDay(d) <= end && out.length < 31; d.setDate(d.getDate() + 1)) out.push(isoDay(d));
+  if (notClosedTag(t)) out.push(isoDay(new Date()));
   return out;
+};
+
+// The web Scheduler's "Not closed" rule (job-days.ts, 2026-11-27): a ticket whose day has passed and that is still
+// Pending, Scheduled, Ongoing or No update also shows on today, until it is closed or done in NetSuite. Proceed to
+// Onsite, leave and absence never carry over.
+// shortcut: older than the portal sends (14 days for /team, 30 for /my-jobs) is not shown; and a NetSuite case re-opened
+// after the ticket's last save still counts as done (the web compares the case's changedAt); add both if it matters.
+const CARRY_OVER = new Set(['pending', 'scheduled', 'ongoing', 'noupdate']);
+const NS_DONE = new Set(['SERVICE DONE', 'L1 DONE', 'L2 DONE']);
+/** "Not closed – from Nov 26" (one-day ticket) or "Past EST end" (multi-day Installation) on a ticket carried over to today; else ''. */
+export const notClosedTag = (t) => {
+  const [first, last] = (t?.scheduledDate || '').split(' to ');
+  const end = last || first;
+  if (!PORTAL_URL || !/^\d{4}-\d{2}-\d{2}$/.test(end) || end >= isoDay(new Date())) return '';
+  if (!CARRY_OVER.has(t.portalStatus) || isAbsence(t)) return '';
+  const ns = t.nsStatus;
+  if (ns && (ns.closed || NS_DONE.has((ns.serviceStatus || '').trim().toUpperCase()))) return '';
+  if (last && last !== first) return 'Past EST end';
+  return `Not closed – from ${new Date(`${first}T00:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`;
 };
 
 /** The day a ticket is scheduled ("Today", "Sep 16"), or its days for a multi-day Installation ("Nov 25–28"). Scheduler jobs have a date but no time. */
@@ -151,6 +179,6 @@ export const dayLoad = (jobs, staffId, iso) => {
   const theirs = jobs.filter(j => j.date === iso && (j.staff_id === staffId || (j.extra_staff_ids || []).includes(staffId)));
   if (theirs.some(j => j.type === 'leave')) return { text: 'On leave', free: false, off: true };
   if (theirs.some(j => j.type === 'absent')) return { text: 'Absent', free: false, off: true };
-  const open = theirs.filter(j => j.status !== 'success' && j.status !== 'cancel').length;
+  const open = theirs.filter(j => !['success', 'cancel', 'rescheduled'].includes(j.status)).length;
   return open ? { text: `${open} job${open > 1 ? 's' : ''} that day`, free: false } : { text: 'Free that day', free: true };
 };

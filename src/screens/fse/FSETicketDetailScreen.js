@@ -562,16 +562,16 @@ export default function FSETicketDetailScreen({ route, navigation }) {
 
         {/* ── Site & Contact Information ── */}
         <Card styles={styles} colors={colors} icon="business-outline" title="Site & Contact Information" accent={ACCENT}>
-          <Row styles={styles} label="Facility" value={ticket.clientName} />
+          <Row styles={styles} label="Customer Name" value={ticket.clientName} />
           {ticket.contactPerson && <Row styles={styles} label="Contact Person" value={ticket.contactPerson} />}
           <Row styles={styles} label="Phone" value={ticket.clientContact} />
-          <Row styles={styles} label="Address" value={ticket.clientAddress || 'N/A'} last />
+          <Row styles={styles} label="Location / Department" value={ticket.clientAddress || 'N/A'} last />
         </Card>
 
         {/* ── Equipment ── */}
         <Card styles={styles} colors={colors} icon="hardware-chip-outline" title="Equipment" accent={ACCENT}>
-          <Row styles={styles} label="Model" value={ticket.productModel || 'N/A'} />
-          <Row styles={styles} label="Serial" value={ticket.serialNo || 'N/A'} last />
+          <Row styles={styles} label="Machine Model" value={ticket.productModel || 'N/A'} />
+          <Row styles={styles} label="Serial Number" value={ticket.serialNo || 'N/A'} last />
         </Card>
 
         {/* ── Concern ── */}

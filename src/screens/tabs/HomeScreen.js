@@ -4,7 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../context/AuthContext';
 import { useTickets } from '../../context/TicketContext';
 import { useTheme } from '../../context/ThemeContext';
-import { getStatusColor, getStatusLabel, isDone, dayOf, isoDay, daysOf, statusLabelOf, statusColorOf, statusBgOf, typeColorOf, statusFilters } from '../../utils/ticketUtils';
+import { getStatusColor, getStatusLabel, isDone, dayOf, isoDay, daysOf, statusLabelOf, statusColorOf, statusBgOf, typeColorOf, statusFilters, notClosedTag } from '../../utils/ticketUtils';
 import { AnimatedCard, PressableScale, FadeIn } from '../../components/Animated';
 import { getRoleConfig } from './roleConfig';
 import { PORTAL_URL, JOB_TYPE_LABELS } from '../../utils/portal';
@@ -202,6 +202,7 @@ export default function HomeScreen({ navigation }) {
                       </View>
                     </View>
                     <Text style={styles.jobSub} numberOfLines={1}>{t.concern}</Text>
+                    {!!notClosedTag(t) && <Text style={styles.notClosed}>{notClosedTag(t)}</Text>}
                     <View style={styles.jobFooter}>
                       <Text style={styles.jobNo}>{t.ticketNo}{t.nsStatus?.closed ? ' 🔒' : ''}</Text>
                       {t.assignedFSEName ? (
@@ -276,6 +277,7 @@ const makeStyles = (colors, spacing, radius, shadow, accent) => StyleSheet.creat
   statusBadge: { paddingHorizontal: 9, paddingVertical: 3, borderRadius: 999 },
   statusBadgeText: { fontSize: 10, fontWeight: '700' },
   jobSub: { fontSize: 12, color: colors.textMuted, marginBottom: 8 },
+  notClosed: { fontSize: 11.5, fontWeight: '700', color: colors.danger, marginTop: -4, marginBottom: 8 },
   jobFooter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 },
   jobNo: { fontSize: 11, color: colors.textLight, fontWeight: '600' },
   estText: { fontSize: 11, color: colors.textLight, fontWeight: '600' },

@@ -46,10 +46,11 @@ export async function portalFetch(path, { method = 'GET', body } = {}) {
   return data;
 }
 
-// Scheduler job status <-> app ticket status (labels in portal mode: see ticketUtils).
+// Scheduler job status <-> app ticket status (labels in portal mode: see ticketUtils). Scheduled is open like
+// Pending; Rescheduled is closed (the ticket moved to another day), so nothing is left to do on it.
 export const STATUS_FROM_PORTAL = {
-  pending: 'ASSIGNED_FSE', noupdate: 'ASSIGNED_FSE', ongoing: 'ONSITE',
-  fail: 'SERVICE_PENDING', success: 'CLOSED', cancel: 'CANCELLED',
+  pending: 'ASSIGNED_FSE', scheduled: 'ASSIGNED_FSE', noupdate: 'ASSIGNED_FSE', ongoing: 'ONSITE',
+  fail: 'SERVICE_PENDING', success: 'CLOSED', cancel: 'CANCELLED', rescheduled: 'CANCELLED',
 };
 export const STATUS_TO_PORTAL = {
   ASSIGNED_FSE: 'pending', ONSITE: 'ongoing', SERVICE_PENDING: 'fail', CLOSED: 'success',

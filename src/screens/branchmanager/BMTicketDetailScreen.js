@@ -215,11 +215,11 @@ export default function BMTicketDetailScreen({ route, navigation }) {
         )}
 
         <AnimatedCard index={1}>
-          <Card styles={styles} icon="person-outline" title="Client Information" accent={colors.manager}>
-            <Row styles={styles} label="Name" value={ticket.clientName} />
+          <Card styles={styles} icon="person-outline" title="Customer" accent={colors.manager}>
+            <Row styles={styles} label="Customer Name" value={ticket.clientName} />
             <Row styles={styles} label="Contact" value={ticket.clientContact} />
-            <Row styles={styles} label="Address" value={ticket.clientAddress || 'N/A'} />
-            <Row styles={styles} label="Channel" value={ticket.channel} last />
+            <Row styles={styles} label="Location / Department" value={ticket.clientAddress || 'N/A'} />
+            <Row styles={styles} label="Job Type" value={ticket.channel} last />
           </Card>
         </AnimatedCard>
 
@@ -230,8 +230,8 @@ export default function BMTicketDetailScreen({ route, navigation }) {
             </View>
             <Text style={styles.concernText}>{ticket.concern}</Text>
             <View style={{ marginTop: spacing.md }}>
-              <Row styles={styles} label="Model" value={ticket.productModel || 'N/A'} />
-              <Row styles={styles} label="Serial" value={ticket.serialNo || 'N/A'} last />
+              <Row styles={styles} label="Machine Model" value={ticket.productModel || 'N/A'} />
+              <Row styles={styles} label="Serial Number" value={ticket.serialNo || 'N/A'} last />
             </View>
           </Card>
         </AnimatedCard>
@@ -270,8 +270,8 @@ export default function BMTicketDetailScreen({ route, navigation }) {
         {ticket.assignedFSEName && (
           <AnimatedCard index={3}>
             <Card styles={styles} icon="person-add-outline" title="Assignment" accent={colors.manager}>
-              <Row styles={styles} label="FSE" value={ticket.assignedFSEName} />
-              <Row styles={styles} label="Schedule" value={ticket.scheduledDate || 'TBD'} last />
+              <Row styles={styles} label="Employee" value={ticket.assignedFSEName} />
+              <Row styles={styles} label="Date" value={ticket.scheduledDate || 'TBD'} last />
             </Card>
           </AnimatedCard>
         )}

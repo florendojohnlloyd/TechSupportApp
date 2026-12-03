@@ -6,7 +6,7 @@ import { useTickets } from '../../context/TicketContext';
 import { useTheme } from '../../context/ThemeContext';
 import { AnimatedCard, PressableScale, FadeIn } from '../../components/Animated';
 import JobDetailSheet from '../../components/JobDetailSheet';
-import { dayOf, isDone, isAbsence, statusLabelOf, statusColorOf, statusBgOf, typeColorOf, statusFilters } from '../../utils/ticketUtils';
+import { dayOf, isDone, isAbsence, statusLabelOf, statusColorOf, statusBgOf, typeColorOf, statusFilters, notClosedTag } from '../../utils/ticketUtils';
 import { PORTAL_URL, JOB_TYPE_LABELS } from '../../utils/portal';
 
 const DUTY = {
@@ -179,6 +179,7 @@ export default function FSEHomeScreen({ navigation }) {
                       </View>
                     </View>
                     <Text style={styles.jobSub} numberOfLines={1}>{job.concern}</Text>
+                    {!!notClosedTag(job) && <Text style={styles.notClosed}>{notClosedTag(job)}</Text>}
                     {job.contactPerson ? (
                       <View style={styles.contactRow}>
                         <Ionicons name="person-outline" size={11} color={colors.textMuted} />
@@ -281,6 +282,7 @@ const makeStyles = (colors, spacing, radius, shadow) => StyleSheet.create({
   statusBadge: { paddingHorizontal: 9, paddingVertical: 3, borderRadius: 999 },
   statusBadgeText: { fontSize: 10, fontWeight: '700' },
   jobSub: { fontSize: 12, color: colors.textMuted, marginBottom: 4 },
+  notClosed: { fontSize: 11.5, fontWeight: '700', color: colors.danger, marginBottom: 4 },
   contactRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginBottom: 8 },
   contactText: { fontSize: 11, color: colors.textMuted, fontWeight: '600', flex: 1 },
   contactPhone: { fontSize: 11, color: colors.textLight, flexShrink: 1 },
