@@ -4,6 +4,15 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAuth } from './AuthContext';
 import { PORTAL_URL, portalFetch, ticketFromJob, STATUS_TO_PORTAL } from '../utils/portal';
 
+// Offline (an FSE on site without signal): their last jobs list and the case messages read are kept on the phone, so
+// tickets, notes and client details still open. Per person; removed when they sign out or their session ends.
+const jobsKeyOf = (uid) => `@techsupport_jobs:${uid}`;
+const msgsKeyOf = (uid) => `@techsupport_case_msgs:${uid}`;
+const pad = (n) => String(n).padStart(2, '0');
+/** "2026-12-08 14:05" in the phone's time (fmtMsgDate's input). */
+const localStamp = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+const OPEN_STATUSES = ['ASSIGNED_FSE', 'ONSITE', 'SERVICE_PENDING'];
+
 // Parts catalog from NetSuite
 export const PARTS_CATALOG = [
   { code: 'ESPMI-0001', name: 'Thermal Print Head', category: 'Printer Parts', unit: 'pcs' },
@@ -135,6 +144,8 @@ export const TicketProvider = ({ children }) => {
   const { user, userRole, viewAs } = useAuth();
   const [tickets, setTickets] = useState(PORTAL_URL ? [] : INITIAL_TICKETS);
   const [portalNotice, setPortalNotice] = useState('');
+  // When the list on screen is the one kept on the phone (no internet): when it was saved, "2026-12-08 14:05".
+  const [offlineSince, setOfflineSince] = useState(null);
   // Support and Branch Manager (portal mode): the people, branches and all jobs (leave included, for who is free).
   const [team, setTeam] = useState({ staff: [], branches: [], jobs: [], me: null });
 
@@ -210,6 +221,8 @@ export const TicketProvider = ({ children }) => {
         const { jobs, staffId } = await portalFetch('/api/scheduler/my-jobs');
         list = (jobs || []).map(j => ticketFromJob(j, user));
         setPortalNotice(staffId ? '' : NOT_ON_STAFF);
+        AsyncStorage.setItem(jobsKeyOf(user.uid), JSON.stringify({ at: localStamp(), jobs: jobs || [] })).catch(() => {});
+        keepCaseMessages(list).catch(() => {});
       } else {
         // Viewing as someone also loads the manager's own list; an FSE's view keeps only their jobs
         // (main employee or companion), the way /my-jobs picks them.
@@ -222,17 +235,58 @@ export const TicketProvider = ({ children }) => {
         list = jobs.map(j => ticketFromJob(j, asFse ? user : null));
         setPortalNotice(userRole === 'support' && !viewAs && !data.me?.staffId ? NOT_ON_STAFF : '');
       }
+      setOfflineSince(null);
       setTickets(list);
       loadCaseStatuses(list);
     } catch (e) {
       if (e.data?.noAccess) { setTickets([]); setPortalNotice(e.message); return; }
+      if (e.offline && userRole === 'fse' && !viewAs && await showKeptList().catch(() => false)) return;
       if (!e.sessionEnded) Alert.alert('Could not load the tickets', e.message);
     }
   };
 
+  // No internet: the list on screen stays; on a fresh start it is the one kept by the last load, with the status
+  // changes still waiting to be sent on top. False when this phone has none.
+  const showKeptList = async () => {
+    const kept = JSON.parse((await AsyncStorage.getItem(jobsKeyOf(user.uid)).catch(() => null)) || 'null');
+    if (!kept?.jobs) return false;
+    const pending = await readPending().catch(() => ({}));
+    const withPending = kept.jobs.map(j => {
+      const p = pending[j.id];
+      return p ? { ...j, status: p.status, status_note: p.status_note || j.status_note } : j;
+    });
+    setTickets(prev => (prev.length ? prev : withPending.map(j => ticketFromJob(j, user))));
+    setOfflineSince(kept.at);
+    return true;
+  };
+
+  // The case messages of the open tickets, kept for offline. Only cases not kept yet are read (one NetSuite call
+  // each); opening a ticket with signal reads its messages again. Closed tickets' messages leave the phone.
+  const keepCaseMessages = async (list) => {
+    const open = [...new Set(list.filter(t => OPEN_STATUSES.includes(t.status)).map(t => (t.jtNo || '').replace(/\D/g, '')).filter(Boolean))];
+    const all = JSON.parse((await AsyncStorage.getItem(msgsKeyOf(user.uid)).catch(() => null)) || '{}');
+    const kept = Object.fromEntries(Object.entries(all).filter(([no]) => open.includes(no)));
+    for (const no of open) {
+      if (kept[no]) continue;
+      try {
+        kept[no] = (await portalFetch(`/api/scheduler/netsuite-cases?messages=${no}`)).messages || [];
+      } catch { /* NetSuite not set up or not reachable: read when the ticket is opened */ }
+    }
+    AsyncStorage.setItem(msgsKeyOf(user.uid), JSON.stringify(kept)).catch(() => {});
+  };
+
+  const signedInUid = useRef(null);
   useEffect(() => {
     if (!PORTAL_URL) return;
-    if (!user) { setTickets([]); return; }
+    if (!user) {
+      setTickets([]);
+      setOfflineSince(null);
+      // Signed out (or session ended): the client details kept for offline leave the phone too.
+      if (signedInUid.current) AsyncStorage.multiRemove([jobsKeyOf(signedInUid.current), msgsKeyOf(signedInUid.current)]).catch(() => {});
+      signedInUid.current = null;
+      return;
+    }
+    signedInUid.current = user.uid;
     loadJobs();
   }, [user?.uid, userRole, viewAs?.staffId]);
 
@@ -267,7 +321,18 @@ export const TicketProvider = ({ children }) => {
     await loadJobs();
   };
   // The NetSuite case's messages (the web ticket's Report panel): concern, contact, updates. Job editors only.
-  const caseMessages = async (jtNo) => (await portalFetch(`/api/scheduler/netsuite-cases?messages=${encodeURIComponent(jtNo)}`)).messages || [];
+  // An FSE without internet gets the messages kept on the phone (keepCaseMessages), if any.
+  const caseMessages = async (jtNo) => {
+    try {
+      return (await portalFetch(`/api/scheduler/netsuite-cases?messages=${encodeURIComponent(jtNo)}`)).messages || [];
+    } catch (e) {
+      const kept = e.offline && userRole === 'fse' && !viewAs
+        ? JSON.parse((await AsyncStorage.getItem(msgsKeyOf(user.uid)).catch(() => null)) || '{}')[jtNo]
+        : null;
+      if (kept) return kept;
+      throw e;
+    }
+  };
 
   const closeNetsuiteCase = async (ticket) => {
     if (viewAs) throw new Error(viewOnlyMessage());
@@ -354,7 +419,7 @@ export const TicketProvider = ({ children }) => {
   const getTicketsByFSE = (fseUid) => tickets.filter(t => t.assignedFSE === fseUid);
 
   return (
-    <TicketContext.Provider value={{ tickets, addTicket, updateTicket, getTicket, getTicketsByFSE, addPartsRequest, addBudgetRequest, refreshJobs: PORTAL_URL ? loadJobs : null, portalNotice, team, createTicket, assignTicket, lookupCase, searchCases, closeNetsuiteCase, saveJob, deleteJob, caseMessages }}>
+    <TicketContext.Provider value={{ tickets, addTicket, updateTicket, getTicket, getTicketsByFSE, addPartsRequest, addBudgetRequest, refreshJobs: PORTAL_URL ? loadJobs : null, portalNotice, offlineSince, team, createTicket, assignTicket, lookupCase, searchCases, closeNetsuiteCase, saveJob, deleteJob, caseMessages }}>
       {children}
     </TicketContext.Provider>
   );

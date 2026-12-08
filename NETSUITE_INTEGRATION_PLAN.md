@@ -129,7 +129,7 @@ Holes found (from the test and the portal's session code). **1–5 fixed in the 
 | GPS, findings, signature and report stay on the phone | Portal columns or S3 for them, once the managers say what they need |
 | FSEs see the case messages only once the portal runs 614e7a36 (on `dev` since 2026-12-02; not on `main`, staging or production yet). Until then their card stays hidden | Portal team brings `dev` 614e7a36 to `main` and deploys; then test an FSE's own ticket on staging |
 | New jobs appear on pull-to-refresh, not on their own | Push notifications on assignment |
-| Failed status saves are kept and resent by themselves (app reopened, every minute), but GPS, findings and the report are lost when the app is closed or the list refreshes; the jobs list is not kept, so the app can't open without signal | Decide whether FSEs must work fully without signal |
+| Failed status saves are kept and resent by themselves (app reopened, every minute), but GPS, findings and the report are lost when the app is closed or the list refreshes; the jobs list and the open tickets' NetSuite messages are kept on the phone since 2026-12-08, so without signal the FSE still sees their tickets, notes and client details (APP_FLOW.md › Without internet) | Decide whether FSEs must work fully without signal |
 | A phone unused for over 60 minutes must sign in again (portal idle rule) | Portal team decides whether mobile sessions may last longer |
 | The web preview cannot sign in to the portal (browser blocks the cookie across sites) | Test on the emulator or a phone |
 | Staging (`sandbox`, last updated 2026-11-28) lacks Scheduled, Reschedule and the busy-technician rules | Update `sandbox` from `main` and redeploy on Render |

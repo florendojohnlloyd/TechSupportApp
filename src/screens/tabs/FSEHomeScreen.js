@@ -6,6 +6,7 @@ import { useTickets } from '../../context/TicketContext';
 import { useTheme } from '../../context/ThemeContext';
 import { AnimatedCard, PressableScale, FadeIn } from '../../components/Animated';
 import JobDetailSheet from '../../components/JobDetailSheet';
+import { fmtMsgDate } from '../../components/CaseMessages';
 import { dayOf, isDone, isAbsence, statusLabelOf, statusColorOf, statusBgOf, typeColorOf, statusFilters, notClosedTag } from '../../utils/ticketUtils';
 import { PORTAL_URL, JOB_TYPE_LABELS } from '../../utils/portal';
 
@@ -26,7 +27,7 @@ const bucketOf = (s) => {
 export default function FSEHomeScreen({ navigation }) {
   const { colors, spacing, radius, shadow } = useTheme();
   const { user, dutyStatus, updateDutyStatus } = useAuth();
-  const { getTicketsByFSE, updateTicket, refreshJobs, portalNotice } = useTickets();
+  const { getTicketsByFSE, updateTicket, refreshJobs, portalNotice, offlineSince } = useTickets();
   const [refreshing, setRefreshing] = useState(false);
   const onRefresh = async () => { setRefreshing(true); await refreshJobs(); setRefreshing(false); };
   const styles = React.useMemo(() => makeStyles(colors, spacing, radius, shadow), [colors]);
@@ -121,6 +122,15 @@ export default function FSEHomeScreen({ navigation }) {
             </View>
           </View>
         </FadeIn>
+
+        {offlineSince && (
+          <View style={styles.offlineBar} accessibilityRole="alert">
+            <Ionicons name="cloud-offline-outline" size={18} color={colors.warning} />
+            <Text style={styles.offlineText}>
+              No internet. Showing the list saved on {fmtMsgDate(offlineSince)}. Pull down to refresh when you have signal.
+            </Text>
+          </View>
+        )}
 
         {/* Today's Schedule */}
         <View style={styles.sectionRow}>
@@ -302,4 +312,6 @@ const makeStyles = (colors, spacing, radius, shadow) => StyleSheet.create({
 
   empty: { alignItems: 'center', paddingVertical: 50, gap: 10 },
   emptyText: { fontSize: 14, color: colors.textLight },
+  offlineBar: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: colors.warningBg, borderRadius: 10, padding: 10, marginBottom: 12 },
+  offlineText: { flex: 1, color: colors.text, fontSize: 12, fontWeight: '600' },
 });
