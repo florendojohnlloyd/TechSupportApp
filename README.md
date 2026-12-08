@@ -69,7 +69,8 @@ scripts/         Icon and logo generation
 | Service | Used for | Where |
 |---|---|---|
 | ES Print portal (Support Scheduler) | Login, My Jobs, job status (portal mode) | `src/utils/portal.js` |
-| esign-server (Vercel) | Emailing the client a link to sign the service report | `src/components/ServiceSummarySheet.js` |
+| ES Print portal (client e-sign) | Emailing the client a link to sign the service report, keeping the signature (portal mode) | `src/components/ServiceSummarySheet.js` |
+| esign-server (Vercel) | The same, in the demo without a portal only | `src/components/ServiceSummarySheet.js` |
 | Expo / EAS | Builds and over-the-air updates | `app.json`, `eas.json` |
 
 ## Tech stack

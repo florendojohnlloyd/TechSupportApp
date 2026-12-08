@@ -13,8 +13,10 @@ import {
   Modal, Image, ActivityIndicator, Platform, Alert, TextInput,
 } from 'react-native';
 
-// ── Vercel deployment URL ──────────────────────────────────────
+// The first demo's e-sign server, used only in the demo without a portal. With a portal the
+// portal sends the email and keeps the signature (/api/scheduler/sign-requests).
 const ESIGN_BASE_URL = 'https://esign-server.vercel.app';
+import { PORTAL_URL, portalFetch } from '../utils/portal';
 import { Ionicons } from '@expo/vector-icons';
 import { SvgXml } from 'react-native-svg';
 import * as Print from 'expo-print';
@@ -470,22 +472,31 @@ export default function ServiceSummarySheet({ visible, ticket, onClose }) {
     }
   }, [visible, ticket?.signatureUri, ticket?.esignToken]);
 
+  // The client's signature as a data URL once they signed, else null.
+  const fetchSignature = async (token) => {
+    if (PORTAL_URL) {
+      const data = await portalFetch(`/api/scheduler/sign-requests?job_id=${encodeURIComponent(ticket.id)}`);
+      return data.request?.signature || null;
+    }
+    const data = await (await fetch(`${ESIGN_BASE_URL}/api/get-signature?token=${token}`)).json();
+    return data.signed && data.signatureDataUrl ? data.signatureDataUrl : null;
+  };
+
   // ── Poll for client signature every 30 seconds ────────────────
   React.useEffect(() => {
     if (!pendingToken || signedByClient) return;
 
     const poll = async () => {
       try {
-        const res  = await fetch(`${ESIGN_BASE_URL}/api/get-signature?token=${pendingToken}`);
-        const data = await res.json();
-        if (data.signed && data.signatureDataUrl) {
+        const signature = await fetchSignature(pendingToken);
+        if (signature) {
           // Client has signed — save to ticket and update UI
           clearInterval(pollRef.current);
           pollRef.current = null;
-          setSigUri(data.signatureDataUrl);
+          setSigUri(signature);
           setSignedByClient(true);
           if (ticket?.id) {
-            updateTicket(ticket.id, { signatureUri: data.signatureDataUrl }, null);
+            updateTicket(ticket.id, { signatureUri: signature }, null);
           }
           Alert.alert(
             '✅ Client Signed!',
@@ -514,13 +525,12 @@ export default function ServiceSummarySheet({ visible, ticket, onClose }) {
     const token = pendingToken || ticket?.esignToken;
     if (!token) return;
     try {
-      const res  = await fetch(`${ESIGN_BASE_URL}/api/get-signature?token=${token}`);
-      const data = await res.json();
-      if (data.signed && data.signatureDataUrl) {
-        setSigUri(data.signatureDataUrl);
+      const signature = await fetchSignature(token);
+      if (signature) {
+        setSigUri(signature);
         setSignedByClient(true);
         setPendingToken(null);
-        updateTicket(ticket.id, { signatureUri: data.signatureDataUrl }, null);
+        updateTicket(ticket.id, { signatureUri: signature }, null);
         Alert.alert('✅ Client Signed!', `${ticket.clientName} has signed the service report.`, [{ text: 'Great!' }]);
       } else {
         Alert.alert('Not Yet Signed', 'The client has not signed yet. Try again later.', [{ text: 'OK' }]);
@@ -548,21 +558,39 @@ export default function ServiceSummarySheet({ visible, ticket, onClose }) {
         : ticket.feeType === 'no_fee' ? 'No Service Fee (Free)'
         : `₱${parseFloat(ticket.serviceFee || 0).toLocaleString('en-PH', { minimumFractionDigits: 2 })}`;
 
-      const res = await fetch(`${ESIGN_BASE_URL}/api/send-sign-request`, {
-        method:  'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          ticketNo:    ticket.ticketNo,
-          clientName:  ticket.clientName,
-          clientEmail: email,
-          techName:    ticket.closedBy,
-          findings:    ticket.serviceFindings || 'See service report.',
-          closedAt:    ticket.closedAt,
-          feeDisplay,
-        }),
-      });
-
-      const data = await res.json();
+      // With a portal: the portal emails the client from ES Print and keeps the signature (the
+      // request id stands in for the old token, so polling resumes when the sheet is reopened).
+      const data = PORTAL_URL
+        ? await portalFetch('/api/scheduler/sign-requests', {
+            method: 'POST',
+            body: {
+              job_id: ticket.id,
+              client_email: email,
+              details: {
+                machine: ticket.productModel,
+                serial_no: ticket.serialNo,
+                action_done: ticket.serviceFindings,
+                parts_used: allUsed.map(p => (p.qty ? `${p.name} × ${p.qty}` : p.name)).join(', '),
+                service_fee: feeDisplay,
+                technician: ticket.closedBy,
+                service_date: ticket.closedAt
+                  ? new Date(ticket.closedAt).toLocaleDateString('en-PH', { year: 'numeric', month: 'long', day: 'numeric' }) : '',
+              },
+            },
+          }).then(d => ({ success: true, token: d.request.id }))
+        : await (await fetch(`${ESIGN_BASE_URL}/api/send-sign-request`, {
+            method:  'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              ticketNo:    ticket.ticketNo,
+              clientName:  ticket.clientName,
+              clientEmail: email,
+              techName:    ticket.closedBy,
+              findings:    ticket.serviceFindings || 'See service report.',
+              closedAt:    ticket.closedAt,
+              feeDisplay,
+            }),
+          })).json();
 
       if (data.success) {
         setEmailSent(true);

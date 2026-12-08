@@ -126,7 +126,7 @@ Holes found (from the test and the portal's session code). **1–5 fixed in the 
 
 | Limit | Next step |
 |---|---|
-| GPS, findings, signature and report stay on the phone | Portal columns or S3 for them, once the managers say what they need |
+| GPS, findings and report stay on the phone; the client's e-signature goes to the portal once `feat/scheduler-esign` is live (see Client e-sign) | Portal columns or S3 for the rest, once the managers say what they need |
 | FSEs see the case messages only once the portal runs 614e7a36 (on `dev` since 2026-12-02; not on `main`, staging or production yet). Until then their card stays hidden | Portal team brings `dev` 614e7a36 to `main` and deploys; then test an FSE's own ticket on staging |
 | New jobs appear on pull-to-refresh, not on their own | Push notifications on assignment |
 | Failed status saves are kept and resent by themselves (app reopened, every minute), but GPS, findings and the report are lost when the app is closed or the list refreshes; the jobs list and the open tickets' NetSuite messages are kept on the phone since 2026-12-08, so without signal the FSE still sees their tickets, notes and client details (APP_FLOW.md › Without internet) | Decide whether FSEs must work fully without signal |
@@ -166,6 +166,17 @@ The app does **not** connect to NetSuite directly: a NetSuite token on every pho
 **Which NetSuite staging reads (2026-11-28):** the Scheduler's NetSuite connection (`NETSUITE_SCHED_*`) is the production account by design (read-only SuiteQL; closing cases is off). Staging uses whatever account its Render settings name. The owner wants the **NetSuite sandbox** for testing: check the host of a case's *Open in NetSuite* link on staging (a sandbox account has `-sb1` in it) before testers use the lookups. Reads change nothing in NetSuite; any write (features 3–5) must be tried on the sandbox first.
 
 **Found 2026-11-28 11:35:** staging has **no** Scheduler NetSuite connection: the app's Find answers "NetSuite lookup is not set up on this server" (so the list while typing stays empty, and the web Scheduler's NetSuite search on staging is off too). To connect it to the NetSuite **sandbox**: in Render › `spmt-sandbox` › Environment, set `NETSUITE_SCHED_ACCOUNT_ID` (the sandbox account, e.g. `1234567_SB1`), `NETSUITE_SCHED_CONSUMER_KEY`, `NETSUITE_SCHED_CONSUMER_SECRET`, `NETSUITE_SCHED_TOKEN_ID`, `NETSUITE_SCHED_TOKEN_SECRET`, from a sandbox integration and a token whose role can view Support Cases and warranty registrations. No code change: the connection follows the account in those settings. Only someone with the keys enters them (not Claude). **Done 2026-11-28 ~12:30:** the owner copied the portal's NetSuite **sandbox** connection (Amplify's `NETSUITE_ACCOUNT_ID` / `NETSUITE_CONSUMER_*` / `NETSUITE_TOKEN_*`, not the production `NETSUITE_SCHED_*`) into staging's `NETSUITE_SCHED_*` and `NETSUITE_*`, added `NETSUITE_SCHED_WRITE=sandbox` and a generated `NETSUITE_SCHED_TOKEN_KEY`; deployed with portal `8b494ee0`.
+
+## Client e-sign (started 2026-12-08)
+
+Decided: the e-sign runs on the portal's own AWS, with the email of the first demo (Lloyd's), and nothing about it on the portal dashboard. Built on portal branch `feat/scheduler-esign` (commit `080570ce`), pull request [#151](https://github.com/abemelwin/esprint-portal/pull/151) stacked on PR #28 (merge #28 first, then retarget #151 to `main`) (it reuses the app's caller check, moved to `modules/scheduler/lib/app-viewer.ts`):
+
+- `POST /api/scheduler/sign-requests` (FSE, own ticket): emails the client through SES from the portal's existing sender (`CHATBOT_EMAIL_FROM`, the one the chatbot codes use; the owner approved it on 2026-12-08) with a link to `/sign/<token>`. The link works once and for 72 hours; a new request ends the older one; a signed ticket or a resend within a minute is refused. Only the token's SHA-256 is stored (`scheduler.sign_requests`, migration 155).
+- `/sign/<token>`: public page (no login, not on the dashboard, kept out of search engines): the service details, a signature pad, the signer's name, Undo and Confirm. `POST /api/sign/<token>` saves the PNG in S3 (`scheduler/signatures/`).
+- `GET /api/scheduler/sign-requests?job_id=`: the app's 30-second check; returns the signature once signed.
+- Audit Logs: SEND_SIGN_REQUEST, CLIENT_SIGNED_REPORT.
+
+Verified 2026-12-08: portal `tsc`, all tests (new `tests/scheduler-sign-request.test.mjs`; `/api/sign/[token]` added to the route-guard test's public list with its reason), the database functions on a throwaway local database, and the page states (open, signed, expired, wrong link) at 390 px with email and S3 switched off. Not yet: a real email and S3 save on staging, the signed report PDF on the NetSuite case (a new NetSuite write target, needs the go), and "✓ Signed" on the web Scheduler (not decided).
 
 ## Decisions still needed
 

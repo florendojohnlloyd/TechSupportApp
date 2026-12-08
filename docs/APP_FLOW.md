@@ -36,7 +36,7 @@ Support can also close any open ticket as solved by phone or remote.
 2. **Start Onsite:** the ticket becomes **Onsite**.
 3. **Mark as Ongoing:** on the way, with GPS.
 4. **On Arrival:** GPS, and the service fee (fee, no fee, or warranty).
-5. **Done:** GPS and service findings; the ticket is **Closed** and the service summary opens (report PDF, print or share, client e-signature by email).
+5. **Done:** GPS and service findings; the ticket is **Closed** and the service summary opens (report PDF, print or share, client e-signature by email: with a portal, the portal emails the client a one-time link to its `/sign` page, valid 72 hours, and the summary shows the signature once the client signs).
 6. Or **Pending:** a reason is required; the ticket becomes **Pending**.
 
 Parts and budget requests can be made while the job is Onsite or Pending.
@@ -123,4 +123,4 @@ Each ticket also shows its **NetSuite case status**, read through the portal lik
 
 **🔒 Close NetSuite case** (approved closers only, any role): a card on the ticket while its NetSuite case is open ("Done here. Close the NetSuite case too?" once the job is done). A confirm first; then the portal closes the case with the person's own NetSuite token, as the web Scheduler's Close Case does. Jobs marked Done or Solved do **not** close the NetSuite case by themselves. The list needs the portal's `/api/scheduler/team?q=`; on a portal without it, no list shows and *Find* works as before.
 
-GPS, findings, the service fee, the report and the signature stay on the phone for now. Details and open decisions: [NETSUITE_INTEGRATION_PLAN.md](../NETSUITE_INTEGRATION_PLAN.md).
+GPS, findings, the service fee and the report stay on the phone for now; the client's e-signature is kept by the portal once its e-sign is live. Details and open decisions: [NETSUITE_INTEGRATION_PLAN.md](../NETSUITE_INTEGRATION_PLAN.md).
