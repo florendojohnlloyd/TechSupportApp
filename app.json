@@ -2,15 +2,10 @@
   "expo": {
     "name": "Tech Support",
     "slug": "techsupportapp",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
-    "splash": {
-      "image": "./assets/splash-icon.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#FFFFFF"
-    },
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.techsupport.app"
@@ -48,7 +43,9 @@
           }
         }
       ],
-      "expo-sharing"
+      "expo-sharing",
+      "expo-status-bar",
+      "expo-font"
     ],
     "web": {
       "favicon": "./assets/favicon.png"

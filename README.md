@@ -1,6 +1,6 @@
 # TechSupport — ES Print Field Service App
 
-A mobile app for ES Print's technical support workflow, built with **React Native (Expo SDK 57)**. It runs in one of two modes:
+A mobile app for ES Print's technical support workflow, built with **React Native (Expo SDK 58)**. It runs in one of two modes:
 
 | Mode | When | Who uses it | Data |
 |---|---|---|---|
@@ -18,7 +18,7 @@ npx expo start            # add --clear after changing .env
 ```
 
 - **Android:** the emulator on this PC (see [docs/SETUP.md](docs/SETUP.md)) or a phone with Expo Go.
-- **iPhone:** the App Store's Expo Go only supports up to SDK 54, so testing on an iPhone needs a development build (EAS).
+- **iPhone:** Expo Go from the App Store (it runs SDK 58, as this app does): scan the QR code with the Camera app. See [docs/SETUP.md](docs/SETUP.md#iphone-testers-expo-go).
 - **Web:** press `w`. Demo mode only: the browser blocks the portal's login cookie.
 
 ## Demo accounts
@@ -74,4 +74,4 @@ scripts/         Icon and logo generation
 
 ## Tech stack
 
-Expo SDK 57, React Native 0.86, React Navigation (stack + bottom tabs), Context API, expo-location (GPS), expo-print and expo-sharing (service report PDF), AsyncStorage (profile, duty status, theme).
+Expo SDK 58, React Native 0.88, React Navigation (stack + bottom tabs), Context API, expo-location (GPS), expo-print and expo-sharing (service report PDF), AsyncStorage (profile, duty status, theme).

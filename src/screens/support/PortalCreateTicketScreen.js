@@ -325,7 +325,7 @@ export default function PortalCreateTicketScreen({ navigation, route }) {
               {dateButton('Date', dayText(day), () => setPickDay(true))}
               {pickDay && (
                 <DateTimePicker value={day} mode="date" display={Platform.OS === 'ios' ? 'inline' : 'default'} themeVariant={isDark ? 'dark' : 'light'}
-                  onChange={(_, d) => { if (Platform.OS === 'android') setPickDay(false); if (d) setDay(d); }} />
+                  onChange={(_, d) => { setPickDay(false); if (d) setDay(d); }} /* iPhone's inline calendar stays open until a day is picked */ />
               )}
               {form.type === 'installation' && (
                 <>
@@ -339,7 +339,7 @@ export default function PortalCreateTicketScreen({ navigation, route }) {
                   )}
                   {pickEnd && (
                     <DateTimePicker value={dateOf(form.end_date) || day} mode="date" minimumDate={day} display={Platform.OS === 'ios' ? 'inline' : 'default'} themeVariant={isDark ? 'dark' : 'light'}
-                      onChange={(_, d) => { if (Platform.OS === 'android') setPickEnd(false); if (d) set('end_date', isoDay(d)); }} />
+                      onChange={(_, d) => { setPickEnd(false); if (d) set('end_date', isoDay(d)); }} />
                   )}
                 </>
               )}

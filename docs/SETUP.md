@@ -34,8 +34,38 @@ Metro runs on port 8081. The emulator reaches it at the PC's LAN address (`exp:/
 |---|---|---|
 | Android phone | Install **Expo Go** from the Play Store and scan the QR code | Same Wi-Fi as the PC |
 | Android phone, anywhere | Install the **test APK** (below) | No PC or Expo needed; works on mobile data |
-| iPhone | Needs a development build (EAS) | The App Store's Expo Go stops at SDK 54; this app is SDK 57 |
+| iPhone, for trying | Install **Expo Go** from the App Store and scan the QR code with the Camera app (see below) | The App Store's Expo Go runs SDK 58 projects only; this app is SDK 58 (since 2026-12-04) |
+| iPhone, to keep | A build from EAS (TestFlight or ad hoc) | Needs the Apple Developer account |
+| No iPhone or Mac | An iPhone simulator in the browser (see below) | A simulator, not a phone |
 | Browser | Press `w` in the Expo terminal | Demo mode only (see below) |
+
+### iPhone testers (Expo Go)
+
+1. On this PC: `npx expo start` (staging address from `.env`). Leave it running while they test: the iPhone runs this PC's code.
+2. On the iPhone: install **Expo Go** from the App Store, then scan the QR code in the Expo terminal with the Camera app. Allow Expo Go to find devices on the **local network** when asked.
+3. The iPhone must be on the same Wi-Fi as the PC. Elsewhere (mobile data, another office), start with `npx expo start --tunnel` instead (`@expo/ngrok` is already a dev dependency).
+4. They sign in with their own portal account, as on Android.
+
+Expo Go is for trying the app. It stops working when the PC stops Expo, and it doesn't get the auto-updates. For iPhones that keep the app, use an EAS build (TestFlight or ad hoc).
+
+If Expo was started in the background (no terminal to show the QR code), make a QR page for `exp://<pc-ip>:8081` with the `toqr` library that Expo itself uses.
+
+### iPhone simulator in the browser (no iPhone or Mac)
+
+Windows can't run Apple's iPhone simulator, but a simulator build can run in the browser.
+
+1. Build it on Expo (the first took 7 minutes; longer when the free plan's queue is busy; 15 iOS builds a month):
+   ```
+   npx eas-cli@latest build --platform ios --profile simulator
+   ```
+   The `simulator` profile in `eas.json` makes an iOS Simulator build: no Apple Developer account needed. The portal address comes from the Expo project's **preview** variable (staging), as for the auto-updates.
+2. Download the build (a `.tar.gz`) from its page on expo.dev.
+3. Run it in the browser, on one of:
+   - **Appetize.io**: upload the `.tar.gz`. Free plan: about 30 minutes a month, sessions of 3 minutes.
+   - **Expo's own simulators** (`npx eas-cli@latest simulator:start`): sessions up to 115 minutes, but only on a paid Expo plan (Starter or higher). `@muckfaru` is on the free plan.
+4. Sign in with a portal account, as on a phone.
+
+It is a simulator: no camera, and the location is simulated. To try newer code, build again.
 
 ### Test APK (Android, built on this PC, no Expo account)
 
@@ -50,7 +80,7 @@ gradlew.bat assembleRelease -PreactNativeArchitectures=arm64-v8a,armeabi-v7a,x86
 Needs `JAVA_HOME` = JDK 17 and `ANDROID_HOME` = the Android SDK (as in section 2). The first build downloads Gradle and the NDK (about 30 minutes); later builds are quicker, but prebuild empties `./android` when `app.json` changes, which means a full build again. The APK is `android/app/build/outputs/apk/release/app-release.apk`; keep copies to send in `apk/` (git-ignored; not `dist/`, which `eas update` empties).
 
 - Signed with the standard debug key: fine for testers installing by hand, not for the Play Store. A phone can install a newer test APK over the old one only if both use the same key, so keep building it this way until the store build.
-- Profile › About shows the version the phone runs: `1.0.0 · APK <build time>`, or `1.0.0 · update <date>` after an auto-update.
+- Profile › About shows the version the phone runs: `1.1.0 · APK <build time>`, or `1.1.0 · update <date>` after an auto-update. Version 1.1.0 is the SDK 58 app (2026-12-04): APKs of 1.0.0 (SDK 57) no longer get updates and need the new APK.
 - Never lower `versionCode` (`android.versionCode` in `app.json`, then prebuild again): a phone refuses an APK older than the one installed.
 
 ### Auto-update (EAS Update)

@@ -2,6 +2,15 @@
 
 Newest first. Add a line with every change to the app (and to the portal pieces the app depends on).
 
+## 2026-12-05
+
+- **An iPhone simulator build, for trying the app without an iPhone or a Mac.** New EAS build profile `simulator` in `eas.json`: an iOS Simulator build (no Apple Developer account needed), with the staging address from the Expo project's preview variable. The build runs in the browser on Appetize.io (free plan: about 30 minutes a month, 3 minutes a session) or on Expo's own simulators (paid Expo plan only; the account is on the free plan). Steps: SETUP.md › iPhone simulator in the browser. First build made on the owner's go: EAS build `6cdaa2d5` (1.1.0, iOS build number 1), finished in 7 minutes, a 28 MB `.tar.gz`. Not yet run in Appetize.
+
+## 2026-12-04
+
+- **Expo SDK 58, so iPhone users can try the app in Expo Go.** The App Store's Expo Go runs only SDK 58 projects. Upgraded with `npx expo install expo@^58 --fix`: Expo 58.1.1, React Native 0.88.1, React 19.3, Gesture Handler 3.3, Reanimated 4.7, View Shot 6.1 and the other Expo libraries; `expo-font` added (a required peer of the icons); the old top-level `splash` in `app.json` removed (SDK 58 refuses it; the splash plugin already sets the splash). `expo-doctor`: 20/20 checks pass. The app opens in Expo Go 58.0.6 on the emulator. **App version 1.1.0** (was 1.0.0), so updates made from SDK 58 code never reach the SDK 57 APKs: those APKs stop getting updates and testers need the new 1.1.0 APK. How iPhone testers open it: SETUP.md › iPhone testers.
+- **iPhone: the New Ticket calendar closes after a day is picked.** On iPhone the Date and Est. End Date calendars are shown inline and stayed open, because only Android closed them.
+
 ## 2026-12-03
 
 - **Fix: Back did nothing on a ticket opened from Home (Support and Branch Managers).** Home opened the ticket inside the Tickets tab; when that tab had not been opened yet, the ticket was its only screen, so the back arrow had nowhere to go (on the emulator: "The action 'GO_BACK' was not handled by any navigator"). Home now opens tickets in its own stack, as it already did for FSEs, so Back returns to Home and the home button too. Notifications (demo mode) keeps the tickets list under the ticket.
