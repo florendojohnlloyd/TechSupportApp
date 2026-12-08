@@ -40,3 +40,6 @@ yarn-error.*
 /android
 /ios
 /apk
+
+# Code graph made by graphify on this PC (not part of the app)
+/graphify-out
