@@ -12,6 +12,7 @@
     },
     "android": {
       "package": "com.techsupport.app",
+      "versionCode": 2,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#FFFFFF"
@@ -45,7 +46,8 @@
       ],
       "expo-sharing",
       "expo-status-bar",
-      "expo-font"
+      "expo-font",
+      "./plugins/withShortCmakePaths"
     ],
     "web": {
       "favicon": "./assets/favicon.png"

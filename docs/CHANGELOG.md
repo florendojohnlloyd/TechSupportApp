@@ -2,6 +2,10 @@
 
 Newest first. Add a line with every change to the app (and to the portal pieces the app depends on).
 
+## 2026-12-08
+
+- **Test APK 1.1.0 (SDK 58), build number 2.** `apk/TechSupport-1.1.0-2026-12-08.apk` (77 MB; arm64-v8a, armeabi-v7a, x86_64; staging address inside). `android.versionCode` 2 in `app.json` so phones take it over the 1.0.0 APK. On the emulator it installed over 1.0.0 and opened on the login screen with the saved email kept; after sign-in, Home, Open Ticket, the NetSuite Messages card and Back to Home all worked. Building it on Windows needed a fix: SDK 58's Reanimated and Gesture Handler sources sit so deep that CMake's object paths passed Windows' 260-character limit (`ninja: error: mkdir(…)`, "Filename longer than 260 characters"). New config plugin `plugins/withShortCmakePaths.js` sets Expo's `expo.android.cmakeObjectPathMax` to 256, so CMake hashes the long paths (Expo's default is 1024). Troubleshooting: SETUP.md. Not yet sent to testers.
+
 ## 2026-12-05
 
 - **An iPhone simulator build, for trying the app without an iPhone or a Mac.** New EAS build profile `simulator` in `eas.json`: an iOS Simulator build (no Apple Developer account needed), with the staging address from the Expo project's preview variable. The build runs in the browser on Appetize.io (free plan: about 30 minutes a month, 3 minutes a session) or on Expo's own simulators (paid Expo plan only; the account is on the free plan). Steps: SETUP.md › iPhone simulator in the browser. First build made on the owner's go: EAS build `6cdaa2d5` (1.1.0, iOS build number 1), finished in 7 minutes, a 28 MB `.tar.gz`. Not yet run in Appetize.

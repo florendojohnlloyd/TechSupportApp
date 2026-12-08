@@ -127,6 +127,7 @@ Good to know:
 | A change does not show | Open the dev menu (`adb shell input keyevent 82`) and tap **Reload** |
 | "Running multiple emulators with the same AVD" | The emulator is already running; check with `adb devices` |
 | `sdkmanager` / `avdmanager` say a package path is invalid | PowerShell splits `system-images;android-35;...` on `;`. Call them through `cmd /c` with the package name in double quotes |
+| APK build: `ninja: error: mkdir(CMakeFiles/reanimated.dir/C_/Users/…): No such file or directory` or "Filename longer than 260 characters" | Windows' 260-character path limit: Reanimated's and Gesture Handler's sources sit too deep. `plugins/withShortCmakePaths.js` (in `app.json`) sets `expo.android.cmakeObjectPathMax=256` in `android/gradle.properties`, so CMake shortens long paths; prebuild again if that line is missing. Delete a failed `node_modules\react-native-reanimated\android\.cxx` with `cmd /c 'rd /s /q "\\?\C:\…\.cxx"'` (normal delete can't reach the long paths). Don't build from a drive root (`subst T:`): Expo's autolinking can't find `package.json` there |
 | APK build: "Unable to delete file … classes.jar" | An earlier build's Gradle or Kotlin daemon still holds it: `gradlew.bat --stop`, end the leftover `java` processes (Kotlin compile daemon), build again |
 | A date shows "—" on the phone | The phone's JavaScript engine (Hermes) cannot parse dates like "September 16, 2026". Use `YYYY-MM-DD` |
 
