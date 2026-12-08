@@ -80,7 +80,7 @@ export default function HomeScreen({ navigation }) {
   const firstName = (user?.name || 'User').split(' ')[0];
   const initials = (user?.name || 'U').split(' ').map(w => w[0]).slice(0, 2).join('').toUpperCase();
 
-  const openTicket = (id) => navigation.navigate('Tickets', { screen: cfg.detailRoute, params: { ticketId: id } });
+  const openTicket = (id) => navigation.navigate(cfg.detailRoute, { ticketId: id });
 
   const FILTERS = PORTAL_URL ? statusFilters(dayTickets) : [
     { key: 'all', label: `All (${counts.all})` },

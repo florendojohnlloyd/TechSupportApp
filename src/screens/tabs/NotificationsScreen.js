@@ -36,7 +36,8 @@ export default function NotificationsScreen({ navigation }) {
   });
   items.sort((a, b) => new Date(b.at) - new Date(a.at));
 
-  const openTicket = (id) => navigation.navigate('Tickets', { screen: cfg.detailRoute, params: { ticketId: id } });
+  // initial: false keeps the tickets list under it, so Back works even when the Tickets tab was never opened.
+  const openTicket = (id) => navigation.navigate('Tickets', { screen: cfg.detailRoute, params: { ticketId: id }, initial: false });
 
   const renderItem = ({ item, index }) => (
     <AnimatedCard index={Math.min(index, 8)}>

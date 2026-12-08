@@ -50,14 +50,17 @@ const DETAIL_SCREENS = {
 };
 
 // ── Home stack (Home + role detail/create screens) ──────────────
+// Home opens tickets in its own stack, so Back returns to Home (opened in the Tickets tab, a ticket could be that
+// stack's only screen and Back did nothing).
 function HomeStack() {
   const { userRole } = useAuth();
   const Home = userRole === 'fse' ? FSEHomeScreen : HomeScreen;
   return (
     <Stack.Navigator screenOptions={{ headerShown: false }}>
       <Stack.Screen name="HomeMain" component={Home} />
-      {(userRole === 'support' || (PORTAL_URL && userRole === 'branch_manager')) && <Stack.Screen name="CreateTicket" component={CreateTicketScreen} />}
-      {userRole === 'fse' && <Stack.Screen name="FSETicketDetail" component={FSETicketDetailScreen} />}
+      {(DETAIL_SCREENS[userRole] || []).map(s => (
+        <Stack.Screen key={s.name} name={s.name} component={s.component} />
+      ))}
     </Stack.Navigator>
   );
 }
