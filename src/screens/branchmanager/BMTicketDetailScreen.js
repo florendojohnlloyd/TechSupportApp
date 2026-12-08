@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity,
   Modal, TextInput, Platform
@@ -13,6 +13,7 @@ import { getStatusColor, getStatusLabel, isDone, nsLabel, statusColorOf, statusL
 import { PORTAL_URL } from '../../utils/portal';
 import { AnimatedCard, PressableScale, ConfirmModal, SuccessModal } from '../../components/Animated';
 import CloseCaseButton from '../../components/CloseCaseButton';
+import CaseMessageList, { useCaseMessages } from '../../components/CaseMessages';
 
 const FSE_LIST = [{ id: '3', name: 'Juan dela Cruz' }];
 
@@ -31,7 +32,7 @@ export default function BMTicketDetailScreen({ route, navigation }) {
 
   const { ticketId } = route.params;
   const { user } = useAuth();
-  const { getTicket, updateTicket, team, assignTicket, createTicket, caseMessages } = useTickets();
+  const { getTicket, updateTicket, team, assignTicket, createTicket } = useTickets();
   const [portalAction, setPortalAction] = useState(null); // 'move' | 'onsite'
   const [saving, setSaving] = useState(false);
 
@@ -49,17 +50,8 @@ export default function BMTicketDetailScreen({ route, navigation }) {
 
   const ticket = getTicket(ticketId);
 
-  // The NetSuite case's messages, as the web ticket's Report panel (job editors only): concern, contact, updates.
-  const caseNo = (ticket?.jtNo || '').replace(/\D/g, '');
-  const [messages, setMessages] = useState(null);
-  const [messagesNote, setMessagesNote] = useState('');
-  useEffect(() => {
-    if (!PORTAL_URL || !caseNo) return undefined;
-    let live = true;
-    setMessages(null); setMessagesNote('');
-    caseMessages(caseNo).then(m => live && setMessages(m)).catch(e => live && setMessagesNote(e.message));
-    return () => { live = false; };
-  }, [caseNo]);
+  // The NetSuite case's messages, as the web ticket's Report panel: concern, contact, updates.
+  const msgs = useCaseMessages(ticket?.jtNo);
 
   if (!ticket) return <View style={styles.center}><Text style={{ color: colors.text }}>Ticket not found.</Text></View>;
 
@@ -236,23 +228,10 @@ export default function BMTicketDetailScreen({ route, navigation }) {
           </Card>
         </AnimatedCard>
 
-        {PORTAL_URL && !!caseNo && (
+        {msgs && (
           <AnimatedCard index={3}>
-            <Card styles={styles} icon="chatbubbles-outline" title="NetSuite messages" accent={colors.manager}>
-              {messagesNote ? (
-                <Text style={styles.concernText}>{messagesNote}</Text>
-              ) : messages === null ? (
-                <Text style={styles.concernText}>Loading the case's messages…</Text>
-              ) : messages.length === 0 ? (
-                <Text style={styles.concernText}>No messages on this case.</Text>
-              ) : messages.slice(0, 10).map(m => (
-                <View key={m.id} style={styles.messageItem}>
-                  <Text style={styles.messageMeta}>
-                    {m.incoming === true ? 'Client' : m.incoming === false ? 'Support' : 'Message'}{m.author ? ` · ${m.author}` : ''}{m.date ? ` · ${m.date}` : ''}
-                  </Text>
-                  <Text style={styles.messageText} numberOfLines={8}>{m.text}</Text>
-                </View>
-              ))}
+            <Card styles={styles} icon="chatbubbles-outline" title={`NetSuite Messages${msgs.messages?.length ? ` (${msgs.messages.length})` : ''}`} accent={colors.manager}>
+              <CaseMessageList {...msgs} />
             </Card>
           </AnimatedCard>
         )}
@@ -468,9 +447,6 @@ function ActionBtn({ styles, icon, label, color, outline, onPress }) {
 }
 
 const makeStyles = (colors, spacing, radius, shadow) => StyleSheet.create({
-  messageItem: { paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: colors.border },
-  messageMeta: { fontSize: 12, fontWeight: '700', color: colors.textMuted, marginBottom: 4 },
-  messageText: { fontSize: 14, color: colors.text, lineHeight: 20 },
   container: { flex: 1, backgroundColor: colors.bg },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: colors.bg },
   header: {

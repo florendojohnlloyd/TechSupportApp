@@ -13,6 +13,7 @@ import { useTickets } from '../context/TicketContext';
 import { getStatusLabel, statusLabelOf, NOTE_LABEL } from '../utils/ticketUtils';
 import BlurBottomSheet from './BlurBottomSheet';
 import { PressableScale } from './Animated';
+import CaseMessageList, { useCaseMessages } from './CaseMessages';
 
 const PARTS_LIST = [
   '3 FLAT CABLE', 'AIR FILTER', 'AERODEV', 'ANALOG DIGITAL HEATER',
@@ -129,6 +130,7 @@ export default function JobDetailSheet({ visible, ticket, onClose, onOpenFull })
   const { isDark } = useTheme();
   const { user } = useAuth();
   const { updateTicket } = useTickets();
+  const msgs = useCaseMessages(visible ? ticket?.jtNo : '');
 
   const [phase, setPhase]               = useState('view');
   const [jobTicket, setJobTicket]       = useState(false);
@@ -302,6 +304,13 @@ export default function JobDetailSheet({ visible, ticket, onClose, onOpenFull })
           <InfoRow label="Machine Model" value={ticket.productModel || 'N/A'} textMain={textMain} textMuted={textMuted} />
           <InfoRow label="Serial Number" value={ticket.serialNo || 'N/A'}     textMain={textMain} textMuted={textMuted} last />
         </View>
+
+        {msgs && (
+          <View style={[styles.card, { backgroundColor: cardBg, borderColor: border }]}>
+            <Text style={[styles.cardTitle, { color: blueTxt }]}>NETSUITE MESSAGES{msgs.messages?.length ? ` (${msgs.messages.length})` : ''}</Text>
+            <CaseMessageList {...msgs} />
+          </View>
+        )}
 
         {ticket.scheduledDate && (
           <View style={[styles.scheduleBanner, { backgroundColor: blueBg, borderColor: 'rgba(59,130,246,0.35)' }]}>

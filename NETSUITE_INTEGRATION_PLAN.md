@@ -127,7 +127,7 @@ Holes found (from the test and the portal's session code). **1–5 fixed in the 
 | Limit | Next step |
 |---|---|
 | GPS, findings, signature and report stay on the phone | Portal columns or S3 for them, once the managers say what they need |
-| Concern and contact need the case messages, but the portal lets only job ticket editors read them (`netsuite-cases?messages=`) | Portal team decides whether FSEs may read the messages of their own jobs |
+| FSEs see the case messages only once the portal runs 614e7a36 (on `dev` since 2026-12-02; not on `main`, staging or production yet). Until then their card stays hidden | Portal team brings `dev` 614e7a36 to `main` and deploys; then test an FSE's own ticket on staging |
 | New jobs appear on pull-to-refresh, not on their own | Push notifications on assignment |
 | Failed status saves are kept and resent by themselves (app reopened, every minute), but GPS, findings and the report are lost when the app is closed or the list refreshes; the jobs list is not kept, so the app can't open without signal | Decide whether FSEs must work fully without signal |
 | A phone unused for over 60 minutes must sign in again (portal idle rule) | Portal team decides whether mobile sessions may last longer |
@@ -159,7 +159,7 @@ The app does **not** connect to NetSuite directly: a NetSuite token on every pho
 |---|---|---|---|
 | 1 | Case status on each ticket ("NetSuite: Onsite Support", 🔒 Closed) | Nothing: `netsuite-cases?status=` is open to everyone with Scheduler access | **Built** (app only) |
 | 1b | New Ticket: cases listed while typing the NetSuite #, tap one to fill the form (as on the web ticket form) | `/api/scheduler/team?q=` (Support and Branch Managers; the web's search is for job editors only) | **Built 2026-11-28, working on staging** (13:04, NetSuite sandbox): typing 285 lists the cases, tapping one fills the form. Portal `5848ef26`; app update `01a2208c` |
-| 2 | Client concern and contact from the case messages, for the FSE's own jobs | Portal team: `netsuite-cases?messages=` is for job editors only | Ask the portal team |
+| 2 | Client concern and contact from the case messages, for the FSE's own jobs | Portal `dev` 614e7a36 (2026-12-02): a technician may read the messages of their own tickets' cases | **Built in the app 2026-12-03** (FSE job sheet and ticket screen); works once 614e7a36 is deployed |
 | 3 | Close Case from the app, for approved closers | Nothing new: they already have a personal token in the portal | **Built 2026-11-28** (app + `me.canCloseCase` on `/team`, portal `mobile-api`). To try on staging: NetSuite sandbox keys, `NETSUITE_SCHED_WRITE=sandbox`, `NETSUITE_SCHED_TOKEN_KEY`, and a closer's **sandbox** token added in the staging Scheduler › Settings › NetSuite Close Access (staging has its own database, so production tokens are not there) |
 | 4 | FSE findings and report written to the NetSuite case | NetSuite admin (write access) and the portal team | To discuss |
 | 5 | Service Status updated in NetSuite when the FSE finishes | NetSuite admin and the portal team; whether it should be automatic | To discuss |
@@ -179,7 +179,7 @@ The app does **not** connect to NetSuite directly: a NetSuite token on every pho
 | # | Request | Why |
 |---|---|---|
 | 1 | A longer session for sign-ins from the app (e.g. one work shift, 12 hours unused), instead of the 60-minute idle rule (`IDLE_TIMEOUT_MS`, `lib/session.ts`; `/api/auth/refresh`) | FSEs leave the phone unused for over an hour in the field and must sign in again. The app keeps the sign-in across restarts but cannot (and must not) get around the portal's idle rule |
-| 2 | Let an FSE read the NetSuite case messages of their own jobs (`netsuite-cases?messages=` is for job editors only) | The client's concern, contact person and phone are only in the messages |
+| 2 | Let an FSE read the NetSuite case messages of their own jobs (`netsuite-cases?messages=` is for job editors only) | The client's concern, contact person and phone are only in the messages. **Done by the portal 2026-12-02** (`dev` 614e7a36, Support's request) |
 | 3 | Review the shared first-login default passwords the login route accepts for RDS-only accounts | The login is now used from phones |
 | 4 | Review `mobile-api` (my-jobs, team, clone script) as a pull request to `main` when the pilot is approved: **opened 2026-12-01 as #28**, waiting for review and merge | Uploads to `main` go through a PR (rule of 2026-11-27) |
 

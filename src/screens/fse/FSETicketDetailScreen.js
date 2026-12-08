@@ -12,6 +12,7 @@ import { useTheme } from '../../context/ThemeContext';
 import { getStatusColor, getStatusBg, getStatusLabel, isDone, nsLabel, statusColorOf, statusLabelOf } from '../../utils/ticketUtils';
 import { AnimatedCard, PressableScale, ConfirmModal, SuccessModal } from '../../components/Animated';
 import CloseCaseButton from '../../components/CloseCaseButton';
+import CaseMessageList, { useCaseMessages } from '../../components/CaseMessages';
 import PartsRequestSheet from '../../components/PartsRequestSheet';
 import BudgetRequestSheet from '../../components/BudgetRequestSheet';
 import ServiceFeeModal from '../../components/ServiceFeeModal';
@@ -51,6 +52,7 @@ export default function FSETicketDetailScreen({ route, navigation }) {
   const [showSummary, setShowSummary] = useState(false);
 
   const ticket = getTicket(ticketId);
+  const msgs = useCaseMessages(ticket?.jtNo);
 
   if (!ticket) return <View style={styles.center}><Text style={{ color: colors.text }}>Ticket not found.</Text></View>;
 
@@ -581,6 +583,13 @@ export default function FSETicketDetailScreen({ route, navigation }) {
           </View>
           <Text style={styles.concernDesc}>{ticket.concern}</Text>
         </Card>
+
+        {/* ── NetSuite Messages (the web ticket's Report panel; the portal lets a technician read their own tickets') ── */}
+        {msgs && (
+          <Card styles={styles} colors={colors} icon="chatbubbles-outline" title={`NetSuite Messages${msgs.messages?.length ? ` (${msgs.messages.length})` : ''}`} accent={ACCENT}>
+            <CaseMessageList {...msgs} />
+          </Card>
+        )}
 
         {/* ── Banners ── */}
         {ticket.ongoingLocation && (
