@@ -261,10 +261,11 @@ export const TicketProvider = ({ children }) => {
   };
 
   // The case messages of the open tickets, kept for offline. Only cases not kept yet are read (one NetSuite call
-  // each); opening a ticket with signal reads its messages again. Closed tickets' messages leave the phone.
+  // each); opening a ticket with signal reads its messages again and refreshes the kept copy. Closed tickets' messages leave the phone.
+  const readKeptMessages = async () => JSON.parse((await AsyncStorage.getItem(msgsKeyOf(user.uid)).catch(() => null)) || '{}');
   const keepCaseMessages = async (list) => {
     const open = [...new Set(list.filter(t => OPEN_STATUSES.includes(t.status)).map(t => (t.jtNo || '').replace(/\D/g, '')).filter(Boolean))];
-    const all = JSON.parse((await AsyncStorage.getItem(msgsKeyOf(user.uid)).catch(() => null)) || '{}');
+    const all = await readKeptMessages();
     const kept = Object.fromEntries(Object.entries(all).filter(([no]) => open.includes(no)));
     for (const no of open) {
       if (kept[no]) continue;
@@ -323,12 +324,14 @@ export const TicketProvider = ({ children }) => {
   // The NetSuite case's messages (the web ticket's Report panel): concern, contact, updates. Job editors only.
   // An FSE without internet gets the messages kept on the phone (keepCaseMessages), if any.
   const caseMessages = async (jtNo) => {
+    const keeps = userRole === 'fse' && !viewAs;
     try {
-      return (await portalFetch(`/api/scheduler/netsuite-cases?messages=${encodeURIComponent(jtNo)}`)).messages || [];
+      const messages = (await portalFetch(`/api/scheduler/netsuite-cases?messages=${encodeURIComponent(jtNo)}`)).messages || [];
+      // A fresh read replaces the kept copy, so the site without signal shows the latest (only open tickets' cases are kept).
+      if (keeps) readKeptMessages().then(all => jtNo in all && AsyncStorage.setItem(msgsKeyOf(user.uid), JSON.stringify({ ...all, [jtNo]: messages }))).catch(() => {});
+      return messages;
     } catch (e) {
-      const kept = e.offline && userRole === 'fse' && !viewAs
-        ? JSON.parse((await AsyncStorage.getItem(msgsKeyOf(user.uid)).catch(() => null)) || '{}')[jtNo]
-        : null;
+      const kept = e.offline && keeps ? (await readKeptMessages())[jtNo] : null;
       if (kept) return kept;
       throw e;
     }
