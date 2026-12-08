@@ -334,6 +334,13 @@ export const TicketProvider = ({ children }) => {
     }
   };
 
+  // Add report (the web Report panel's box, portal #149): an internal reply on the case, never sent to the customer.
+  // The portal checks again that a technician is on a ticket with this case.
+  const addCaseReport = async (caseNo, text) => {
+    if (viewAs) throw new Error(viewOnlyMessage());
+    return portalFetch('/api/scheduler/netsuite-cases', { method: 'POST', body: { action: 'report', caseNo, text } });
+  };
+
   const closeNetsuiteCase = async (ticket) => {
     if (viewAs) throw new Error(viewOnlyMessage());
     const caseNo = ticket.jtNo.replace(/\D/g, '');
@@ -419,7 +426,7 @@ export const TicketProvider = ({ children }) => {
   const getTicketsByFSE = (fseUid) => tickets.filter(t => t.assignedFSE === fseUid);
 
   return (
-    <TicketContext.Provider value={{ tickets, addTicket, updateTicket, getTicket, getTicketsByFSE, addPartsRequest, addBudgetRequest, refreshJobs: PORTAL_URL ? loadJobs : null, portalNotice, offlineSince, team, createTicket, assignTicket, lookupCase, searchCases, closeNetsuiteCase, saveJob, deleteJob, caseMessages }}>
+    <TicketContext.Provider value={{ tickets, addTicket, updateTicket, getTicket, getTicketsByFSE, addPartsRequest, addBudgetRequest, refreshJobs: PORTAL_URL ? loadJobs : null, portalNotice, offlineSince, team, createTicket, assignTicket, lookupCase, searchCases, closeNetsuiteCase, addCaseReport, saveJob, deleteJob, caseMessages }}>
       {children}
     </TicketContext.Provider>
   );

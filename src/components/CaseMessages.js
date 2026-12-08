@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, ActivityIndicator, StyleSheet } from 'react-native';
 import { useTheme } from '../context/ThemeContext';
 import { useTickets } from '../context/TicketContext';
+import { useAuth } from '../context/AuthContext';
 import { PORTAL_URL } from '../utils/portal';
 
 // A ticket's NetSuite case messages, as the web ticket's Report panel shows them (JobReportPanel).
@@ -18,8 +19,14 @@ export const fmtMsgDate = (s) => {
   return `${day} ${h % 12 || 12}:${m[5]} ${h < 12 ? 'AM' : 'PM'}`;
 };
 
+/** Lead of a report added from the portal (shared token): "Report by <name> (via Portal):", as the web's JobReportPanel. */
+const VIA_PORTAL = /^\s*Report by (.{1,80}?) \(via Portal\):/;
+const MAX_REPORT = 4000; // the portal's MAX_REPORT_LENGTH
+
 /** The web's tag on a message; `intakeId` is the oldest message with a "Location:" line (the Viber/hotline intake). */
 export const msgTag = (m, intakeId) => {
+  const viaPortal = (m.text || '').match(VIA_PORTAL);
+  if (viaPortal) return { incoming: false, label: `Outgoing · ${viaPortal[1]} (via Portal)` };
   const intake = m.id === intakeId ? ' (Intake)' : '';
   if (m.incoming === true) return { incoming: true, label: `Incoming · Customer${intake}` };
   if (m.incoming === false) return { incoming: false, label: `Outgoing · ${m.author || 'Support Rep'}${intake}` };
@@ -34,22 +41,92 @@ export function useCaseMessages(jtNo) {
   const { caseMessages } = useTickets();
   const caseNo = (jtNo || '').replace(/\D/g, '');
   const [state, setState] = useState(null);
+  const [loads, setLoads] = useState(0);
   useEffect(() => {
     if (!PORTAL_URL || !caseNo) { setState(null); return undefined; }
     let live = true;
-    setState({ caseNo, messages: null, note: '' });
+    const reload = () => setLoads(n => n + 1);
+    setState(s => ({ caseNo, messages: s?.caseNo === caseNo ? s.messages : null, note: '', reload }));
     caseMessages(caseNo)
-      .then(messages => live && setState({ caseNo, messages, note: '' }))
+      .then(messages => live && setState({ caseNo, messages, note: '', reload }))
       .catch(e => live && setState(e.status === 403 ? null : {
-        caseNo, messages: [], note: e.data?.code === 'NOT_CONFIGURED' ? "NetSuite isn't set up yet." : e.message,
+        caseNo, messages: [], note: e.data?.code === 'NOT_CONFIGURED' ? "NetSuite isn't set up yet." : e.message, reload,
       }));
     return () => { live = false; };
-  }, [caseNo]);
+  }, [caseNo, loads]);
   return state;
 }
 
-/** The list: newest first and in full (LATEST), older ones three lines each, opened by a tap. */
-export default function CaseMessageList({ messages, note }) {
+/** ✍️ Add report, as the web Report panel: an internal reply on the case (never sent to the customer). */
+function AddReport({ caseNo, onAdded }) {
+  const { user, viewAs } = useAuth();
+  const { addCaseReport } = useTickets();
+  const { colors } = useTheme();
+  const [draft, setDraft] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState(null); // { ok, text }
+  if (!user?.canAddReports || viewAs || !caseNo) return null;
+
+  const send = async () => {
+    setBusy(true);
+    setMsg(null);
+    try {
+      await addCaseReport(caseNo, draft.trim());
+      setDraft('');
+      setMsg({ ok: true, text: `Report added to case ${caseNo}.` });
+      onAdded?.();
+    } catch (e) {
+      setMsg({ ok: false, text: e.message });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <View style={[styles.report, { borderColor: colors.border }]}>
+      <View style={styles.meta}>
+        <Text style={[styles.reportTitle, { color: colors.text }]}>✍️ Add report</Text>
+        <Text style={[styles.date, { color: colors.textMuted }]}>🔒 Internal only · not sent to the customer</Text>
+      </View>
+      <TextInput
+        value={draft}
+        onChangeText={(t) => { setDraft(t); if (msg && !msg.ok) setMsg(null); }}
+        maxLength={MAX_REPORT}
+        multiline
+        editable={!busy}
+        placeholder="e.g. Replaced the fuser unit, test print OK. Client advised to use the original ink."
+        placeholderTextColor={colors.textMuted}
+        accessibilityLabel="Report for the NetSuite case"
+        style={[styles.reportInput, { color: colors.text, borderColor: colors.border }]}
+      />
+      {!!msg && (
+        <Text accessibilityRole={msg.ok ? undefined : 'alert'} style={[styles.reportMsg, { color: msg.ok ? '#047857' : '#B91C1C' }]}>
+          {msg.ok ? '✓ ' : '⚠️ '}{msg.text}
+        </Text>
+      )}
+      <TouchableOpacity
+        onPress={send}
+        disabled={busy || !draft.trim()}
+        accessibilityRole="button"
+        style={[styles.reportBtn, { opacity: busy || !draft.trim() ? 0.5 : 1 }]}
+      >
+        {busy ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.reportBtnText}>Add report</Text>}
+      </TouchableOpacity>
+    </View>
+  );
+}
+
+/** The list: newest first and in full (LATEST), older ones three lines each, opened by a tap. Add report above it. */
+export default function CaseMessageList({ caseNo, messages, note, reload }) {
+  return (
+    <>
+      <AddReport caseNo={caseNo} onAdded={reload} />
+      <Messages messages={messages} note={note} />
+    </>
+  );
+}
+
+function Messages({ messages, note }) {
   const { colors } = useTheme();
   const [open, setOpen] = useState(new Set());
   const toggle = (id) => setOpen(s => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; });
@@ -80,7 +157,8 @@ export default function CaseMessageList({ messages, note }) {
             </View>
             {!!m.date && <Text style={[styles.date, { color: colors.textMuted }]}>{fmtMsgDate(m.date)}</Text>}
           </View>
-          <Text style={[styles.text, { color: colors.text }]} numberOfLines={isOpen ? undefined : 3}>{m.text}</Text>
+          {/* The writer's name is in the tag, so the "Report by … (via Portal):" lead is not repeated (as the web) */}
+          <Text style={[styles.text, { color: colors.text }]} numberOfLines={isOpen ? undefined : 3}>{(m.text || '').replace(VIA_PORTAL, '').trim()}</Text>
         </TouchableOpacity>
       </View>
     );
@@ -99,4 +177,10 @@ const styles = StyleSheet.create({
   tagNew: { color: '#FFFFFF', backgroundColor: '#2563EB' },
   date: { fontSize: 11, fontWeight: '600' },
   text: { fontSize: 13.5, lineHeight: 20 },
+  report: { borderWidth: 1, borderRadius: 10, padding: 10, marginBottom: 12, gap: 8 },
+  reportTitle: { fontSize: 13, fontWeight: '800' },
+  reportInput: { borderWidth: 1, borderRadius: 8, padding: 10, minHeight: 72, fontSize: 14, textAlignVertical: 'top' },
+  reportMsg: { fontSize: 12.5, lineHeight: 18 },
+  reportBtn: { alignSelf: 'flex-end', minHeight: 44, minWidth: 120, paddingHorizontal: 16, borderRadius: 10, backgroundColor: '#2563EB', alignItems: 'center', justifyContent: 'center' },
+  reportBtnText: { color: '#FFFFFF', fontWeight: '800', fontSize: 14 },
 });

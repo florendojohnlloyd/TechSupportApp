@@ -127,7 +127,7 @@ Holes found (from the test and the portal's session code). **1–5 fixed in the 
 | Limit | Next step |
 |---|---|
 | GPS, findings and report stay on the phone; the client's e-signature goes to the portal once `feat/scheduler-esign` is live (see Client e-sign) | Portal columns or S3 for the rest, once the managers say what they need |
-| FSEs see the case messages only once the portal runs 614e7a36 (on `dev` since 2026-12-02; not on `main`, staging or production yet). Until then their card stays hidden | Portal team brings `dev` 614e7a36 to `main` and deploys; then test an FSE's own ticket on staging |
+| FSEs read their own tickets' case messages on production since portal #149 (`main` 51de1b3b, 2026-12-08, `canReportOnCase`); staging (`sandbox`) does not have it yet, so the card stays hidden there for FSEs | Update `sandbox` from `main`; then test an FSE's own ticket on staging |
 | New jobs appear on pull-to-refresh, not on their own | Push notifications on assignment |
 | Failed status saves are kept and resent by themselves (app reopened, every minute), but GPS, findings and the report are lost when the app is closed or the list refreshes; the jobs list and the open tickets' NetSuite messages are kept on the phone since 2026-12-08, so without signal the FSE still sees their tickets, notes and client details (APP_FLOW.md › Without internet) | Decide whether FSEs must work fully without signal |
 | A phone unused for over 60 minutes must sign in again (portal idle rule) | Portal team decides whether mobile sessions may last longer |
@@ -158,7 +158,7 @@ The app does **not** connect to NetSuite directly: a NetSuite token on every pho
 |---|---|---|---|
 | 1 | Case status on each ticket ("NetSuite: Onsite Support", 🔒 Closed) | Nothing: `netsuite-cases?status=` is open to everyone with Scheduler access | **Built** (app only) |
 | 1b | New Ticket: cases listed while typing the NetSuite #, tap one to fill the form (as on the web ticket form) | `/api/scheduler/team?q=` (Support and Branch Managers; the web's search is for job editors only) | **Built 2026-11-28, working on staging** (13:04, NetSuite sandbox): typing 285 lists the cases, tapping one fills the form. Portal `5848ef26`; app update `01a2208c` |
-| 2 | Client concern and contact from the case messages, for the FSE's own jobs | Portal `dev` 614e7a36 (2026-12-02): a technician may read the messages of their own tickets' cases | **Built in the app 2026-12-03** (FSE job sheet and ticket screen); works once 614e7a36 is deployed |
+| 2 | Client concern and contact from the case messages, for the FSE's own jobs | Portal `dev` 614e7a36 (2026-12-02): a technician may read the messages of their own tickets' cases | **Built in the app 2026-12-03** (FSE job sheet and ticket screen); the portal allows it on `main` since #149 (2026-12-08) |
 | 3 | Close Case from the app, for approved closers | Nothing new: they already have a personal token in the portal | **Built 2026-11-28** (app + `me.canCloseCase` on `/team`, portal `mobile-api`). To try on staging: NetSuite sandbox keys, `NETSUITE_SCHED_WRITE=sandbox`, `NETSUITE_SCHED_TOKEN_KEY`, and a closer's **sandbox** token added in the staging Scheduler › Settings › NetSuite Close Access (staging has its own database, so production tokens are not there) |
 | 4 | FSE findings and report written to the NetSuite case | NetSuite admin (write access) and the portal team | To discuss |
 | 5 | Service Status updated in NetSuite when the FSE finishes | NetSuite admin and the portal team; whether it should be automatic | To discuss |
@@ -166,6 +166,14 @@ The app does **not** connect to NetSuite directly: a NetSuite token on every pho
 **Which NetSuite staging reads (2026-11-28):** the Scheduler's NetSuite connection (`NETSUITE_SCHED_*`) is the production account by design (read-only SuiteQL; closing cases is off). Staging uses whatever account its Render settings name. The owner wants the **NetSuite sandbox** for testing: check the host of a case's *Open in NetSuite* link on staging (a sandbox account has `-sb1` in it) before testers use the lookups. Reads change nothing in NetSuite; any write (features 3–5) must be tried on the sandbox first.
 
 **Found 2026-11-28 11:35:** staging has **no** Scheduler NetSuite connection: the app's Find answers "NetSuite lookup is not set up on this server" (so the list while typing stays empty, and the web Scheduler's NetSuite search on staging is off too). To connect it to the NetSuite **sandbox**: in Render › `spmt-sandbox` › Environment, set `NETSUITE_SCHED_ACCOUNT_ID` (the sandbox account, e.g. `1234567_SB1`), `NETSUITE_SCHED_CONSUMER_KEY`, `NETSUITE_SCHED_CONSUMER_SECRET`, `NETSUITE_SCHED_TOKEN_ID`, `NETSUITE_SCHED_TOKEN_SECRET`, from a sandbox integration and a token whose role can view Support Cases and warranty registrations. No code change: the connection follows the account in those settings. Only someone with the keys enters them (not Claude). **Done 2026-11-28 ~12:30:** the owner copied the portal's NetSuite **sandbox** connection (Amplify's `NETSUITE_ACCOUNT_ID` / `NETSUITE_CONSUMER_*` / `NETSUITE_TOKEN_*`, not the production `NETSUITE_SCHED_*`) into staging's `NETSUITE_SCHED_*` and `NETSUITE_*`, added `NETSUITE_SCHED_WRITE=sandbox` and a generated `NETSUITE_SCHED_TOKEN_KEY`; deployed with portal `8b494ee0`.
+
+## Add report and Close Case after portal #149 (2026-12-08)
+
+Portal #149 (`main` 51de1b3b) lets technicians read their own tickets' case messages and add an internal report to the case (the web Report panel's ✍️ Add report: NetSuite's reply with Internal only on, never sent to the customer, written with the shared "ES Portal Integration" token and "Report by <name> (via Portal):" in front; off in production until `NETSUITE_SCHED_REPORT_TOKEN_*` is set). Close Case became job ticket editors only, and writes the closer's name to the case field "Portal Closed By".
+
+- PR #28: `main` merged in again (`33ae97b1`), then `654dfe7a`: `/team`'s `me.canCloseCase` is now editor **and** token (it was token only, so a Support user with a token would have seen Close and got a 403), and `me.canAddReports` says whether to offer Add report (as the web page: `canAddCaseReports` and the shared token set). tsc clean, 227 tests pass.
+- PR #151 (e-sign): #28 merged in (`a12e4bcd`); the audit action lists of #149 and #151 kept side by side. tsc clean, 232 tests pass.
+- App: ✍️ Add report box above the NetSuite Messages (FSE ticket, FSE job sheet, Branch Manager ticket) for people the portal allows; a report from the portal is tagged "Outgoing · <name> (via Portal)" without the lead, as the web.
 
 ## Client e-sign (started 2026-12-08)
 
@@ -189,7 +197,7 @@ Verified 2026-12-08: portal `tsc`, all tests (new `tests/scheduler-sign-request.
 | # | Request | Why |
 |---|---|---|
 | 1 | A longer session for sign-ins from the app (e.g. one work shift, 12 hours unused), instead of the 60-minute idle rule (`IDLE_TIMEOUT_MS`, `lib/session.ts`; `/api/auth/refresh`) | FSEs leave the phone unused for over an hour in the field and must sign in again. The app keeps the sign-in across restarts but cannot (and must not) get around the portal's idle rule |
-| 2 | Let an FSE read the NetSuite case messages of their own jobs (`netsuite-cases?messages=` is for job editors only) | The client's concern, contact person and phone are only in the messages. **Done by the portal 2026-12-02** (`dev` 614e7a36, Support's request) |
+| 2 | Let an FSE read the NetSuite case messages of their own jobs (`netsuite-cases?messages=` is for job editors only) | The client's concern, contact person and phone are only in the messages. **Done by the portal 2026-12-02** (`dev` 614e7a36, Support's request), and on `main` with #149 (2026-12-08) |
 | 3 | Review the shared first-login default passwords the login route accepts for RDS-only accounts | The login is now used from phones |
 | 4 | Review `mobile-api` (my-jobs, team, clone script) as a pull request to `main` when the pilot is approved: **opened 2026-12-01 as #28**, brought up to date with `main`, #89 limits, audit log and busy-technician rule on 2026-12-08, waiting for review and merge | Uploads to `main` go through a PR (rule of 2026-11-27) |
 
