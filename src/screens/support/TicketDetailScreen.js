@@ -135,7 +135,7 @@ export default function TicketDetailScreen({ route, navigation }) {
               />
               <View style={{ gap: spacing.sm }}>
                 <TouchableOpacity style={[styles.noteBtn, { backgroundColor: colors.success }]} onPress={() => finishCall('CLOSED')} accessibilityRole="button">
-                  <Text style={styles.noteBtnText}>Solved → Successful</Text>
+                  <Text style={styles.noteBtnText}>Solved → Closed</Text>
                 </TouchableOpacity>
                 <TouchableOpacity style={[styles.noteBtn, { backgroundColor: colors.warning }]} onPress={() => finishCall('SERVICE_PENDING')} accessibilityRole="button">
                   <Text style={styles.noteBtnText}>Needs onsite visit</Text>

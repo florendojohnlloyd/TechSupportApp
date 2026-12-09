@@ -155,7 +155,8 @@ export default function BMTicketDetailScreen({ route, navigation }) {
   const canCloseRemote = demo && ticket.status === 'IN_ASSESSMENT';
   const canAssign = demo && ticket.status === 'ESCALATED';
   const canMove = !demo && ticket.status === 'ASSIGNED_FSE' && !ticket.endDate;
-  const canOpenOnsite = !demo && ticket.status === 'SERVICE_PENDING' && ['hotline', 'remote'].includes(ticket.jobType);
+  // Only Proceed to Onsite: a web Pending with a reason (#159) also reads Pending but waits, it needs no new ticket.
+  const canOpenOnsite = !demo && ticket.portalStatus === 'fail' && ['hotline', 'remote'].includes(ticket.jobType);
   const fseOptions = demo ? FSE_LIST : team.staff;
 
   return (

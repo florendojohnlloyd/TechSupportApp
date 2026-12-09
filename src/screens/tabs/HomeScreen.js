@@ -4,14 +4,15 @@ import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../context/AuthContext';
 import { useTickets } from '../../context/TicketContext';
 import { useTheme } from '../../context/ThemeContext';
-import { getStatusColor, getStatusLabel, isDone, dayOf, isoDay, daysOf, statusLabelOf, statusColorOf, statusBgOf, typeColorOf, statusFilters, notClosedTag } from '../../utils/ticketUtils';
+import { getStatusColor, getStatusLabel, isDone, dayOf, isoDay, daysOf, isAbsence, statusLabelOf, statusColorOf, statusBgOf } from '../../utils/ticketUtils';
 import { AnimatedCard, PressableScale, FadeIn } from '../../components/Animated';
 import { getRoleConfig } from './roleConfig';
-import { PORTAL_URL, JOB_TYPE_LABELS } from '../../utils/portal';
+import { PORTAL_URL } from '../../utils/portal';
 
 // Field-service schedule buckets (shared across roles). Portal tickets go by their day (a later
 // day is upcoming); demo tickets have no dates, so they go by status.
 const bucketOf = (t, today) => {
+  if (isAbsence(t)) return 'absence'; // a day off: counted only under All
   if (isDone(t.status)) return 'done';
   const days = daysOf(t);
   if (days.length) return days[0] > today ? 'upcoming' : 'active';
@@ -61,13 +62,12 @@ export default function HomeScreen({ navigation }) {
     upcoming: dayTickets.filter(t => bucketOf(t, today) === 'upcoming').length,
     done: dayTickets.filter(t => bucketOf(t, today) === 'done').length,
   };
-  const filtered = filter === 'all' ? dayTickets
-    : PORTAL_URL ? dayTickets.filter(t => statusLabelOf(t) === filter) : dayTickets.filter(t => bucketOf(t, today) === filter);
+  const filtered = filter === 'all' ? dayTickets : dayTickets.filter(t => bucketOf(t, today) === filter);
   const title = day === today ? "Today's Schedule" : day === 'all' ? 'All Days' : `Schedule · ${dayLabel(day)}`;
 
   const badgeFor = (t) => {
-    // Connected to the portal: the Scheduler's own status word and colour, as in its calendar legend.
-    if (PORTAL_URL) return { text: statusLabelOf(t), bg: statusBgOf(t), color: statusColorOf(t) };
+    // A day off keeps its On Leave / Absent tag.
+    if (isAbsence(t)) return { text: statusLabelOf(t), bg: statusBgOf(t), color: statusColorOf(t) };
     const s = t.status;
     const b = bucketOf(t, today);
     if (b === 'done') return { text: 'Done', bg: colors.successBg, color: colors.success };
@@ -82,7 +82,7 @@ export default function HomeScreen({ navigation }) {
 
   const openTicket = (id) => navigation.navigate(cfg.detailRoute, { ticketId: id });
 
-  const FILTERS = PORTAL_URL ? statusFilters(dayTickets) : [
+  const FILTERS = [
     { key: 'all', label: `All (${counts.all})` },
     { key: 'active', label: `Active (${counts.active})` },
     { key: 'upcoming', label: `Upcoming (${counts.upcoming})` },
@@ -186,12 +186,12 @@ export default function HomeScreen({ navigation }) {
           const inProgress = bucket === 'active';
           return (
             <AnimatedCard key={t.id} index={i}>
-              <TouchableOpacity activeOpacity={0.85} onPress={() => openTicket(t.id)} style={[styles.jobCard, inProgress && styles.jobCardActive, PORTAL_URL && { borderLeftWidth: 5, borderLeftColor: typeColorOf(t) }]}>
+              <TouchableOpacity activeOpacity={0.85} onPress={() => openTicket(t.id)} style={[styles.jobCard, inProgress && styles.jobCardActive]}>
                 <View style={styles.jobRow}>
                   <View style={styles.timeCol}>
                     <Text style={styles.timeMain}>{dayOf(t)}</Text>
-                    <Text style={[styles.timeTag, !PORTAL_URL && inProgress && { color: colors.info }]}>
-                      {PORTAL_URL ? (JOB_TYPE_LABELS[t.jobType] || 'Job') : bucket === 'done' ? 'Completed' : bucket === 'active' ? 'In Progress' : 'Next Up'}
+                    <Text style={[styles.timeTag, inProgress && { color: colors.info }]}>
+                      {bucket === 'done' ? 'Completed' : bucket === 'active' ? 'In Progress' : bucket === 'absence' ? '' : 'Next Up'}
                     </Text>
                   </View>
                   <View style={{ flex: 1 }}>
@@ -202,7 +202,6 @@ export default function HomeScreen({ navigation }) {
                       </View>
                     </View>
                     <Text style={styles.jobSub} numberOfLines={1}>{t.concern}</Text>
-                    {!!notClosedTag(t) && <Text style={styles.notClosed}>{notClosedTag(t)}</Text>}
                     <View style={styles.jobFooter}>
                       <Text style={styles.jobNo}>{t.ticketNo}{t.nsStatus?.closed ? ' 🔒' : ''}</Text>
                       {t.assignedFSEName ? (
@@ -277,7 +276,6 @@ const makeStyles = (colors, spacing, radius, shadow, accent) => StyleSheet.creat
   statusBadge: { paddingHorizontal: 9, paddingVertical: 3, borderRadius: 999 },
   statusBadgeText: { fontSize: 10, fontWeight: '700' },
   jobSub: { fontSize: 12, color: colors.textMuted, marginBottom: 8 },
-  notClosed: { fontSize: 11.5, fontWeight: '700', color: colors.danger, marginTop: -4, marginBottom: 8 },
   jobFooter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 },
   jobNo: { fontSize: 11, color: colors.textLight, fontWeight: '600' },
   estText: { fontSize: 11, color: colors.textLight, fontWeight: '600' },

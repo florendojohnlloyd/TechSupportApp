@@ -129,6 +129,7 @@ Holes found (from the test and the portal's session code). **1–5 fixed in the 
 | GPS, findings and report stay on the phone; the client's e-signature goes to the portal once `feat/scheduler-esign` is live (see Client e-sign) | Portal columns or S3 for the rest, once the managers say what they need |
 | FSEs read their own tickets' case messages on production since portal #149 (`main` 51de1b3b, 2026-12-08, `canReportOnCase`); staging (`sandbox`) does not have it yet, so the card stays hidden there for FSEs | Update `sandbox` from `main`; then test an FSE's own ticket on staging |
 | New jobs appear on pull-to-refresh, not on their own | Push notifications on assignment |
+| Portal #159 (`main` 6c9b4571, 2026-12-09): the app shows a web Pending's Why pending and Next visit date and keeps them on save, but can't set them (its Pending is still `fail`). PR #28's `/my-jobs` (30 days back) and `/team` (14 days) leave out an older ticket that comes back on its visit day, and its PATCH doesn't clear the two fields on another status | In PR #28 (needs the go): also return `pending` jobs whose `next_visit_date` is today or later, clear the fields on another status, and decide whether the app's Pending should send a reason and date |
 | Failed status saves are kept and resent by themselves (app reopened, every minute), but GPS, findings and the report are lost when the app is closed or the list refreshes; the jobs list and the open tickets' NetSuite messages are kept on the phone since 2026-12-08, so without signal the FSE still sees their tickets, notes and client details (APP_FLOW.md › Without internet) | Decide whether FSEs must work fully without signal |
 | A phone unused for over 60 minutes must sign in again (portal idle rule) | Portal team decides whether mobile sessions may last longer |
 | The web preview cannot sign in to the portal (browser blocks the cookie across sites) | Test on the emulator or a phone |
@@ -185,6 +186,24 @@ Decided: the e-sign runs on the portal's own AWS, with the email of the first de
 - Audit Logs: SEND_SIGN_REQUEST, CLIENT_SIGNED_REPORT.
 
 Verified 2026-12-08: portal `tsc`, all tests (new `tests/scheduler-sign-request.test.mjs`; `/api/sign/[token]` added to the route-guard test's public list with its reason), the database functions on a throwaway local database, and the page states (open, signed, expired, wrong link) at 390 px with email and S3 switched off. Not yet: a real email and S3 save on staging, the signed report PDF on the NetSuite case (a new NetSuite write target, needs the go), and "✓ Signed" on the web Scheduler (not decided).
+
+## The FSE flow follows the FSM process document (2026-12-09)
+
+The requesters' document "Fsm App For Technical" (`fsm.app.process.docx`, shared by the app owner on 2026-12-08) is the FSE flow they want. It has 16 steps on the app's demo screens: ticket preview with Accept, the requirements checklist (job ticket, accounting approval, budget request, backup parts), start, arrival with the service fee, service details (done or pending, parts used, location, activity logs), the service report (diagnostic, action done, recommendation), the client e-sign, and the summary. In the document, NetSuite is the source of the ticket data, budget requests and backup parts are NetSuite Requisitions, and the accounting approval is read from NetSuite. The Scheduler is not mentioned.
+
+- **Direction (app owner, 2026-12-09):** keep this plan (the app talks only to the portal) and follow the document's flow. **Login stays the portal account** (decided).
+- **Words (done in the app, 2026-12-09):** the whole app (FSE, Support, Branch Manager) uses the document's words, filters and badges instead of the web Scheduler's (APP_FLOW.md › Portal mode). The NetSuite messages and Add report stay under the Concern (owner).
+- **What it changes:** in portal mode only a status and its note reach the portal today. The location, service fee, findings and report, parts and budget stay on the phone. Each step needs a place in the portal or in NetSuite, through new portal endpoints.
+- **Ticket list:** the Scheduler's New Ticket copies the NetSuite case's Assigned To as the employee (`JobModal` › `applyCase`), and the app lists Scheduler tickets. A case assigned only in NetSuite, or reassigned there later, does not reach the app. **Answered 2026-12-09: they create tickets in NetSuite only, not in the Scheduler.** So the app's list has to come from the NetSuite cases assigned to the FSE (through the portal), not from Scheduler tickets.
+- **Tokens:** a Scheduler admin adds a person's own NetSuite token in Scheduler › Settings › NetSuite Close Access (NetSuite: Setup › Users/Roles › Access Tokens › New, application "ESprint Portal Integration"). It unlocks Close Case for job ticket editors only. An FSE's Add report needs the shared report token, a hosting setting (`NETSUITE_SCHED_REPORT_TOKEN_ID` / `_SECRET`). New writes need new portal code first. Tokens should use a limited role, never Administrator.
+- **Looked up in NetSuite production on 2026-12-09** (read only, setup pages; the app owner's team has full access):
+  - Accounting Approval: a checkbox on the case (`custevent2`), next to Accounting Status (`custevent_avc_accountingnotes`: Remote only, Remote and Onsite, Hold, Proceed, Machine Installation, Cancel Service, Cancel Ticket) and Accounting Notes (`custevent19`).
+  - The FSE's status: Service Status (`custevent16`, list "FSE Service Status": Scheduled, Ongoing, Pending Service, Service Done, Cancel Service, Reschedule Service, No Update, L1 Done, L2 Done, Proceed for L3). The Scheduler already reads it. The app's Start, Done and Pending could write it (a new NetSuite write target, needs the go).
+  - Diagnostic: Cause Type (`custevent5`: Defective Part, Normal Wear & Tear, Negligence).
+  - Requisitions: the Requisition transaction is in heavy use (about 26,500). How a budget request is told apart from backup parts is not known yet.
+  - "SR2" shows in customer payment memos next to a number ("SR2 3412"), so it looks like the numbered service receipt or report the service fee is paid against. To confirm.
+  - Service fee: no separate record found; those payments are the only trace. To confirm.
+  - No case field holds a visit date; the case has only Assigned To.
 
 ## Decisions still needed
 

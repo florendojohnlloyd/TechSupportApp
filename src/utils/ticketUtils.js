@@ -1,4 +1,4 @@
-import { PORTAL_URL } from './portal';
+import { PORTAL_URL, visitDateOf } from './portal';
 
 export const TICKET_STATUSES = {
   OPEN: 'OPEN',
@@ -14,23 +14,10 @@ export const TICKET_STATUSES = {
   CANCELLED: 'CANCELLED',
 };
 
-// Connected to the portal, tickets are Scheduler jobs: the words and colour coding of the web calendar's legend
-// (red Pending, yellow Ongoing, orange Proceed to Onsite, green Done, gray No update and Cancelled). The text
-// colours are one shade darker than the web's dots so they stay readable on a phone.
-const PORTAL_LABELS = {
-  ASSIGNED_FSE: 'Pending', ONSITE: 'Ongoing', SERVICE_PENDING: 'Proceed to Onsite', CLOSED: 'Done', CANCELLED: 'Cancelled',
-};
-// The Scheduler form's label for a job's status note (JobModal statusNoteLabel), by the job's status.
-export const NOTE_LABEL = { fail: 'Proceed to Onsite note', ongoing: 'Ongoing note', cancel: 'Reason for cancellation' };
-const PORTAL_COLORS = {
-  ASSIGNED_FSE: '#DC2626', ONSITE: '#CA8A04', SERVICE_PENDING: '#EA580C', CLOSED: '#10B981', CANCELLED: '#64748B',
-};
-const PORTAL_BGS = {
-  ASSIGNED_FSE: '#FEE2E2', ONSITE: '#FEF9C3', SERVICE_PENDING: '#FFEDD5', CLOSED: '#D1FAE5', CANCELLED: '#F1F5F9',
-};
+// The label of a job's status note, by its Scheduler status, in the app's words (fail = Pending, ongoing = Onsite).
+export const NOTE_LABEL = { fail: 'Pending reason', ongoing: 'Onsite note', cancel: 'Reason for cancellation' };
 
 export const getStatusLabel = (status) => {
-  if (PORTAL_URL && PORTAL_LABELS[status]) return PORTAL_LABELS[status];
   const labels = {
     OPEN: 'Open',
     PENDING_ACCOUNTING: 'Pending Approval',
@@ -48,7 +35,6 @@ export const getStatusLabel = (status) => {
 };
 
 export const getStatusColor = (status) => {
-  if (PORTAL_URL && PORTAL_COLORS[status]) return PORTAL_COLORS[status];
   const colors = {
     OPEN: '#2563EB',
     PENDING_ACCOUNTING: '#F59E0B',
@@ -66,7 +52,6 @@ export const getStatusColor = (status) => {
 };
 
 export const getStatusBg = (status) => {
-  if (PORTAL_URL && PORTAL_BGS[status]) return PORTAL_BGS[status];
   const bgs = {
     OPEN: '#DBEAFE',
     PENDING_ACCOUNTING: '#FEF3C7',
@@ -86,14 +71,9 @@ export const getStatusBg = (status) => {
 /** Nothing left to do on the ticket. */
 export const isDone = (status) => status === 'CLOSED' || status === 'CANCELLED';
 
-// A ticket's status as the Scheduler shows it. Scheduler statuses with no app status of their own keep the app flow
-// of the one they map to (portal.js), with the Scheduler's word and colour: No update (the FSE has not reported)
-// and Scheduled flow like Pending, so the FSE can still start them; Rescheduled flows like Cancelled.
-const PORTAL_ONLY = {
-  noupdate: { label: 'No update', color: '#64748B', bg: '#F1F5F9' },
-  scheduled: { label: 'Scheduled', color: '#7C3AED', bg: '#EDE9FE' },
-  rescheduled: { label: 'Rescheduled', color: '#0D9488', bg: '#CCFBF1' },
-};
+// Every ticket reads in the app's own words (the FSM process document, 2026-12-09), whatever the Scheduler calls it.
+// Only Rescheduled keeps its word: it flows like Cancelled (portal.js) but was moved to another day, not called off.
+const PORTAL_ONLY = { rescheduled: { label: 'Rescheduled', color: '#0D9488', bg: '#CCFBF1' } };
 // A leave or absence has no job status: it reads On Leave / Absent in the type's colour.
 const ABSENCE = { leave: { label: 'On Leave', color: '#B45309', bg: '#FEF3C7' }, absent: { label: 'Absent', color: '#DC2626', bg: '#FEE2E2' } };
 const absenceOf = (t) => (PORTAL_URL ? ABSENCE[t?.jobType] : undefined);
@@ -102,19 +82,6 @@ export const isAbsence = (t) => !!absenceOf(t);
 export const statusLabelOf = (t) => shownOf(t)?.label || getStatusLabel(t?.status);
 export const statusColorOf = (t) => shownOf(t)?.color || getStatusColor(t?.status);
 export const statusBgOf = (t) => shownOf(t)?.bg || getStatusBg(t?.status);
-
-// The web Scheduler's job type colours (the left edge of each calendar chip).
-export const TYPE_COLORS = {
-  installation: '#4F46E5', onsite: '#2563EB', hotline: '#EA580C', remote: '#0D9488', others: '#475569', leave: '#D97706', absent: '#EF4444',
-};
-export const typeColorOf = (t) => TYPE_COLORS[t?.jobType] || '#94A3B8';
-
-// Home filters in portal mode: All, then the Scheduler's statuses in its legend's order, with counts.
-const STATUS_ORDER = ['Pending', 'Scheduled', 'Ongoing', 'Proceed to Onsite', 'Done', 'No update', 'Cancelled', 'Rescheduled'];
-export const statusFilters = (list) => [
-  { key: 'all', label: `All (${list.length})` },
-  ...STATUS_ORDER.map(l => ({ key: l, label: `${l} (${list.filter(t => statusLabelOf(t) === l).length})` })),
-];
 
 /** The NetSuite case status as the web Scheduler words it: "NetSuite: Onsite Support · Service Done", or "🔒 Closed in NetSuite". Empty when unknown (demo mode). */
 export const nsLabel = (t) => {
@@ -135,6 +102,7 @@ export const daysOf = (t) => {
   const end = /^\d{4}-\d{2}-\d{2}$/.test(last || '') ? last : first;
   const out = [];
   for (const d = new Date(`${first}T00:00:00`); isoDay(d) <= end && out.length < 31; d.setDate(d.getDate() + 1)) out.push(isoDay(d));
+  if (t.nextVisitDate && !out.includes(t.nextVisitDate)) out.push(t.nextVisitDate); // a web Pending's planned visit (#159)
   if (notClosedTag(t)) out.push(isoDay(new Date()));
   return out;
 };
@@ -152,6 +120,7 @@ export const notClosedTag = (t) => {
   const end = last || first;
   if (!PORTAL_URL || !/^\d{4}-\d{2}-\d{2}$/.test(end) || end >= isoDay(new Date())) return '';
   if (!CARRY_OVER.has(t.portalStatus) || isAbsence(t)) return '';
+  if (t.nextVisitDate && isoDay(new Date()) <= t.nextVisitDate) return ''; // waits for its Next visit date (web #159)
   const ns = t.nsStatus;
   if (ns && (ns.closed || NS_DONE.has((ns.serviceStatus || '').trim().toUpperCase()))) return '';
   if (last && last !== first) return 'Past EST end';
@@ -176,7 +145,8 @@ export const dayOf = (t) => {
 
 // Portal mode: how busy a person is on a day, from the Scheduler's jobs (leave and absence included).
 export const dayLoad = (jobs, staffId, iso) => {
-  const theirs = jobs.filter(j => j.date === iso && (j.staff_id === staffId || (j.extra_staff_ids || []).includes(staffId)));
+  // A web Pending's Next visit date (#159) is work that day too, as on the web calendar.
+  const theirs = jobs.filter(j => (j.date === iso || visitDateOf(j) === iso) && (j.staff_id === staffId || (j.extra_staff_ids || []).includes(staffId)));
   if (theirs.some(j => j.type === 'leave')) return { text: 'On leave', free: false, off: true };
   if (theirs.some(j => j.type === 'absent')) return { text: 'Absent', free: false, off: true };
   const open = theirs.filter(j => !['success', 'cancel', 'rescheduled'].includes(j.status)).length;

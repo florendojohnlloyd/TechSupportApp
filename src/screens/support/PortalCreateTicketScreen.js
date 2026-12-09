@@ -6,6 +6,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useTickets } from '../../context/TicketContext';
 import { useAuth } from '../../context/AuthContext';
 import { isoDay, dayLoad, NOTE_LABEL } from '../../utils/ticketUtils';
+import { pendingTextOf } from '../../utils/portal';
 import { useTheme } from '../../context/ThemeContext';
 import { PressableScale, SuccessModal, ConfirmModal } from '../../components/Animated';
 
@@ -28,8 +29,8 @@ const MANAGER_TYPES = [
   { key: 'absent', label: 'Mark Absent', icon: 'close-circle' },
 ];
 const STATUSES = [
-  { key: 'pending', label: 'Pending' }, { key: 'scheduled', label: 'Scheduled' }, { key: 'ongoing', label: 'Ongoing' }, { key: 'success', label: 'Successful' },
-  { key: 'fail', label: 'Proceed to Onsite' }, { key: 'noupdate', label: 'No update' }, { key: 'cancel', label: 'Cancelled' },
+  { key: 'pending', label: 'Assigned to FSE' }, { key: 'scheduled', label: 'Scheduled' }, { key: 'ongoing', label: 'Onsite' }, { key: 'success', label: 'Closed' },
+  { key: 'fail', label: 'Pending' }, { key: 'noupdate', label: 'No update' }, { key: 'cancel', label: 'Cancelled' },
 ];
 const MAX_INSTALL_DAYS = 14; // as the web's job-days rule
 
@@ -56,7 +57,7 @@ export function jobError(f, staffIds) {
     if (daysBetween(f.date, f.end_date) + 1 > MAX_INSTALL_DAYS) return `An installation can cover up to ${MAX_INSTALL_DAYS} days.`;
   }
   if (!absence && NOTE_LABEL[f.status] && !f.status_note.trim()) {
-    if (f.status === 'fail') return 'Please add a note for Proceed to Onsite.';
+    if (f.status === 'fail') return 'Please add the reason for Pending.';
     if (f.status === 'cancel') return 'Please provide a reason for cancellation.';
     return 'Please provide an ongoing note.';
   }
@@ -190,7 +191,9 @@ export default function PortalCreateTicketScreen({ navigation, route }) {
         type: f.type,
         type_other: f.type === 'others' ? f.type_other.trim() : '',
         status: absence ? 'pending' : f.status,
-        status_note: !absence && NOTE_LABEL[f.status] ? f.status_note.trim() : '',
+        // Pending keeps its note, Why pending and Next visit date (web #159): the app has no fields for the last two.
+        status_note: !absence && (NOTE_LABEL[f.status] || f.status === 'pending') ? f.status_note.trim() : '',
+        ...(editing && !absence && f.status === 'pending' ? { pending_reason: editing.pending_reason || null, next_visit_date: editing.next_visit_date || null } : {}),
         ...(absence ? {} : { location: f.location.trim(), machine: f.machine.trim(), serial_no: f.serial_no.trim(), jt_url: f.jt_url }),
       });
       setDone(editing ? 'Saved. The portal Scheduler shows the change now.'
@@ -410,6 +413,9 @@ export default function PortalCreateTicketScreen({ navigation, route }) {
             )}
             {!!NOTE_LABEL[form.status] && (
               <Field styles={styles} colors={colors} label={`${NOTE_LABEL[form.status]} (required)`} value={form.status_note} onChangeText={v => set('status_note', v)} placeholder="Type the note" multiline />
+            )}
+            {form.status === 'pending' && !!pendingTextOf(editing) && (
+              <Text style={styles.found}>{`⏳ Pending on the web: ${pendingTextOf(editing)}\nSaving keeps it; change it on the web.`}</Text>
             )}
           </Section>
         )}

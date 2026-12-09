@@ -71,31 +71,33 @@ With `EXPO_PUBLIC_PORTAL_URL` set, people sign in with their portal account and 
 ```
 Support takes the call ─► Phone Support ticket (assigned to them, from the NetSuite case)
         │
-        ├─ solved on the call ─────────────► Successful
-        └─ needs a visit ─► Proceed to Onsite (note why)
+        ├─ solved on the call ─────────────► Closed
+        └─ needs a visit ─► Pending (note why)
                                    │
-              Branch Manager ──────┴─► Onsite ticket for an FSE + date (same NetSuite #) ─► Pending
+              Branch Manager ──────┴─► Onsite ticket for an FSE + date (same NetSuite #) ─► Assigned to FSE
                                                                                               │
-              FSE: Start ─► Ongoing ─► Done ─► Successful   or   Pending reason ─► Proceed to Onsite
+              FSE: Start ─► Onsite ─► Done ─► Closed   or   Pending reason ─► Pending
 ```
 
 | Who signs in (from the portal) | App screens | Can do |
 |---|---|---|
-| **Job editors** (Service Manager, BSM, Branch, Scheduler admin; programmers, super admins) | Branch Manager | Tickets of their branches; open an Onsite ticket for a call marked Proceed to Onsite; move or reassign a Pending ticket (who is free / busy / on leave shown). A multi-day Installation is moved on the Schedule page |
-| **Hotline Staff (☎) and Service Coordinators** | Support | Every branch's tickets; new Phone / Remote Support ticket from a NetSuite case (assigned to themself); on their own ticket: Solved → Successful, or Needs onsite visit |
+| **Job editors** (Service Manager, BSM, Branch, Scheduler admin; programmers, super admins) | Branch Manager | Tickets of their branches; open an Onsite ticket for a call marked Pending; move or reassign a Pending ticket (who is free / busy / on leave shown). A multi-day Installation is moved on the Schedule page |
+| **Hotline Staff (☎) and Service Coordinators** | Support | Every branch's tickets; new Phone / Remote Support ticket from a NetSuite case (assigned to themself); on their own ticket: Solved → Closed, or Needs onsite visit |
 | **Everyone else with Scheduler access** (Senior / Junior FSE, Trainee, Employee) | FSE | Their own jobs (main employee or companion): Start, Done, Pending with reason |
 | Not on the Scheduler's staff list (matched by name) | Empty My Jobs with "Your name is not on the Scheduler's staff list…" |
 | No Scheduler access (e.g. another department) | **Not let in**: the login screen says "This app is for the Support Scheduler team. Ask your Scheduler admin for access." and the portal session is closed. If an old login token still lets them in, the portal refuses My Jobs: "You don't have access to the Support Scheduler…" |
 
-In portal mode the app shows the Scheduler's own status words and colours:
+In portal mode the app shows its own words and colours, as in the requesters' FSM process document (since 2026-12-09), whatever the Scheduler calls the status:
 
 | Scheduler status | App status (code) | Shown as | App sends back |
 |---|---|---|---|
-| Pending, No update | `ASSIGNED_FSE` | Pending (red) | `pending` |
-| Ongoing | `ONSITE` | Ongoing (yellow) | `ongoing` (on Start) |
-| Proceed to Onsite | `SERVICE_PENDING` | Proceed to Onsite (orange), the note is the reason | `fail` + note |
-| Successful | `CLOSED` | Successful (green) | `success` (on Done / Solved) |
+| Pending (no Why pending), Scheduled, No update | `ASSIGNED_FSE` | Assigned to FSE (sky blue) | `pending` |
+| Ongoing | `ONSITE` | Onsite (orange) | `ongoing` (on Start) |
+| Proceed to Onsite | `SERVICE_PENDING` | Pending (red), the note is the reason | `fail` + note |
+| Pending with Why pending (portal #159) | `SERVICE_PENDING` | Pending (red): the reason, its note and the Next visit date | — (set on the web; the app keeps them) |
+| Successful | `CLOSED` | Closed (green) | `success` (on Done / Solved) |
 | Cancelled | `CANCELLED` | Cancelled (gray) | — |
+| Rescheduled | `CANCELLED` | Rescheduled (teal): moved to another day | — |
 
 **View as** (Branch Manager screens only): Profile › *View as…* shows the app as one of your people see it (Hotline Staff and Service Coordinators get the Support screens, the field roles the FSE screens with their own jobs). View only: nothing can be saved; *Exit* on the dark strip above the tabs, or Profile › *Exit View as*, returns to your own screens. Managers and BSMs are not listed.
 
@@ -109,13 +111,13 @@ Each ticket also shows its **NetSuite case status**, read through the portal lik
 
 **New Ticket (Support):** typing the NetSuite # (2 or more digits) lists the matching cases under it (a spinner with "Searching NetSuite…" shows while NetSuite answers, which can take a few seconds), as the web Scheduler's ticket form does (case #, Service Status, ES branch, client, technician). Tapping one fills the client, location, machine, serial, branch and the type (Phone or Remote Support, when the case status says so). *Find* still looks up one exact number.
 
-**Not closed:** as on the web calendar, a ticket whose day has passed and that is still Pending, Scheduled, Ongoing or No update also shows on Today, tagged in red "Not closed – from Nov 26" ("Past EST end" for a multi-day Installation), until it is closed or done in NetSuite. Proceed to Onsite, leave and absence do not carry over.
+**Not closed:** as on the web calendar, a ticket whose day has passed and that is still open (Assigned to FSE, Onsite, or a Pending set on the web) also shows on Today, until it is closed or done in NetSuite. A web Pending with a Next visit date (portal #159) waits instead: it shows on its own day and on the visit day (also counted as that day's work in the Branch Manager's employee list), and only after the visit day on Today again. Proceed to Onsite, leave and absence do not carry over. Since 2026-12-09 the card has no red "Not closed" tag.
 
-**Field names** are the web Scheduler's job form's: Customer Name, Location / Department, Machine Model, Serial Number, Job Type, Employee, Date, Branch Serviced, and the note named for the status (e.g. "Proceed to Onsite note"). Contact and Phone have no Scheduler field and keep their names.
+**Field names** are the web Scheduler's job form's: Customer Name, Location / Department, Machine Model, Serial Number, Job Type, Employee, Date, Branch Serviced, and the note named for the status (e.g. "Pending reason"). Contact and Phone have no Scheduler field and keep their names.
 
-**Colours and words** follow the web Scheduler's calendar legend: Pending red, Scheduled violet, Ongoing yellow, Proceed to Onsite orange, Done green, No update and Cancelled gray, Rescheduled teal (closed: it moved to another day), 🔒 Closed in NetSuite; each Home card's left edge has the job type's colour (Installation indigo, Onsite blue, Phone Support orange, Remote Support teal, Others slate). The Home filters are All plus those statuses. Leave and absences show as cards too (On Leave amber, Absent red), counted only under All; FSEs don't see their own (the portal's `/my-jobs` leaves them out).
+**Colours and words** are the app's own (the FSM process document, since 2026-12-09; before that the app used the web Scheduler's legend): Assigned to FSE sky blue, Onsite orange, Pending red, Closed green, Cancelled gray, Rescheduled teal (closed: it moved to another day), 🔒 Closed in NetSuite. The Home filters are All, Active, Upcoming and Done, and each card says Next Up, In Progress or Completed. Leave and absences show as cards too (On Leave amber, Absent red), counted only under All; FSEs don't see their own (the portal's `/my-jobs` leaves them out).
 
-**Branch Manager tickets follow the web Scheduler's job ticket** (same API, fields and rules): New Ticket and *Edit ticket* on any ticket (type incl. Others, On Leave, Mark Absent; date and Est. End Date for an Installation; employees; every status with its required note; *Delete ticket*). The ticket also shows the case's NetSuite messages.
+**Branch Manager tickets follow the web Scheduler's job ticket** (same API, fields and rules): New Ticket and *Edit ticket* on any ticket (type incl. Others, On Leave, Mark Absent; date and Est. End Date for an Installation; employees; every status with its required note; *Delete ticket*). A web Pending's Why pending and Next visit date (portal #159) show under the status and are kept on save; the app can't change them. The ticket also shows the case's NetSuite messages.
 
 **NetSuite Messages** (the web ticket's Report panel) show on the FSE job sheet, the FSE ticket screen and the Branch Manager ticket: newest first and in full, older ones three lines each, opened by a tap, tagged Incoming · Customer / Outgoing · *name* / Intake. The portal decides who may read them: job editors any case, a technician only their own tickets' cases (portal #149 on `main`, 2026-12-08). When the portal says no, the card is hidden. A report written from the portal is tagged Outgoing · *name* (via Portal). **✍️ Add report** above the messages (for the people the portal allows, `me.canAddReports`): an internal note on the NetSuite case, never sent to the customer, as the web Report panel; the messages reload after it is added.
 

@@ -56,6 +56,23 @@ export const STATUS_TO_PORTAL = {
   ASSIGNED_FSE: 'pending', ONSITE: 'ongoing', SERVICE_PENDING: 'fail', CLOSED: 'success',
 };
 
+// The web's Pending with "Why pending" and a "Next visit date" (portal #159, 2026-12-09, utils/pending-visit.ts):
+// the job waits for parts, a quotation or another day. Until that date it is not carried over to today; on it, it shows again.
+const PENDING_REASONS = { parts: 'Waiting for parts', quotation: 'For quotation', customer: 'Customer not available', continuation: 'Continuation', others: 'Others' };
+const waitsAsPending = (j) => j?.status === 'pending' && j.type !== 'leave' && j.type !== 'absent';
+/** A Pending job's planned visit day (YYYY-MM-DD), as the web's visitDate(); '' when it has none. */
+export const visitDateOf = (j) => {
+  const v = j?.next_visit_date || '';
+  return waitsAsPending(j) && /^\d{4}-\d{2}-\d{2}$/.test(v) && v > j.date ? v : '';
+};
+/** "Waiting for parts: Fuser ordered · Next visit Dec 15" for a job the web set to Pending with a reason; else ''. */
+export const pendingTextOf = (j) => {
+  if (!waitsAsPending(j) || !j.pending_reason) return '';
+  const visit = visitDateOf(j);
+  const when = visit ? ` · Next visit ${new Date(`${visit}T00:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}` : '';
+  return `${PENDING_REASONS[j.pending_reason] || 'Pending'}${j.status_note ? `: ${j.status_note}` : ''}${when}`;
+};
+
 // The portal's Scheduler roles, worded as the portal shows them.
 const SCHEDULER_ROLES = {
   admin: 'Scheduler Admin', service_manager: 'Service Manager', branch_service_manager: 'Branch Service Manager',
@@ -91,7 +108,9 @@ export const JOB_TYPE_LABELS = JOB_TYPES;
 // A Scheduler job as an app ticket. `owner` is the signed-in FSE for their own jobs (/my-jobs);
 // null for the Support and Branch Manager lists (/team), where each job names its employee.
 export function ticketFromJob(j, owner) {
-  const status = STATUS_FROM_PORTAL[j.status] || 'ASSIGNED_FSE';
+  // A web Pending with a reason waits (parts, quotation…): Pending in the app's words, not Assigned to FSE.
+  const waiting = pendingTextOf(j);
+  const status = waiting ? 'SERVICE_PENDING' : STATUS_FROM_PORTAL[j.status] || 'ASSIGNED_FSE';
   // A leave or absence is a person's day off, shown like the web calendar's "Leave Gerald S." chip.
   const absence = j.type === 'leave' || j.type === 'absent';
   return {
@@ -109,13 +128,14 @@ export function ticketFromJob(j, owner) {
     channel: JOB_TYPES[j.type] || 'Support Scheduler',
     concernType: j.type === 'others' && j.type_other ? j.type_other : (JOB_TYPES[j.type] || j.type),
     // shortcut: the concern lives in the NetSuite case messages, not on the job; show them once the portal serves them
-    concern: j.status_note || '',
+    concern: waiting || j.status_note || '',
     productModel: j.machine || '',
     serialNo: j.serial_no || '',
     status,
     job: j, // the Scheduler job as the portal sent it, for editing it with the web's own job API
     portalStatus: j.status, // the Scheduler's own word, e.g. noupdate (shown as No update)
-    pendingReason: status === 'SERVICE_PENDING' ? j.status_note || '' : undefined,
+    pendingReason: waiting || (status === 'SERVICE_PENDING' ? j.status_note || '' : undefined),
+    nextVisitDate: visitDateOf(j),
     scheduledDate: j.end_date ? `${j.date} to ${j.end_date}` : j.date,
     assignedFSE: owner ? owner.uid : j.staff_id || null,
     assignedFSEName: owner ? owner.name : j.staff_name || '',
