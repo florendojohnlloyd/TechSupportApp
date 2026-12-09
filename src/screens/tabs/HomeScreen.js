@@ -9,15 +9,13 @@ import { AnimatedCard, PressableScale, FadeIn } from '../../components/Animated'
 import { getRoleConfig } from './roleConfig';
 import { PORTAL_URL } from '../../utils/portal';
 
-// Field-service schedule buckets (shared across roles). Portal tickets go by their day (a later
-// day is upcoming); demo tickets have no dates, so they go by status.
-const bucketOf = (t, today) => {
+// Field-service schedule buckets, as on the FSE Home (2026-12-09): Active is being worked on (Onsite, Pending),
+// Upcoming is not started yet (Assigned to FSE), whatever its day; the day strip picks the day.
+const bucketOf = (t) => {
   if (isAbsence(t)) return 'absence'; // a day off: counted only under All
   if (isDone(t.status)) return 'done';
-  const days = daysOf(t);
-  if (days.length) return days[0] > today ? 'upcoming' : 'active';
-  if (['ONSITE', 'SERVICE_PENDING', 'IN_ASSESSMENT', 'ESCALATED', 'ASSIGNED_FSE'].includes(t.status)) return 'active';
-  return 'upcoming'; // PENDING_ACCOUNTING, OPEN
+  if (['ONSITE', 'SERVICE_PENDING', 'IN_ASSESSMENT', 'ESCALATED'].includes(t.status)) return 'active';
+  return 'upcoming'; // ASSIGNED_FSE, PENDING_ACCOUNTING, OPEN
 };
 
 const ROLE_META = {
@@ -58,18 +56,18 @@ export default function HomeScreen({ navigation }) {
 
   const counts = {
     all: dayTickets.length,
-    active: dayTickets.filter(t => bucketOf(t, today) === 'active').length,
-    upcoming: dayTickets.filter(t => bucketOf(t, today) === 'upcoming').length,
-    done: dayTickets.filter(t => bucketOf(t, today) === 'done').length,
+    active: dayTickets.filter(t => bucketOf(t) === 'active').length,
+    upcoming: dayTickets.filter(t => bucketOf(t) === 'upcoming').length,
+    done: dayTickets.filter(t => bucketOf(t) === 'done').length,
   };
-  const filtered = filter === 'all' ? dayTickets : dayTickets.filter(t => bucketOf(t, today) === filter);
+  const filtered = filter === 'all' ? dayTickets : dayTickets.filter(t => bucketOf(t) === filter);
   const title = day === today ? "Today's Schedule" : day === 'all' ? 'All Days' : `Schedule · ${dayLabel(day)}`;
 
   const badgeFor = (t) => {
     // A day off keeps its On Leave / Absent tag.
     if (isAbsence(t)) return { text: statusLabelOf(t), bg: statusBgOf(t), color: statusColorOf(t) };
     const s = t.status;
-    const b = bucketOf(t, today);
+    const b = bucketOf(t);
     if (b === 'done') return { text: 'Done', bg: colors.successBg, color: colors.success };
     if (b === 'active') return { text: 'Active', bg: colors.infoBg, color: colors.info };
     return { text: getStatusLabel(s), bg: colors.surfaceAlt, color: colors.textMuted };
@@ -181,7 +179,7 @@ export default function HomeScreen({ navigation }) {
             <Text style={styles.emptyText}>{day !== 'all' && dayTickets.length === 0 ? `No tickets on ${dayLabel(day)}` : 'No tickets in this view'}</Text>
           </View>
         ) : filtered.map((t, i) => {
-          const bucket = bucketOf(t, today);
+          const bucket = bucketOf(t);
           const badge = badgeFor(t);
           const inProgress = bucket === 'active';
           return (
