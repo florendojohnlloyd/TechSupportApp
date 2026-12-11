@@ -7,7 +7,7 @@ import { useTheme } from '../../context/ThemeContext';
 import { AnimatedCard, PressableScale, FadeIn } from '../../components/Animated';
 import JobDetailSheet from '../../components/JobDetailSheet';
 import { fmtMsgDate } from '../../components/CaseMessages';
-import { dayOf, isDone, isAbsence, statusLabelOf, statusColorOf, statusBgOf } from '../../utils/ticketUtils';
+import { dayOf, fullDateOf, isDone, isAbsence, statusLabelOf, statusColorOf, statusBgOf } from '../../utils/ticketUtils';
 
 const DUTY = {
   on_duty: { label: 'On Duty', color: '#10B981' },
@@ -187,7 +187,7 @@ export default function FSEHomeScreen({ navigation }) {
                         <Text style={[styles.statusBadgeText, { color: badge.color }]}>{badge.text}</Text>
                       </View>
                     </View>
-                    <Text style={styles.jobSub} numberOfLines={1}>{job.concern}</Text>
+                    <Text style={styles.jobSub} numberOfLines={1}>{job.clientConcern || job.concern}</Text>
                     {job.contactPerson ? (
                       <View style={styles.contactRow}>
                         <Ionicons name="person-outline" size={11} color={colors.textMuted} />
@@ -203,7 +203,7 @@ export default function FSEHomeScreen({ navigation }) {
                     <View style={styles.jobFooter}>
                       <Text style={styles.jobNo}>{job.ticketNo}{job.nsStatus?.closed ? ' 🔒' : ''}</Text>
                       {job.scheduledDate ? (
-                        <Text style={styles.estText}>{job.scheduledDate}</Text>
+                        <Text style={styles.estText}>{fullDateOf(job)}</Text>
                       ) : null}
                     </View>
 
@@ -237,7 +237,7 @@ export default function FSEHomeScreen({ navigation }) {
       {/* Job Detail / Accept Ticket bottom sheet */}
       <JobDetailSheet
         visible={!!detailJob}
-        ticket={detailJob}
+        ticket={detailJob && (jobs.find(j => j.id === detailJob.id) || detailJob)} // the live one: details arrive with its messages
         onClose={() => setDetailJob(null)}
         onOpenFull={() => detailJob && openTicket(detailJob.id)}
       />

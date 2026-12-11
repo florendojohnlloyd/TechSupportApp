@@ -5,7 +5,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useAuth } from '../../context/AuthContext';
 import { useTickets } from '../../context/TicketContext';
 import { useTheme } from '../../context/ThemeContext';
-import { getStatusColor, getStatusLabel, isDone, nsLabel, statusColorOf, statusLabelOf } from '../../utils/ticketUtils';
+import { getStatusColor, getStatusLabel, isDone, nsLabel, statusColorOf, statusLabelOf, fullDateOf, NOTE_LABEL } from '../../utils/ticketUtils';
 import { PORTAL_URL } from '../../utils/portal';
 import { AnimatedCard, PressableScale, ConfirmModal } from '../../components/Animated';
 import CloseCaseButton from '../../components/CloseCaseButton';
@@ -92,7 +92,9 @@ export default function TicketDetailScreen({ route, navigation }) {
             <View style={[styles.typeTag, { backgroundColor: colors.primaryLight }]}>
               <Text style={[styles.typeTagText, { color: colors.primary }]}>{ticket.concernType}</Text>
             </View>
-            <Text style={styles.concernText}>{ticket.concern}</Text>
+            <Text style={styles.concernText}>{ticket.clientConcern || ticket.concern}</Text>
+            {/* The client's concern took the Scheduler note's place: the note shows below it */}
+            {!!ticket.clientConcern && !!ticket.concern && <Row styles={styles} label={NOTE_LABEL[ticket.portalStatus] || 'Note'} value={ticket.concern} last />}
           </Card>
         </AnimatedCard>
 
@@ -100,7 +102,7 @@ export default function TicketDetailScreen({ route, navigation }) {
           <AnimatedCard index={3}>
             <Card styles={styles} colors={colors} icon="person-add-outline" title="Assignment">
               <Row styles={styles} label="Employee" value={ticket.assignedFSEName} />
-              <Row styles={styles} label="Date" value={ticket.scheduledDate || 'TBD'} last />
+              <Row styles={styles} label="Date" value={fullDateOf(ticket) || 'TBD'} last />
             </Card>
           </AnimatedCard>
         )}

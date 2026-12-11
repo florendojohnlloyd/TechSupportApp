@@ -9,7 +9,7 @@ import * as Location from 'expo-location';
 import { useAuth } from '../../context/AuthContext';
 import { useTickets } from '../../context/TicketContext';
 import { useTheme } from '../../context/ThemeContext';
-import { getStatusColor, getStatusBg, getStatusLabel, isDone, nsLabel, statusColorOf, statusLabelOf } from '../../utils/ticketUtils';
+import { getStatusColor, getStatusBg, getStatusLabel, isDone, nsLabel, statusColorOf, statusLabelOf, fullDateOf, NOTE_LABEL } from '../../utils/ticketUtils';
 import { AnimatedCard, PressableScale, ConfirmModal, SuccessModal } from '../../components/Animated';
 import CloseCaseButton from '../../components/CloseCaseButton';
 import CaseMessageList, { useCaseMessages } from '../../components/CaseMessages';
@@ -264,7 +264,7 @@ export default function FSETicketDetailScreen({ route, navigation }) {
             <Ionicons name="calendar" size={20} color={colors.primary} />
             <View style={{ flex: 1 }}>
               <Text style={styles.scheduleBannerTitle}>Scheduled Visit</Text>
-              <Text style={styles.scheduleBannerDate}>{ticket.scheduledDate}</Text>
+              <Text style={styles.scheduleBannerDate}>{fullDateOf(ticket)}</Text>
             </View>
           </AnimatedCard>
         )}
@@ -581,7 +581,11 @@ export default function FSETicketDetailScreen({ route, navigation }) {
           <View style={[styles.typeTag, { backgroundColor: colors.successBg }]}>
             <Text style={[styles.typeTagText, { color: ACCENT }]}>{ticket.concernType}</Text>
           </View>
-          <Text style={styles.concernDesc}>{ticket.concern}</Text>
+          <Text style={styles.concernDesc}>{ticket.clientConcern || ticket.concern}</Text>
+          {/* The client's concern took the Scheduler note's place: the note shows below it (a Pending reason has its banner) */}
+          {!!ticket.clientConcern && !!ticket.concern && ticket.concern !== ticket.pendingReason && (
+            <Row styles={styles} label={NOTE_LABEL[ticket.portalStatus] || 'Note'} value={ticket.concern} last />
+          )}
         </Card>
 
         {/* ── NetSuite Messages (the web ticket's Report panel; the portal lets a technician read their own tickets') ── */}

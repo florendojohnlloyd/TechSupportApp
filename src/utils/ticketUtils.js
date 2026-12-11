@@ -127,20 +127,29 @@ export const notClosedTag = (t) => {
   return `Not closed – from ${new Date(`${first}T00:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`;
 };
 
+const isIso = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s || '');
+const monthDay = (iso) => new Date(`${iso}T00:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+/** A multi-day Installation's days, "Nov 25–28" or "Nov 30–Dec 2"; '' for a one-day ticket. */
+const rangeOf = (first, last) => {
+  if (!isIso(last) || last === first) return '';
+  const [a, b] = [monthDay(first), monthDay(last)];
+  return a.slice(0, 3) === b.slice(0, 3) ? `${a}–${b.slice(4)}` : `${a}–${b}`;
+};
+
 /** The day a ticket is scheduled ("Today", "Sep 16"), or its days for a multi-day Installation ("Nov 25–28"). Scheduler jobs have a date but no time. */
 export const dayOf = (t) => {
   const [first, last] = (t.scheduledDate || '').split(' to ');
-  if (/^\d{4}-\d{2}-\d{2}$/.test(first)) {
-    const label = (iso) => new Date(`${iso}T00:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-    if (/^\d{4}-\d{2}-\d{2}$/.test(last || '') && last !== first) {
-      const [a, b] = [label(first), label(last)];
-      return a.slice(0, 3) === b.slice(0, 3) ? `${a}–${b.slice(4)}` : `${a}–${b}`;
-    }
-    return first === isoDay(new Date()) ? 'Today' : label(first);
-  }
+  if (isIso(first)) return rangeOf(first, last) || (first === isoDay(new Date()) ? 'Today' : monthDay(first));
   // Demo dates like "September 16, 2026": the phone's JS engine can't parse them, so read month and day.
   const m = first.match(/^([A-Za-z]{3})[a-z]*\.? (\d{1,2})/);
   return m ? `${m[1]} ${m[2]}` : '—';
+};
+
+/** The ticket's date in full, "Nov 28, 2026" ("Nov 25–28, 2026" for a multi-day Installation). Demo dates stay as written. */
+export const fullDateOf = (t) => {
+  const [first, last] = (t?.scheduledDate || '').split(' to ');
+  if (!isIso(first)) return t?.scheduledDate || '';
+  return `${rangeOf(first, last) || monthDay(first)}, ${(isIso(last) ? last : first).slice(0, 4)}`;
 };
 
 // Portal mode: how busy a person is on a day, from the Scheduler's jobs (leave and absence included).

@@ -5,7 +5,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useAuth } from '../../context/AuthContext';
 import { useTickets } from '../../context/TicketContext';
 import { useTheme } from '../../context/ThemeContext';
-import { getStatusColor, getStatusBg, getStatusLabel, statusColorOf, statusBgOf, statusLabelOf } from '../../utils/ticketUtils';
+import { getStatusColor, getStatusBg, getStatusLabel, statusColorOf, statusBgOf, statusLabelOf, fullDateOf } from '../../utils/ticketUtils';
 import { AnimatedCard, PressableScale } from '../../components/Animated';
 import { getRoleConfig } from './roleConfig';
 
@@ -63,7 +63,7 @@ export default function TicketsScreen({ navigation }) {
           {expanded && (
             <View style={styles.details}>
               <Text style={styles.detailLabel}>Concern</Text>
-              <Text style={styles.concern}>{item.concern}</Text>
+              <Text style={styles.concern}>{item.clientConcern || item.concern}</Text>
               <View style={styles.metaRow}>
                 <View style={styles.metaItem}>
                   <Ionicons name="pricetag-outline" size={13} color={colors.textLight} />
@@ -72,7 +72,7 @@ export default function TicketsScreen({ navigation }) {
                 {item.scheduledDate ? (
                   <View style={styles.metaItem}>
                     <Ionicons name="calendar-outline" size={13} color={colors.textLight} />
-                    <Text style={styles.metaText}>{item.scheduledDate}</Text>
+                    <Text style={styles.metaText}>{fullDateOf(item)}</Text>
                   </View>
                 ) : null}
               </View>

@@ -9,7 +9,7 @@ import DateTimePicker from '@react-native-community/datetimepicker';
 import { useAuth } from '../../context/AuthContext';
 import { useTickets } from '../../context/TicketContext';
 import { useTheme } from '../../context/ThemeContext';
-import { getStatusColor, getStatusLabel, isDone, nsLabel, statusColorOf, statusLabelOf, dayLoad } from '../../utils/ticketUtils';
+import { getStatusColor, getStatusLabel, isDone, nsLabel, statusColorOf, statusLabelOf, dayLoad, fullDateOf, NOTE_LABEL } from '../../utils/ticketUtils';
 import { PORTAL_URL } from '../../utils/portal';
 import { AnimatedCard, PressableScale, ConfirmModal, SuccessModal } from '../../components/Animated';
 import CloseCaseButton from '../../components/CloseCaseButton';
@@ -221,8 +221,10 @@ export default function BMTicketDetailScreen({ route, navigation }) {
             <View style={[styles.typeTag, { backgroundColor: colors.purpleBg }]}>
               <Text style={[styles.typeTagText, { color: colors.manager }]}>{ticket.concernType}</Text>
             </View>
-            <Text style={styles.concernText}>{ticket.concern}</Text>
+            <Text style={styles.concernText}>{ticket.clientConcern || ticket.concern}</Text>
             <View style={{ marginTop: spacing.md }}>
+              {/* The client's concern took the Scheduler note's place: the note shows here */}
+              {!!ticket.clientConcern && !!ticket.concern && <Row styles={styles} label={NOTE_LABEL[ticket.portalStatus] || 'Note'} value={ticket.concern} />}
               <Row styles={styles} label="Machine Model" value={ticket.productModel || 'N/A'} />
               <Row styles={styles} label="Serial Number" value={ticket.serialNo || 'N/A'} last />
             </View>
@@ -251,7 +253,7 @@ export default function BMTicketDetailScreen({ route, navigation }) {
           <AnimatedCard index={3}>
             <Card styles={styles} icon="person-add-outline" title="Assignment" accent={colors.manager}>
               <Row styles={styles} label="Employee" value={ticket.assignedFSEName} />
-              <Row styles={styles} label="Date" value={ticket.scheduledDate || 'TBD'} last />
+              <Row styles={styles} label="Date" value={fullDateOf(ticket) || 'TBD'} last />
             </Card>
           </AnimatedCard>
         )}

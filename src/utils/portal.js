@@ -145,3 +145,44 @@ export function ticketFromJob(j, owner) {
     history: [],
   };
 }
+
+// The Scheduler job has no contact or concern; the NetSuite case's intake message has them (the Viber/hotline
+// template: AE, Date, Company, Location, Contact Person, Contact number, Machine, Concern). Read as the portal's
+// messageField (netsuite-cases.ts): "Label: value", plus the lines after it up to a blank or the next label.
+const LABEL = /^\s*[A-Za-z][A-Za-z #/.()]{0,30}:/;
+const fieldOf = (text, labels) => {
+  const lines = text.split(/\r?\n/);
+  for (let i = 0; i < lines.length; i++) {
+    const m = lines[i].match(/^\s*([A-Za-z][A-Za-z #/.()]{0,30}):\s*(.*)$/);
+    if (!m || !labels.includes(m[1].trim().toUpperCase())) continue;
+    const parts = [m[2]];
+    for (let j = i + 1; j < lines.length && lines[j].trim() && !LABEL.test(lines[j]); j++) parts.push(lines[j]);
+    return parts.join(' ').replace(/^[:\s]+/, '').replace(/\s+/g, ' ').trim();
+  }
+  return '';
+};
+
+/** The intake: the case's oldest message with a "Location:" line (messages come newest first). */
+export const intakeMessageOf = (messages) => [...(messages || [])].reverse().find(m => /Location\s*:/i.test(m.text || ''));
+
+/**
+ * The client's contact and concern from a case's messages: { contactPerson, clientContact, clientConcern }.
+ * A case without the template: the concern is the client's first message, unless it is a filled-in form (an FSE's report).
+ */
+export const intakeOf = (messages) => {
+  const textOf = (m) => (m?.text || '').replace(/[‎‏]/g, ''); // NetSuite leaves direction marks in some text
+  const intake = intakeMessageOf(messages);
+  if (intake) {
+    const text = textOf(intake);
+    return {
+      contactPerson: fieldOf(text, ['CONTACT PERSON']),
+      clientContact: fieldOf(text, ['CONTACT NUMBER', 'CONTACT NO.', 'CONTACT NO', 'CONTACT #']),
+      clientConcern: fieldOf(text, ['CONCERN', 'CONCERNS']),
+    };
+  }
+  const first = textOf([...(messages || [])].reverse().find(m => m.incoming === true));
+  const isForm = (first.match(new RegExp(LABEL.source, 'gm')) || []).length >= 3;
+  const concern = isForm ? '' : first.replace(/\s+/g, ' ').trim();
+  // The whole message stays under NetSuite Messages; the concern is its start.
+  return { contactPerson: '', clientContact: '', clientConcern: concern.length > 300 ? `${concern.slice(0, 299)}…` : concern };
+};

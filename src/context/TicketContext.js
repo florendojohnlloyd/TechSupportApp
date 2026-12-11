@@ -2,7 +2,7 @@ import React, { createContext, useState, useContext, useEffect, useRef } from 'r
 import { Alert, AppState } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAuth } from './AuthContext';
-import { PORTAL_URL, portalFetch, ticketFromJob, STATUS_TO_PORTAL } from '../utils/portal';
+import { PORTAL_URL, portalFetch, ticketFromJob, STATUS_TO_PORTAL, intakeOf } from '../utils/portal';
 
 // Offline (an FSE on site without signal): their last jobs list and the case messages read are kept on the phone, so
 // tickets, notes and client details still open. Per person; removed when they sign out or their session ends.
@@ -12,6 +12,9 @@ const pad = (n) => String(n).padStart(2, '0');
 /** "2026-12-08 14:05" in the phone's time (fmtMsgDate's input). */
 const localStamp = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 const OPEN_STATUSES = ['ASSIGNED_FSE', 'ONSITE', 'SERVICE_PENDING'];
+const caseOf = (t) => (t.jtNo || '').replace(/\D/g, '');
+// The client's contact person, number and concern, read from the case's intake message (the job has none).
+const withIntake = (t, messages) => (messages ? { ...t, ...intakeOf(messages) } : t);
 
 // Parts catalog from NetSuite
 export const PARTS_CATALOG = [
@@ -222,7 +225,6 @@ export const TicketProvider = ({ children }) => {
         list = (jobs || []).map(j => ticketFromJob(j, user));
         setPortalNotice(staffId ? '' : NOT_ON_STAFF);
         AsyncStorage.setItem(jobsKeyOf(user.uid), JSON.stringify({ at: localStamp(), jobs: jobs || [] })).catch(() => {});
-        keepCaseMessages(list).catch(() => {});
       } else {
         // Viewing as someone also loads the manager's own list; an FSE's view keeps only their jobs
         // (main employee or companion), the way /my-jobs picks them.
@@ -238,6 +240,9 @@ export const TicketProvider = ({ children }) => {
       setOfflineSince(null);
       setTickets(list);
       loadCaseStatuses(list);
+      // An FSE's list (theirs, or viewed as them): the case messages give the cards the client's contact and concern.
+      // shortcut: Support and Branch Manager lists (every team ticket) get them only when a ticket is opened
+      if (userRole === 'fse') keepCaseMessages(list).catch(() => {});
     } catch (e) {
       if (e.data?.noAccess) { setTickets([]); setPortalNotice(e.message); return; }
       if (e.offline && userRole === 'fse' && !viewAs && await showKeptList().catch(() => false)) return;
@@ -255,25 +260,31 @@ export const TicketProvider = ({ children }) => {
       const p = pending[j.id];
       return p ? { ...j, status: p.status, status_note: p.status_note || j.status_note } : j;
     });
-    setTickets(prev => (prev.length ? prev : withPending.map(j => ticketFromJob(j, user))));
+    const msgs = await readKeptMessages();
+    setTickets(prev => (prev.length ? prev : withPending.map(j => ticketFromJob(j, user)).map(t => withIntake(t, msgs[caseOf(t)]))));
     setOfflineSince(kept.at);
     return true;
   };
 
-  // The case messages of the open tickets, kept for offline. Only cases not kept yet are read (one NetSuite call
+  // The case messages of the open tickets, kept for offline and read for the client's contact and concern on the
+  // cards. Only cases not kept yet are read (one NetSuite call
   // each); opening a ticket with signal reads its messages again and refreshes the kept copy. Closed tickets' messages leave the phone.
   const readKeptMessages = async () => JSON.parse((await AsyncStorage.getItem(msgsKeyOf(user.uid)).catch(() => null)) || '{}');
   const keepCaseMessages = async (list) => {
     const open = [...new Set(list.filter(t => OPEN_STATUSES.includes(t.status)).map(t => (t.jtNo || '').replace(/\D/g, '')).filter(Boolean))];
     const all = await readKeptMessages();
     const kept = Object.fromEntries(Object.entries(all).filter(([no]) => open.includes(no)));
+    const showIntakes = () => setTickets(prev => prev.map(t => withIntake(t, kept[caseOf(t)])));
+    showIntakes(); // the kept ones at once; the rest after the reads below
     for (const no of open) {
       if (kept[no]) continue;
       try {
         kept[no] = (await portalFetch(`/api/scheduler/netsuite-cases?messages=${no}`)).messages || [];
       } catch { /* NetSuite not set up or not reachable: read when the ticket is opened */ }
     }
-    AsyncStorage.setItem(msgsKeyOf(user.uid), JSON.stringify(kept)).catch(() => {});
+    showIntakes();
+    // Not after a sign-out during the reads: the client details must leave the phone then.
+    if (signedInUid.current === user.uid) AsyncStorage.setItem(msgsKeyOf(user.uid), JSON.stringify(kept)).catch(() => {});
   };
 
   const signedInUid = useRef(null);
@@ -324,11 +335,12 @@ export const TicketProvider = ({ children }) => {
   // The NetSuite case's messages (the web ticket's Report panel): concern, contact, updates. Job editors only.
   // An FSE without internet gets the messages kept on the phone (keepCaseMessages), if any.
   const caseMessages = async (jtNo) => {
-    const keeps = userRole === 'fse' && !viewAs;
+    const keeps = userRole === 'fse';
     try {
       const messages = (await portalFetch(`/api/scheduler/netsuite-cases?messages=${encodeURIComponent(jtNo)}`)).messages || [];
       // A fresh read replaces the kept copy, so the site without signal shows the latest (only open tickets' cases are kept).
       if (keeps) readKeptMessages().then(all => jtNo in all && AsyncStorage.setItem(msgsKeyOf(user.uid), JSON.stringify({ ...all, [jtNo]: messages }))).catch(() => {});
+      setTickets(prev => prev.map(t => (caseOf(t) === jtNo ? withIntake(t, messages) : t)));
       return messages;
     } catch (e) {
       const kept = e.offline && keeps ? (await readKeptMessages())[jtNo] : null;

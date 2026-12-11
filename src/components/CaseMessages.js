@@ -3,7 +3,7 @@ import { View, Text, TextInput, TouchableOpacity, ActivityIndicator, StyleSheet 
 import { useTheme } from '../context/ThemeContext';
 import { useTickets } from '../context/TicketContext';
 import { useAuth } from '../context/AuthContext';
-import { PORTAL_URL } from '../utils/portal';
+import { PORTAL_URL, intakeMessageOf } from '../utils/portal';
 
 // A ticket's NetSuite case messages, as the web ticket's Report panel shows them (JobReportPanel).
 
@@ -135,7 +135,7 @@ function Messages({ messages, note }) {
   if (!messages) return <Text style={[styles.empty, { color: colors.textMuted }]}>Loading messages from NetSuite…</Text>;
   if (!messages.length) return <Text style={[styles.empty, { color: colors.textMuted }]}>This case has no messages yet.</Text>;
 
-  const intakeId = [...messages].reverse().find(m => /Location\s*:/i.test(m.text || ''))?.id;
+  const intakeId = intakeMessageOf(messages)?.id;
   return messages.map((m, i) => {
     const tag = msgTag(m, intakeId);
     const latest = i === 0;

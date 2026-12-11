@@ -127,13 +127,13 @@ Holes found (from the test and the portal's session code). **1–5 fixed in the 
 | Limit | Next step |
 |---|---|
 | GPS, findings and report stay on the phone; the client's e-signature goes to the portal once `feat/scheduler-esign` is live (see Client e-sign) | Portal columns or S3 for the rest, once the managers say what they need |
-| FSEs read their own tickets' case messages on production since portal #149 (`main` 51de1b3b, 2026-12-08, `canReportOnCase`); staging (`sandbox`) does not have it yet, so the card stays hidden there for FSEs | Update `sandbox` from `main`; then test an FSE's own ticket on staging |
+| FSEs read their own tickets' case messages on production since portal #149 (`main` 51de1b3b, 2026-12-08, `canReportOnCase`); staging has it since the 2026-12-11 update (`sandbox` `cc0b306e`, live 08:44) | Test an FSE's own ticket on staging |
 | New jobs appear on pull-to-refresh, not on their own | Push notifications on assignment |
 | Portal #159 (`main` 6c9b4571, 2026-12-09): the app shows a web Pending's Why pending and Next visit date and keeps them on save, but can't set them (its Pending is still `fail`). PR #28's `/my-jobs` (30 days back) and `/team` (14 days) leave out an older ticket that comes back on its visit day, and its PATCH doesn't clear the two fields on another status | In PR #28 (needs the go): also return `pending` jobs whose `next_visit_date` is today or later, clear the fields on another status, and decide whether the app's Pending should send a reason and date |
 | Failed status saves are kept and resent by themselves (app reopened, every minute), but GPS, findings and the report are lost when the app is closed or the list refreshes; the jobs list and the open tickets' NetSuite messages are kept on the phone since 2026-12-08, so without signal the FSE still sees their tickets, notes and client details (APP_FLOW.md › Without internet) | Decide whether FSEs must work fully without signal |
 | A phone unused for over 60 minutes must sign in again (portal idle rule) | Portal team decides whether mobile sessions may last longer |
 | The web preview cannot sign in to the portal (browser blocks the cookie across sites) | Test on the emulator or a phone |
-| Staging (`sandbox`, last updated 2026-11-28) lacks Scheduled, Reschedule and the busy-technician rules | Update `sandbox` from `main` and redeploy on Render |
+| Staging's Scheduler was the 2026-11-28 one (no carry-over, Scheduled, Reschedule, busy-technician rules, #149, #156 or #159). **Pushed 2026-12-11 (owner's go):** `main`'s Scheduler (to #170, from `main` 3dbd6174) and PR #28's current API (`feat/mobile-app-api` 654dfe7a), copied by path into `sandbox` `cc0b306e`, since `sandbox` and `main` split on Nov 6 and a full merge has 212 conflicts. Left out: the Audit Logs page (#131), the forced password change (6bc82ed5) and the e-sign (PR #151). The new columns are added by the code on first use; no migration was run by hand. **Live 08:44** after the owner's Manual Deploy on Render (the push alone did not build): the app's endpoints answer (401 without login) | Check the web Scheduler's carry-over on today, an FSE's own ticket (#149 messages, Add report) and a #159 Pending |
 | Support and Branch Manager screens remain | Used by the demo data only; remove once the pilot confirms the FSE-only app |
 
 ## Decision 2026-11-27: all three roles use the app
@@ -180,7 +180,7 @@ Portal #149 (`main` 51de1b3b) lets technicians read their own tickets' case mess
 
 Decided: the e-sign runs on the portal's own AWS, with the email of the first demo (Lloyd's), and nothing about it on the portal dashboard. Built on portal branch `feat/scheduler-esign` (commit `080570ce`), pull request [#151](https://github.com/abemelwin/esprint-portal/pull/151) stacked on PR #28 (merge #28 first, then retarget #151 to `main`) (it reuses the app's caller check, moved to `modules/scheduler/lib/app-viewer.ts`):
 
-- `POST /api/scheduler/sign-requests` (FSE, own ticket): emails the client through SES from the portal's existing sender (`CHATBOT_EMAIL_FROM`, the one the chatbot codes use; the owner approved it on 2026-12-08) with a link to `/sign/<token>`. The link works once and for 72 hours; a new request ends the older one; a signed ticket or a resend within a minute is refused. Only the token's SHA-256 is stored (`scheduler.sign_requests`, migration 155).
+- `POST /api/scheduler/sign-requests` (FSE, own ticket): emails the client through SES from the portal's existing sender (`CHATBOT_EMAIL_FROM`, the one the chatbot codes use; the owner approved it on 2026-12-08) with a link to `/sign/<token>`. The link works once and for 72 hours; a new request ends the older one; a signed ticket or a resend within a minute is refused. Only the token's SHA-256 is stored (`scheduler.sign_requests`, migration 155; **2026-12-11:** `main` now has its own 155 (Checks), so the file must become 159 before #151 merges, and #151 conflicts with `main` in `app/api/scheduler/jobs/route.ts` and `lib/audit.ts`; PR #28 in `jobs/route.ts`. Both wait for the go).
 - `/sign/<token>`: public page (no login, not on the dashboard, kept out of search engines): the service details, a signature pad, the signer's name, Undo and Confirm. `POST /api/sign/<token>` saves the PNG in S3 (`scheduler/signatures/`).
 - `GET /api/scheduler/sign-requests?job_id=`: the app's 30-second check; returns the signature once signed.
 - Audit Logs: SEND_SIGN_REQUEST, CLIENT_SIGNED_REPORT.
@@ -204,6 +204,12 @@ The requesters' document "Fsm App For Technical" (`fsm.app.process.docx`, shared
   - "SR2" shows in customer payment memos next to a number ("SR2 3412"), so it looks like the numbered service receipt or report the service fee is paid against. To confirm.
   - Service fee: no separate record found; those payments are the only trace. To confirm.
   - No case field holds a visit date; the case has only Assigned To.
+- **Looked up in the NetSuite sandbox on 2026-12-11** (read only: Records Catalog, the case's custom fields, and 2 cases; field names only, no client data kept), for the FSM document's concern, contact person and phone on the FSE's ticket:
+  - The intake message (the case's first message, from the customer) uses the template `AE:`, `Date:`, `Company:`, `Location:`, `Contact Person:`, `Contact number:`, `Machine:`, `Concern:`. Not every case has it: one of the two cases had only free text (the concern) in its first message.
+  - The case's standard **Phone** (`phone`) was filled on both cases; on one it was the intake's Contact number. **Email(s)** held ES Print staff addresses, not the client's. The standard **Contact** (`contact`) was not on the case form. **Subject** (`title`) is the support level (L3, OCULAR), not the concern; **ES Case Issues** (`custevent1`) is a category list (e.g. OCULAR SITE).
+  - The Warranty Registration (`customrecord_wrm_warrantyreg`) has Customer, New Address and Ship To Address, but no contact, phone or concern.
+  - The Scheduler job has no concern, contact or phone field either (`modules/scheduler/types.ts`); only its date is there.
+  - **Decided (owner, 2026-12-11): the app reads them from the intake itself**, with no portal change (`intakeOf` in `src/utils/portal.js`; free text: the client's first message). Seen working on the emulator against staging (viewing as an FSE); not on phones until an OTA. Not yet: the case's **Phone** field (needs the portal to send it), and the Support and Branch Manager lists, which get them only once a ticket is opened.
 
 ## Decisions still needed
 

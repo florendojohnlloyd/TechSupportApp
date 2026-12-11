@@ -4,7 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../context/AuthContext';
 import { useTickets } from '../../context/TicketContext';
 import { useTheme } from '../../context/ThemeContext';
-import { getStatusColor, getStatusLabel, isDone, dayOf, isoDay, daysOf, isAbsence, statusLabelOf, statusColorOf, statusBgOf } from '../../utils/ticketUtils';
+import { getStatusColor, getStatusLabel, isDone, dayOf, fullDateOf, isoDay, daysOf, isAbsence, statusLabelOf, statusColorOf, statusBgOf } from '../../utils/ticketUtils';
 import { AnimatedCard, PressableScale, FadeIn } from '../../components/Animated';
 import { getRoleConfig } from './roleConfig';
 import { PORTAL_URL } from '../../utils/portal';
@@ -199,13 +199,13 @@ export default function HomeScreen({ navigation }) {
                         <Text style={[styles.statusBadgeText, { color: badge.color }]}>{badge.text}</Text>
                       </View>
                     </View>
-                    <Text style={styles.jobSub} numberOfLines={1}>{t.concern}</Text>
+                    <Text style={styles.jobSub} numberOfLines={1}>{t.clientConcern || t.concern}</Text>
                     <View style={styles.jobFooter}>
                       <Text style={styles.jobNo}>{t.ticketNo}{t.nsStatus?.closed ? ' 🔒' : ''}</Text>
                       {t.assignedFSEName ? (
                         <Text style={styles.estText}>{t.assignedFSEName}</Text>
                       ) : t.scheduledDate ? (
-                        <Text style={styles.estText}>{t.scheduledDate}</Text>
+                        <Text style={styles.estText}>{fullDateOf(t)}</Text>
                       ) : null}
                     </View>
                     <PressableScale style={styles.openBtn} onPress={() => openTicket(t.id)}>

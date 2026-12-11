@@ -10,7 +10,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
 import { useTickets } from '../context/TicketContext';
-import { getStatusLabel, statusLabelOf, NOTE_LABEL } from '../utils/ticketUtils';
+import { getStatusLabel, statusLabelOf, NOTE_LABEL, fullDateOf } from '../utils/ticketUtils';
 import BlurBottomSheet from './BlurBottomSheet';
 import { PressableScale } from './Animated';
 import CaseMessageList, { useCaseMessages } from './CaseMessages';
@@ -300,7 +300,9 @@ export default function JobDetailSheet({ visible, ticket, onClose, onOpenFull })
         <View style={[styles.card, { backgroundColor: cardBg, borderColor: border }]}>
           <Text style={[styles.cardTitle, { color: blueTxt }]}>CONCERN</Text>
           <InfoRow label="Job Type" value={ticket.concernType || 'N/A'}  textMain={textMain} textMuted={textMuted} />
-          <InfoRow label={NOTE_LABEL[ticket.portalStatus] || 'Note'} value={ticket.concern || 'N/A'} textMain={textMain} textMuted={textMuted} />
+          {/* Details: the client's concern from the case intake (a demo ticket's own); the Scheduler's note, when there is one */}
+          <InfoRow label="Details" value={ticket.clientConcern || (ticket.job ? '' : ticket.concern) || 'N/A'} textMain={textMain} textMuted={textMuted} />
+          {!!ticket.job && !!ticket.concern && <InfoRow label={NOTE_LABEL[ticket.portalStatus] || 'Note'} value={ticket.concern} textMain={textMain} textMuted={textMuted} />}
           <InfoRow label="Machine Model" value={ticket.productModel || 'N/A'} textMain={textMain} textMuted={textMuted} />
           <InfoRow label="Serial Number" value={ticket.serialNo || 'N/A'}     textMain={textMain} textMuted={textMuted} last />
         </View>
@@ -315,7 +317,7 @@ export default function JobDetailSheet({ visible, ticket, onClose, onOpenFull })
         {ticket.scheduledDate && (
           <View style={[styles.scheduleBanner, { backgroundColor: blueBg, borderColor: 'rgba(59,130,246,0.35)' }]}>
             <Ionicons name="calendar" size={18} color={blue} />
-            <Text style={[styles.scheduleText, { color: blueTxt }]}>Scheduled: {ticket.scheduledDate}</Text>
+            <Text style={[styles.scheduleText, { color: blueTxt }]}>Scheduled: {fullDateOf(ticket)}</Text>
           </View>
         )}
 
