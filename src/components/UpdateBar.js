@@ -1,14 +1,25 @@
-import React from 'react';
+import React, { useSyncExternalStore } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Updates from 'expo-updates';
+
+// Followed from app start, not with useUpdates(): that hook starts from the state at app start (this
+// app is built without live bindings, see metro.config.js), so it missed a download that finished
+// before the bar was first drawn, which is the usual case (seen on the emulator 2026-12-11).
+let pending = !!Updates.latestContext?.isUpdatePending;
+const notifyAll = new Set();
+Updates.addUpdatesStateChangeListener(({ context }) => {
+  pending = !!context?.isUpdatePending;
+  notifyAll.forEach(notify => notify());
+});
+const subscribe = (notify) => { notifyAll.add(notify); return () => notifyAll.delete(notify); };
 
 /**
  * A newer version of the app was downloaded (the app fetches it in the background when opened): a tap
  * restarts into it, instead of waiting for the next opening. Same look as the "View as" bar.
  */
 export default function UpdateBar() {
-  const { isUpdatePending } = Updates.useUpdates();
+  const isUpdatePending = useSyncExternalStore(subscribe, () => pending);
   if (!isUpdatePending) return null;
   return (
     <View style={styles.wrap}>

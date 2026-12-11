@@ -85,7 +85,7 @@ Needs `JAVA_HOME` = JDK 17 and `ANDROID_HOME` = the Android SDK (as in section 2
 
 ### Auto-update (EAS Update)
 
-Phones with the test APK get code changes by themselves: the app checks on opening, downloads in the background, and shows the change the next time it is opened. Once a download is done, a **New update ready · Restart** strip shows (above the tabs, and on the login screen) so testers can switch at once; Profile › About shows the update's publish time ("1.1.0 · update Dec 11, 1:08 PM"), to match with the one published. Phones show the strip from the update after the one that brought it (or right away with an APK from 2026-12-11 on). Expo project: `@muckfaru/techsupportapp` (expo.dev), channel `main`.
+Phones with the test APK get code changes by themselves: the app checks on opening, downloads in the background, and shows the change the next time it is opened. Once a download is done, a **New update ready · Restart** strip shows (above the tabs, and on the login screen) so testers can switch at once; Profile › About shows the update's publish time ("1.1.0 · update Dec 11, 1:08 PM"), to match with the one published. Phones show the strip from the update after the one that brought it (or right away with an APK built after the strip fix of 2026-12-11). Expo project: `@muckfaru/techsupportapp` (expo.dev), channel `main`.
 
 ```
 npx eas-cli@latest whoami        # must be muckfaru (log in: npx eas-cli@latest login --device)
