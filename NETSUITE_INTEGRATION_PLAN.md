@@ -209,7 +209,7 @@ The requesters' document "Fsm App For Technical" (`fsm.app.process.docx`, shared
   - The case's standard **Phone** (`phone`) was filled on both cases; on one it was the intake's Contact number. **Email(s)** held ES Print staff addresses, not the client's. The standard **Contact** (`contact`) was not on the case form. **Subject** (`title`) is the support level (L3, OCULAR), not the concern; **ES Case Issues** (`custevent1`) is a category list (e.g. OCULAR SITE).
   - The Warranty Registration (`customrecord_wrm_warrantyreg`) has Customer, New Address and Ship To Address, but no contact, phone or concern.
   - The Scheduler job has no concern, contact or phone field either (`modules/scheduler/types.ts`); only its date is there.
-  - **Decided (owner, 2026-12-11): the app reads them from the intake itself**, with no portal change (`intakeOf` in `src/utils/portal.js`; free text: the client's first message). Seen working on the emulator against staging (viewing as an FSE); not on phones until an OTA. Not yet: the case's **Phone** field (needs the portal to send it), and the Support and Branch Manager lists, which get them only once a ticket is opened.
+  - **Decided (owner, 2026-12-11): the app reads them from the intake itself**, with no portal change (`intakeOf` in `src/utils/portal.js`; free text: the client's first message). Seen working on the emulator against staging (viewing as an FSE); sent to phones by OTA `2fd918bb` (2026-12-11). Not yet: the case's **Phone** field (needs the portal to send it), and the Support and Branch Manager lists, which get them only once a ticket is opened.
 
 ## Decisions still needed
 
