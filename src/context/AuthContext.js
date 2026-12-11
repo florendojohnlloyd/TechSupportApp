@@ -111,24 +111,24 @@ export const AuthProvider = ({ children }) => {
       // Managers, Hotline Staff and Service Coordinators are Support, everyone else works in the field.
       try {
         const { user: pu } = await portalFetch('/api/auth/login', { method: 'POST', body: { email, password } });
-        if (!hasSchedulerAccess(pu)) {
-          // Other departments' accounts: don't leave a portal session on the phone.
-          portalFetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
-          return { success: false, message: 'This app is for the Support Scheduler team. Ask your Scheduler admin for access.' };
-        }
-        let me = null;
+        // /team checks Scheduler access as the web does. The login answer's access is the login token's only:
+        // Scheduler access approved for an account that already had a portal login is not in it.
+        let me = null, denied = '';
         try {
           ({ me } = await portalFetch('/api/scheduler/team'));
         } catch (e) {
-          if (e.data?.noAccess) {
-            portalFetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
-            return { success: false, message: e.message };
-          }
           if (e.sessionEnded) throw e;
-          // A portal without /team yet (older deploy): the field view, as before.
+          if (e.data?.noAccess) denied = e.message;
+          // A portal without /team yet (older deploy): the login token decides; the field view, as before.
+          else if (!hasSchedulerAccess(pu)) denied = 'This app is for the Support Scheduler team. Ask your Scheduler admin for access.';
+        }
+        if (denied) {
+          // Other departments' accounts: don't leave a portal session on the phone.
+          portalFetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
+          return { success: false, message: denied };
         }
         const uid = pu?.email || email;
-        startSession({ uid, email: uid, name: pu?.fullName || uid }, roleLabelOf(pu), me);
+        startSession({ uid, email: uid, name: pu?.fullName || uid }, roleLabelOf(pu, me?.role), me);
         return { success: true };
       } catch (e) {
         if (e.data?.newPasswordRequired) {

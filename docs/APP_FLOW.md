@@ -85,7 +85,7 @@ Support takes the call ─► Phone Support ticket (assigned to them, from the N
 | **Hotline Staff (☎) and Service Coordinators** | Support | Every branch's tickets; new Phone / Remote Support ticket from a NetSuite case (assigned to themself); on their own ticket: Solved → Closed, or Needs onsite visit |
 | **Everyone else with Scheduler access** (Senior / Junior FSE, Trainee, Employee) | FSE | Their own jobs (main employee or companion): Start, Done, Pending with reason |
 | Not on the Scheduler's staff list (matched by name) | Empty My Jobs with "Your name is not on the Scheduler's staff list…" |
-| No Scheduler access (e.g. another department) | **Not let in**: the login screen says "This app is for the Support Scheduler team. Ask your Scheduler admin for access." and the portal session is closed. If an old login token still lets them in, the portal refuses My Jobs: "You don't have access to the Support Scheduler…" |
+| No Scheduler access (e.g. another department) | **Not let in**: right after the login the portal's own check (`/api/scheduler/team`, the same as the web's, so access approved in the portal counts) refuses, the login screen says "You don't have access to the Support Scheduler. Ask your Scheduler admin to add you." and the portal session is closed. On a portal without `/team` the login token decides: "This app is for the Support Scheduler team. Ask your Scheduler admin for access." |
 
 In portal mode the app shows its own words and colours, as in the requesters' FSM process document (since 2026-12-09), whatever the Scheduler calls the status:
 

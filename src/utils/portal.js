@@ -82,16 +82,17 @@ const SCHEDULER_ROLES = {
 };
 
 // The app is for the Support Scheduler team: people with Scheduler access, plus programmers and
-// super admins, who can open every portal module. Read from the login answer; the portal still
-// checks access on every call.
+// super admins, who can open every portal module. Only for a portal without /api/scheduler/team: the
+// login answer lists the login token's access, which misses Scheduler access approved for an account
+// that already had a portal login (that is kept in the portal's database only).
 export function hasSchedulerAccess(portalUser) {
   return portalUser?.portalRole === 'super_admin' || portalUser?.portalRole === 'programmer'
     || (portalUser?.access || []).some(a => a.module === 'scheduler');
 }
 
-// What the person is, from the portal's login answer: their Scheduler role, else their portal role.
-export function roleLabelOf(portalUser) {
-  const role = (portalUser?.access || []).find(a => a.module === 'scheduler')?.role;
+// What the person is: their Scheduler role (/team's me.role, else the login answer's), else their portal role.
+export function roleLabelOf(portalUser, schedulerRole) {
+  const role = schedulerRole || (portalUser?.access || []).find(a => a.module === 'scheduler')?.role;
   if (role) return SCHEDULER_ROLES[role] || role;
   if (portalUser?.portalRole === 'super_admin') return 'Super Admin';
   if (portalUser?.portalRole === 'programmer') return 'Programmer';
