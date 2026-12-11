@@ -9,6 +9,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { ViewAsBar } from '../components/ViewAs';
+import UpdateBar from '../components/UpdateBar';
 
 import LoginScreen from '../screens/auth/LoginScreen';
 
@@ -87,7 +88,7 @@ const TAB_ICONS = {
   Profile: ['person', 'person-outline'],
 };
 
-// ── Bottom tab bar (like Instagram or TikTok), with the "View as" strip above it ──
+// ── Bottom tab bar (like Instagram or TikTok), with the "New update ready" and "View as" strips above it ──
 function RoleTabs() {
   const { userRole } = useAuth();
   const { colors } = useTheme();
@@ -99,6 +100,7 @@ function RoleTabs() {
     <Tab.Navigator
       tabBar={(props) => (
         <View style={{ backgroundColor: barBg }}>
+          <UpdateBar />
           <ViewAsBar />
           <BottomTabBar {...props} />
         </View>

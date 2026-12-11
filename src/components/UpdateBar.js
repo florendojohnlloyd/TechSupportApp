@@ -1,0 +1,36 @@
+import React from 'react';
+import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import * as Updates from 'expo-updates';
+
+/**
+ * A newer version of the app was downloaded (the app fetches it in the background when opened): a tap
+ * restarts into it, instead of waiting for the next opening. Same look as the "View as" bar.
+ */
+export default function UpdateBar() {
+  const { isUpdatePending } = Updates.useUpdates();
+  if (!isUpdatePending) return null;
+  return (
+    <View style={styles.wrap}>
+      <TouchableOpacity
+        style={styles.bar}
+        onPress={() => Updates.reloadAsync().catch(() => {})}
+        activeOpacity={0.8}
+        accessibilityRole="button"
+        accessibilityLabel="New update ready. Restart the app to use it."
+      >
+        <Ionicons name="cloud-download-outline" size={16} color="#fff" />
+        <Text style={styles.text} numberOfLines={1}>New update ready</Text>
+        <View style={styles.btn}><Text style={styles.btnText}>Restart</Text></View>
+      </TouchableOpacity>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  wrap: { paddingHorizontal: 16, paddingTop: 8, alignItems: 'center' },
+  bar: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#111827', borderRadius: 999, paddingLeft: 14, paddingRight: 6, paddingVertical: 6, maxWidth: '100%', elevation: 6 },
+  text: { color: '#fff', fontSize: 13, fontWeight: '600', flexShrink: 1 },
+  btn: { backgroundColor: '#16A34A', borderRadius: 999, paddingHorizontal: 14, paddingVertical: 6 },
+  btnText: { color: '#fff', fontSize: 13, fontWeight: '700' },
+});

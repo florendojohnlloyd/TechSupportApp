@@ -8,6 +8,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../context/AuthContext';
 import { PressableScale } from '../../components/Animated';
+import UpdateBar from '../../components/UpdateBar';
 import { PORTAL_URL } from '../../utils/portal';
 
 const { width: W } = Dimensions.get('window');
@@ -217,6 +218,8 @@ export default function LoginScreen() {
               <Text style={styles.helpSub}>Contact Technical Support</Text>
             </View>
           </View>
+
+          <UpdateBar />
 
         </ScrollView>
       </KeyboardAvoidingView>

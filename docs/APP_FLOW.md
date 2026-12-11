@@ -101,6 +101,8 @@ In portal mode the app shows its own words and colours, as in the requesters' FS
 
 **View as** (Branch Manager screens only): Profile › *View as…* shows the app as one of your people see it (Hotline Staff and Service Coordinators get the Support screens, the field roles the FSE screens with their own jobs). View only: nothing can be saved; *Exit* on the dark strip above the tabs, or Profile › *Exit View as*, returns to your own screens. Managers and BSMs are not listed.
 
+**New update ready** (every role): when the app has downloaded a newer version in the background, a dark strip says so above the tabs (and under *Need Help?* on the login screen); *Restart* opens the new version at once. Without a tap, it opens the next time the app is opened. Profile › *About* shows which version runs ("1.1.0 · update Dec 11, 1:08 PM").
+
 The Support and Branch Manager home has a **day strip** (All, past days, Today): tap a day to see that day's clients; it opens on Today. A multi-day Installation counts on each day it covers.
 
 The FSE's **Routes** lists their open jobs, earliest day first; the arrow on a stop opens Google Maps with directions from where the phone is (no map inside the app). **Notifications** is hidden in portal mode: the portal does not send notifications yet, so it would always be empty. While signing in takes over 5 seconds, the login screen says the server may be waking up.
