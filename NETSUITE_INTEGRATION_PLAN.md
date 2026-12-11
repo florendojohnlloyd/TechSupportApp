@@ -187,7 +187,7 @@ Decided: the e-sign runs on the portal's own AWS, with the email of the first de
 
 Verified 2026-12-08: portal `tsc`, all tests (new `tests/scheduler-sign-request.test.mjs`; `/api/sign/[token]` added to the route-guard test's public list with its reason), the database functions on a throwaway local database, and the page states (open, signed, expired, wrong link) at 390 px with email and S3 switched off. Not yet: a real email and S3 save on staging, the signed report PDF on the NetSuite case (a new NetSuite write target, needs the go), and "✓ Signed" on the web Scheduler (not decided).
 
-**2026-12-11, tested on a phone against staging:** #151 is not on staging, so *Send Email* got a bare 404 and the app showed "Portal error 404". The app now says "Client e-sign by email isn't on this server yet" for a 404 without a portal message (the e-sign's own "Job not found" 404 still shows as it is). Putting #151 on staging (a Render build, its migration on the staging database, and the email sender and S3 settings there) waits for the owner's go.
+**2026-12-11, tested on a phone against staging:** #151 is not on staging, so *Send Email* got a bare 404 and the app showed "Portal error 404". The app now says "Client e-sign by email isn't on this server yet" for a 404 without a portal message (the e-sign's own "Job not found" 404 still shows as it is); sent to phones by OTA `76e9e2dc` (2026-12-11). Putting #151 on staging (a Render build, its migration on the staging database, and the email sender and S3 settings there) waits for the owner's go.
 
 ## The FSE flow follows the FSM process document (2026-12-09)
 
