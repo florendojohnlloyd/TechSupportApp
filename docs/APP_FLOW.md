@@ -36,7 +36,7 @@ Support can also close any open ticket as solved by phone or remote.
 2. **Start Onsite:** the ticket becomes **Onsite**.
 3. **Mark as Ongoing:** on the way, with GPS.
 4. **On Arrival:** GPS, and the service fee (fee, no fee, or warranty).
-5. **Done:** GPS and service findings; the ticket is **Closed** and the service summary opens (report PDF, print or share, client e-signature by email: with a portal, the portal emails the client a one-time link to its `/sign` page, valid 72 hours, and the summary shows the signature once the client signs; on a portal without the e-sign yet, such as staging, *Send Email* says "Client e-sign by email isn't on this server yet").
+5. **Done:** GPS and the service findings (*Diagnostic Done*, *Action*, *Recommendation*); the ticket is **Closed** and the service summary opens (report PDF, print or share, client e-signature by email: with a portal, the portal emails the client a one-time link to its `/sign` page, valid 72 hours, and the summary shows the signature once the client signs; on a portal without the e-sign, *Send Email* says "Client e-sign by email isn't on this server yet").
 6. Or **Pending:** a reason is required; the ticket becomes **Pending**.
 
 Parts and budget requests can be made while the job is Onsite or Pending.

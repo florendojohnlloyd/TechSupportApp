@@ -170,7 +170,7 @@ export default function FSETicketDetailScreen({ route, navigation }) {
   // Step 2: findings modal confirmed → close ticket, open summary
   const handleFindingsConfirm = ({ diagnosticDone, serviceFindings, recommendation }) => {
     setShowFindings(false);
-    update('CLOSED', `Service completed. Findings: ${serviceFindings}`, {
+    update('CLOSED', `Service completed. Action: ${serviceFindings}`, {
       closedBy: user.name,
       diagnosticDone,
       serviceFindings,

@@ -132,7 +132,8 @@ export const AuthProvider = ({ children }) => {
         return { success: true };
       } catch (e) {
         if (e.data?.newPasswordRequired) {
-          return { success: false, message: `First sign-in: set your own password on the portal website (${PORTAL_URL}/login), then sign in here.` };
+          // A first sign-in or an admin password reset (portal #198) both answer this.
+          return { success: false, message: `Set your own password on the portal website first (${PORTAL_URL}/login), then sign in here.` };
         }
         return { success: false, message: e.message };
       }

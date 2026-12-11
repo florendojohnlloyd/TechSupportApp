@@ -125,7 +125,7 @@ function PrintPreviewModal({ visible, ticket, sigUri, onClose }) {
       ? new Date(ticket.closedAt).toLocaleString('en-PH', { year:'numeric', month:'long', day:'numeric', hour:'2-digit', minute:'2-digit' }) : '—';
     const diagRow = ticket.diagnosticDone
       ? `<tr><td>Diagnostic Done</td><td>${ticket.diagnosticDone}</td></tr>` : '';
-    const findingsRow = `<tr><td>Findings</td><td>${ticket.serviceFindings || 'No findings recorded.'}</td></tr>`;
+    const findingsRow = `<tr><td>Action</td><td>${ticket.serviceFindings || 'No action recorded.'}</td></tr>`;
     const recRow = ticket.recommendation
       ? `<tr><td>Recommendation</td><td>${ticket.recommendation}</td></tr>` : '';
 
@@ -308,7 +308,7 @@ ${sigHtml}
             <View style={pStyles.infoCard}>
               <Text style={pStyles.sectionTitle}>SERVICE FINDINGS</Text>
               {ticket.diagnosticDone ? <PRow label="Diagnostic" value={ticket.diagnosticDone} /> : null}
-              <PRow label="Findings" value={ticket.serviceFindings || '—'} multiline />
+              <PRow label="Action" value={ticket.serviceFindings || '—'} multiline />
               {ticket.recommendation
                 ? <PRow label="Recommendation" value={ticket.recommendation} multiline last />
                 : null}
@@ -672,8 +672,8 @@ export default function ServiceSummarySheet({ visible, ticket, onClose }) {
                     </View>
                   </View>
                 ) : null}
-                <Text style={[styles.findingsLabel, { color: textMuted }]}>Findings</Text>
-                <Text style={[styles.findingsText, { color: textMain }]}>{ticket.serviceFindings || 'No findings recorded.'}</Text>
+                <Text style={[styles.findingsLabel, { color: textMuted }]}>Action</Text>
+                <Text style={[styles.findingsText, { color: textMain }]}>{ticket.serviceFindings || 'No action recorded.'}</Text>
                 {!!ticket.recommendation && (
                   <>
                     <Text style={[styles.findingsLabel, { color: amber, marginTop: 10 }]}>Recommendation</Text>

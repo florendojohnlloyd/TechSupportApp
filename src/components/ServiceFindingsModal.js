@@ -2,7 +2,7 @@
  * ServiceFindingsModal — Fill-up form shown before Mark as Done.
  * Fields:
  *   • Diagnostic Done     — text input (required)
- *   • Service Findings    — multiline text (required)
+ *   • Action              — multiline text (required), kept as serviceFindings
  *   • Recommendation      — multiline text (optional)
  *
  * On submit, calls onConfirm({ diagnosticDone, serviceFindings, recommendation })
@@ -43,7 +43,7 @@ export default function ServiceFindingsModal({ visible, onConfirm, onCancel }) {
   const handleConfirm = () => {
     let valid = true;
     if (!diagnosticDone.trim()) { setDiagError('Diagnostic Done is required.'); valid = false; }
-    if (!serviceFindings.trim()) { setFindingsError('Service Findings is required.'); valid = false; }
+    if (!serviceFindings.trim()) { setFindingsError('Action is required.'); valid = false; }
     if (!valid) return;
 
     const data = {
@@ -95,13 +95,13 @@ export default function ServiceFindingsModal({ visible, onConfirm, onCancel }) {
               isDark={isDark}
             />
 
-            {/* ── 2. Service Findings (required) ── */}
+            {/* ── 2. Action (required) ── */}
             <Field
-              icon="search-outline" iconColor={blue}
-              label="Service Findings" required
+              icon="construct-outline" iconColor={blue}
+              label="Action" required
               value={serviceFindings}
               onChangeText={v => { setServiceFindings(v); setFindingsError(''); }}
-              placeholder="Describe what was found and what was done..."
+              placeholder="Describe what was done..."
               error={findingsError}
               inputBg={inputBg} border={border} textMain={textMain} textMuted={textMuted}
               borderActive="rgba(59,130,246,0.45)"
