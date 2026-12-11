@@ -608,7 +608,13 @@ export default function ServiceSummarySheet({ visible, ticket, onClose }) {
         throw new Error(data.error || 'Failed to send email.');
       }
     } catch (err) {
-      Alert.alert('Send Failed', err.message || 'Could not send the signing email. Please check your connection.', [{ text: 'OK' }]);
+      // A portal without the e-sign (portal PR #151, not on staging yet) answers a bare 404; the e-sign's
+      // own 404 ("Job not found…") carries an error message and is shown as it is.
+      if (err.status === 404 && !err.data?.error) {
+        Alert.alert('Not available yet', "Client e-sign by email isn't on this server yet. The ticket is already closed; only the client's signature is missing.", [{ text: 'OK' }]);
+      } else {
+        Alert.alert('Send Failed', err.message || 'Could not send the signing email. Please check your connection.', [{ text: 'OK' }]);
+      }
     } finally {
       setSendingEmail(false);
     }
