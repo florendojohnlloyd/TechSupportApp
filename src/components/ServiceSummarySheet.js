@@ -574,7 +574,9 @@ export default function ServiceSummarySheet({ visible, ticket, onClose }) {
               details: {
                 machine: ticket.productModel,
                 serial_no: ticket.serialNo,
+                diagnostic: ticket.diagnosticDone,
                 action_done: ticket.serviceFindings,
+                recommendation: ticket.recommendation,
                 parts_used: allUsed.map(p => (p.qty ? `${p.name} × ${p.qty}` : p.name)).join(', '),
                 service_fee: feeDisplay,
                 technician: ticket.closedBy,
