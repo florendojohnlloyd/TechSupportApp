@@ -1,28 +1,27 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo, useRef } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert, Image } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../context/AuthContext';
 import { useTickets } from '../../context/TicketContext';
 import { useTheme } from '../../context/ThemeContext';
-import { getStatusColor, getStatusLabel } from '../../utils/ticketUtils';
-import { AnimatedCard, PressableScale, FadeIn, HamburgerIcon } from '../../components/Animated';
+import { getStatusColor, getStatusLabel, isDone, dayOf, fullDateOf, isoDay, daysOf, isAbsence, statusLabelOf, statusColorOf, statusBgOf } from '../../utils/ticketUtils';
+import { AnimatedCard, PressableScale, FadeIn } from '../../components/Animated';
 import { getRoleConfig } from './roleConfig';
+import { PORTAL_URL } from '../../utils/portal';
 
-// Field-service schedule buckets (shared across roles)
-const bucketOf = (s) => {
-  if (s === 'CLOSED') return 'done';
-  if (['ONSITE', 'SERVICE_PENDING', 'IN_ASSESSMENT', 'ESCALATED', 'ASSIGNED_FSE'].includes(s)) return 'active';
-  return 'upcoming'; // PENDING_ACCOUNTING, OPEN
-};
-const timeOf = (t) => {
-  const d = t.createdAt instanceof Date ? t.createdAt : new Date(t.createdAt);
-  return d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+// Field-service schedule buckets, as on the FSE Home (2026-12-09): Active is being worked on (Onsite, Pending),
+// Upcoming is not started yet (Assigned to FSE), whatever its day; the day strip picks the day.
+const bucketOf = (t) => {
+  if (isAbsence(t)) return 'absence'; // a day off: counted only under All
+  if (isDone(t.status)) return 'done';
+  if (['ONSITE', 'SERVICE_PENDING', 'IN_ASSESSMENT', 'ESCALATED'].includes(t.status)) return 'active';
+  return 'upcoming'; // ASSIGNED_FSE, PENDING_ACCOUNTING, OPEN
 };
 
 const ROLE_META = {
-  support: { role: 'Support Desk • Help Center', tag: 'SUPPORT' },
-  branch_manager: { role: 'Branch Manager • Operations', tag: 'MANAGER' },
-  fse: { role: 'Senior Field Tech • Dallas Zone B', tag: 'FIELD SERVICE' },
+  support: { role: 'Support Desk', tag: 'SUPPORT' },
+  branch_manager: { role: 'Branch Manager', tag: 'MANAGER' },
+  fse: { role: 'Field Service Engineer', tag: 'FIELD SERVICE' },
 };
 
 export default function HomeScreen({ navigation }) {
@@ -34,19 +33,41 @@ export default function HomeScreen({ navigation }) {
   const styles = React.useMemo(() => makeStyles(colors, spacing, radius, shadow, cfg.accent), [colors, cfg.accent]);
 
   const [filter, setFilter] = useState('all');
+  const [pickedDay, setPickedDay] = useState(null);
+  const stripRef = useRef(null);
 
   const myTickets = cfg.scope === 'mine' ? getTicketsByFSE(user?.uid) : tickets;
 
-  const counts = {
-    all: myTickets.length,
-    active: myTickets.filter(t => bucketOf(t.status) === 'active').length,
-    upcoming: myTickets.filter(t => bucketOf(t.status) === 'upcoming').length,
-    done: myTickets.filter(t => bucketOf(t.status) === 'done').length,
-  };
-  const filtered = filter === 'all' ? myTickets : myTickets.filter(t => bucketOf(t.status) === filter);
+  // Day strip (portal tickets have dates; demo tickets don't, so the strip stays hidden there).
+  // Opens on today when there is work today, else on all days.
+  const today = isoDay(new Date());
+  const ticketDays = useMemo(() => new Map(myTickets.map(t => [t.id, daysOf(t)])), [myTickets]);
+  const days = useMemo(() => {
+    const all = new Set([...ticketDays.values()].flat());
+    // Portal mode: always today and the next 6 days, so an empty day ahead shows as 0.
+    if (PORTAL_URL) for (let i = 0; i < 7; i++) all.add(isoDay(new Date(Date.now() + i * 86400000)));
+    return [...all].sort();
+  }, [ticketDays, today]);
+  const day = pickedDay || ([...ticketDays.values()].some(d => d.includes(today)) ? today : 'all');
+  const onDay = (t, d) => d === 'all' || ticketDays.get(t.id)?.includes(d);
+  const dayCount = (d) => myTickets.filter(t => onDay(t, d)).length;
+  const dayLabel = (d) => new Date(`${d}T00:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  const dayTickets = myTickets.filter(t => onDay(t, day));
 
-  const badgeFor = (s) => {
-    const b = bucketOf(s);
+  const counts = {
+    all: dayTickets.length,
+    active: dayTickets.filter(t => bucketOf(t) === 'active').length,
+    upcoming: dayTickets.filter(t => bucketOf(t) === 'upcoming').length,
+    done: dayTickets.filter(t => bucketOf(t) === 'done').length,
+  };
+  const filtered = filter === 'all' ? dayTickets : dayTickets.filter(t => bucketOf(t) === filter);
+  const title = day === today ? "Today's Schedule" : day === 'all' ? 'All Days' : `Schedule · ${dayLabel(day)}`;
+
+  const badgeFor = (t) => {
+    // A day off keeps its On Leave / Absent tag.
+    if (isAbsence(t)) return { text: statusLabelOf(t), bg: statusBgOf(t), color: statusColorOf(t) };
+    const s = t.status;
+    const b = bucketOf(t);
     if (b === 'done') return { text: 'Done', bg: colors.successBg, color: colors.success };
     if (b === 'active') return { text: 'Active', bg: colors.infoBg, color: colors.info };
     return { text: getStatusLabel(s), bg: colors.surfaceAlt, color: colors.textMuted };
@@ -57,7 +78,7 @@ export default function HomeScreen({ navigation }) {
   const firstName = (user?.name || 'User').split(' ')[0];
   const initials = (user?.name || 'U').split(' ').map(w => w[0]).slice(0, 2).join('').toUpperCase();
 
-  const openTicket = (id) => navigation.navigate('Tickets', { screen: cfg.detailRoute, params: { ticketId: id } });
+  const openTicket = (id) => navigation.navigate(cfg.detailRoute, { ticketId: id });
 
   const FILTERS = [
     { key: 'all', label: `All (${counts.all})` },
@@ -71,12 +92,6 @@ export default function HomeScreen({ navigation }) {
       {/* Brand top bar */}
       <View style={styles.brandBar}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          <HamburgerIcon
-            open={false}
-            color={colors.text}
-            size={26}
-            onPress={() => navigation.openDrawer?.()}
-          />
           <Image
             source={require('../../../assets/es-red-black.png')}
             style={{ width: 44, height: 44 }}
@@ -94,7 +109,7 @@ export default function HomeScreen({ navigation }) {
               <View style={styles.avatarLg}><Text style={styles.avatarLgText}>{initials}</Text></View>
               <View style={{ flex: 1 }}>
                 <Text style={styles.greeting}>{greet}, {firstName} 👋</Text>
-                <Text style={styles.role}>{meta.role}</Text>
+                <Text style={styles.role}>{user?.roleLabel || meta.role}</Text>
               </View>
             </View>
             <View style={styles.serviceTag}>
@@ -115,9 +130,35 @@ export default function HomeScreen({ navigation }) {
 
         {/* Today's Schedule */}
         <View style={styles.sectionRow}>
-          <Text style={styles.sectionTitle}>Today's Schedule</Text>
+          <Text style={styles.sectionTitle}>{title}</Text>
           <View style={styles.countBadge}><Text style={styles.countBadgeText}>{counts.all} Orders</Text></View>
         </View>
+
+        {/* Day strip: tap a day to see that day's clients */}
+        {days.length > 0 && (
+          <ScrollView ref={stripRef} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.dayRow}>
+            {['all', ...days].map(d => {
+              const active = d === day;
+              return (
+                <TouchableOpacity
+                  key={d}
+                  onPress={() => setPickedDay(d)}
+                  // Bring the opening day into view (past days come first).
+                  onLayout={active ? (e) => stripRef.current?.scrollTo({ x: Math.max(0, e.nativeEvent.layout.x - 20), animated: false }) : undefined}
+                  style={[styles.dayChip, active && styles.chipActive]}
+                  activeOpacity={0.8}
+                  accessibilityLabel={d === 'all' ? 'All days' : `${dayLabel(d)}, ${dayCount(d)} tickets`}
+                >
+                  <Text style={[styles.dayTop, active && styles.chipTextActive]}>
+                    {d === 'all' ? 'ALL' : d === today ? 'TODAY' : new Date(`${d}T00:00:00`).toLocaleDateString('en-US', { weekday: 'short' }).toUpperCase()}
+                  </Text>
+                  <Text style={[styles.dayMain, active && styles.chipTextActive]}>{d === 'all' ? 'Days' : dayLabel(d)}</Text>
+                  <Text style={[styles.dayTop, active && styles.chipTextActive]}>{dayCount(d)}</Text>
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
+        )}
 
         {/* Filter chips */}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
@@ -135,20 +176,20 @@ export default function HomeScreen({ navigation }) {
         {filtered.length === 0 ? (
           <View style={styles.empty}>
             <Ionicons name="clipboard-outline" size={44} color={colors.textLight} />
-            <Text style={styles.emptyText}>No tickets in this view</Text>
+            <Text style={styles.emptyText}>{day !== 'all' && dayTickets.length === 0 ? `No tickets on ${dayLabel(day)}` : 'No tickets in this view'}</Text>
           </View>
         ) : filtered.map((t, i) => {
-          const bucket = bucketOf(t.status);
-          const badge = badgeFor(t.status);
+          const bucket = bucketOf(t);
+          const badge = badgeFor(t);
           const inProgress = bucket === 'active';
           return (
             <AnimatedCard key={t.id} index={i}>
               <TouchableOpacity activeOpacity={0.85} onPress={() => openTicket(t.id)} style={[styles.jobCard, inProgress && styles.jobCardActive]}>
                 <View style={styles.jobRow}>
                   <View style={styles.timeCol}>
-                    <Text style={styles.timeMain}>{timeOf(t)}</Text>
+                    <Text style={styles.timeMain}>{dayOf(t)}</Text>
                     <Text style={[styles.timeTag, inProgress && { color: colors.info }]}>
-                      {bucket === 'done' ? 'Completed' : bucket === 'active' ? 'In Progress' : 'Next Up'}
+                      {bucket === 'done' ? 'Completed' : bucket === 'active' ? 'In Progress' : bucket === 'absence' ? '' : 'Next Up'}
                     </Text>
                   </View>
                   <View style={{ flex: 1 }}>
@@ -158,13 +199,13 @@ export default function HomeScreen({ navigation }) {
                         <Text style={[styles.statusBadgeText, { color: badge.color }]}>{badge.text}</Text>
                       </View>
                     </View>
-                    <Text style={styles.jobSub} numberOfLines={1}>{t.concern}</Text>
+                    <Text style={styles.jobSub} numberOfLines={1}>{t.clientConcern || t.concern}</Text>
                     <View style={styles.jobFooter}>
-                      <Text style={styles.jobNo}>{t.ticketNo}</Text>
+                      <Text style={styles.jobNo}>{t.ticketNo}{t.nsStatus?.closed ? ' 🔒' : ''}</Text>
                       {t.assignedFSEName ? (
                         <Text style={styles.estText}>{t.assignedFSEName}</Text>
                       ) : t.scheduledDate ? (
-                        <Text style={styles.estText}>{t.scheduledDate}</Text>
+                        <Text style={styles.estText}>{fullDateOf(t)}</Text>
                       ) : null}
                     </View>
                     <PressableScale style={styles.openBtn} onPress={() => openTicket(t.id)}>
@@ -213,6 +254,10 @@ const makeStyles = (colors, spacing, radius, shadow, accent) => StyleSheet.creat
   countBadgeText: { fontSize: 12, fontWeight: '600', color: colors.textMuted },
 
   chipRow: { gap: 8, paddingBottom: 16 },
+  dayRow: { gap: 8, paddingBottom: 12 },
+  dayChip: { width: 68, alignItems: 'center', paddingVertical: 8, borderRadius: 14, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
+  dayTop: { fontSize: 10, fontWeight: '700', color: colors.textMuted, letterSpacing: 0.5 },
+  dayMain: { fontSize: 13, fontWeight: '800', color: colors.text, marginVertical: 2 },
   chip: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 999, backgroundColor: colors.surface, marginRight: 8, borderWidth: 1, borderColor: colors.border },
   chipActive: { backgroundColor: accent, borderColor: accent },
   chipText: { fontSize: 13, color: colors.textMuted, fontWeight: '600' },

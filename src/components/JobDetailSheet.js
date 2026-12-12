@@ -10,9 +10,10 @@ import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
 import { useTickets } from '../context/TicketContext';
-import { getStatusLabel } from '../utils/ticketUtils';
+import { getStatusLabel, statusLabelOf, NOTE_LABEL, fullDateOf } from '../utils/ticketUtils';
 import BlurBottomSheet from './BlurBottomSheet';
 import { PressableScale } from './Animated';
+import CaseMessageList, { useCaseMessages } from './CaseMessages';
 
 const PARTS_LIST = [
   '3 FLAT CABLE', 'AIR FILTER', 'AERODEV', 'ANALOG DIGITAL HEATER',
@@ -129,6 +130,7 @@ export default function JobDetailSheet({ visible, ticket, onClose, onOpenFull })
   const { isDark } = useTheme();
   const { user } = useAuth();
   const { updateTicket } = useTickets();
+  const msgs = useCaseMessages(visible ? ticket?.jtNo : '');
 
   const [phase, setPhase]               = useState('view');
   const [jobTicket, setJobTicket]       = useState(false);
@@ -149,7 +151,10 @@ export default function JobDetailSheet({ visible, ticket, onClose, onOpenFull })
   }, []);
 
   useEffect(() => {
-    if (visible) reset();
+    if (!visible) return;
+    reset();
+    // Portal jobs already carry their NetSuite job ticket number.
+    if (ticket?.jtNo) { setJobTicket(true); setJobTicketNo(ticket.jtNo); }
   }, [visible, ticket?.id]);
 
   const addPart = useCallback((name) => {
@@ -257,7 +262,7 @@ export default function JobDetailSheet({ visible, ticket, onClose, onOpenFull })
   const blue     = '#3B82F6';
   const blueTxt  = '#60A5FA';
   const blueBg   = isDark ? 'rgba(59,130,246,0.15)' : 'rgba(59,130,246,0.1)';
-  const statusLabel = getStatusLabel(ticket.status).toUpperCase();
+  const statusLabel = statusLabelOf(ticket).toUpperCase();
 
   return (
     <BlurBottomSheet visible={visible} onClose={onClose} maxHeight={0.92}>
@@ -273,7 +278,7 @@ export default function JobDetailSheet({ visible, ticket, onClose, onOpenFull })
               <Text style={[styles.badgeText, { color: blueTxt }]}>{statusLabel}</Text>
             </View>
             <Text style={[styles.title, { color: textMain }]}>{ticket.clientName}</Text>
-            <Text style={[styles.woId, { color: textMuted }]}>#{ticket.ticketNo}</Text>
+            <Text style={[styles.woId, { color: textMuted }]}>{ticket.ticketNo}</Text>
           </View>
           <TouchableOpacity
             onPress={onClose}
@@ -286,24 +291,33 @@ export default function JobDetailSheet({ visible, ticket, onClose, onOpenFull })
         {/* Ticket Details */}
         <View style={[styles.card, { backgroundColor: cardBg, borderColor: border }]}>
           <Text style={[styles.cardTitle, { color: blueTxt }]}>SITE & CONTACT INFORMATION</Text>
-          <InfoRow label="Facility"  value={ticket.clientName}             textMain={textMain} textMuted={textMuted} />
-          <InfoRow label="Address"   value={ticket.clientAddress || 'N/A'} textMain={textMain} textMuted={textMuted} />
+          <InfoRow label="Customer Name" value={ticket.clientName}             textMain={textMain} textMuted={textMuted} />
+          <InfoRow label="Location / Department" value={ticket.clientAddress || 'N/A'} textMain={textMain} textMuted={textMuted} />
           {ticket.contactPerson && <InfoRow label="Contact" value={ticket.contactPerson} textMain={textMain} textMuted={textMuted} />}
           <InfoRow label="Phone"     value={ticket.clientContact || 'N/A'} textMain={textMain} textMuted={textMuted} last />
         </View>
 
         <View style={[styles.card, { backgroundColor: cardBg, borderColor: border }]}>
           <Text style={[styles.cardTitle, { color: blueTxt }]}>CONCERN</Text>
-          <InfoRow label="Type"    value={ticket.concernType || 'N/A'}  textMain={textMain} textMuted={textMuted} />
-          <InfoRow label="Details" value={ticket.concern || 'N/A'}      textMain={textMain} textMuted={textMuted} />
-          <InfoRow label="Model"   value={ticket.productModel || 'N/A'} textMain={textMain} textMuted={textMuted} />
-          <InfoRow label="Serial"  value={ticket.serialNo || 'N/A'}     textMain={textMain} textMuted={textMuted} last />
+          <InfoRow label="Job Type" value={ticket.concernType || 'N/A'}  textMain={textMain} textMuted={textMuted} />
+          {/* Details: the client's concern from the case intake (a demo ticket's own); the Scheduler's note, when there is one */}
+          <InfoRow label="Details" value={ticket.clientConcern || (ticket.job ? '' : ticket.concern) || 'N/A'} textMain={textMain} textMuted={textMuted} />
+          {!!ticket.job && !!ticket.concern && <InfoRow label={NOTE_LABEL[ticket.portalStatus] || 'Note'} value={ticket.concern} textMain={textMain} textMuted={textMuted} />}
+          <InfoRow label="Machine Model" value={ticket.productModel || 'N/A'} textMain={textMain} textMuted={textMuted} />
+          <InfoRow label="Serial Number" value={ticket.serialNo || 'N/A'}     textMain={textMain} textMuted={textMuted} last />
         </View>
+
+        {msgs && (
+          <View style={[styles.card, { backgroundColor: cardBg, borderColor: border }]}>
+            <Text style={[styles.cardTitle, { color: blueTxt }]}>NETSUITE MESSAGES{msgs.messages?.length ? ` (${msgs.messages.length})` : ''}</Text>
+            <CaseMessageList {...msgs} />
+          </View>
+        )}
 
         {ticket.scheduledDate && (
           <View style={[styles.scheduleBanner, { backgroundColor: blueBg, borderColor: 'rgba(59,130,246,0.35)' }]}>
             <Ionicons name="calendar" size={18} color={blue} />
-            <Text style={[styles.scheduleText, { color: blueTxt }]}>Scheduled: {ticket.scheduledDate}</Text>
+            <Text style={[styles.scheduleText, { color: blueTxt }]}>Scheduled: {fullDateOf(ticket)}</Text>
           </View>
         )}
 
@@ -551,7 +565,7 @@ const styles = StyleSheet.create({
   cardTitle: { fontSize: 11, fontWeight: '800', letterSpacing: 0.7, marginBottom: 12 },
   infoRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, paddingVertical: 7 },
   infoRowBorder: { borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.06)' },
-  infoLabel: { fontSize: 13, fontWeight: '600', width: 76 },
+  infoLabel: { fontSize: 13, fontWeight: '600', width: 104 }, // fits the Scheduler's longer labels on two lines
   infoValue: { fontSize: 13, flex: 1, lineHeight: 18 },
   scheduleBanner: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderRadius: 12, padding: 12, marginBottom: 12 },
   scheduleText: { fontSize: 13, fontWeight: '700' },

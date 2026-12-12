@@ -36,7 +36,8 @@ export default function NotificationsScreen({ navigation }) {
   });
   items.sort((a, b) => new Date(b.at) - new Date(a.at));
 
-  const openTicket = (id) => navigation.navigate('Tickets', { screen: cfg.detailRoute, params: { ticketId: id } });
+  // initial: false keeps the tickets list under it, so Back works even when the Tickets tab was never opened.
+  const openTicket = (id) => navigation.navigate('Tickets', { screen: cfg.detailRoute, params: { ticketId: id }, initial: false });
 
   const renderItem = ({ item, index }) => (
     <AnimatedCard index={Math.min(index, 8)}>
@@ -61,9 +62,6 @@ export default function NotificationsScreen({ navigation }) {
   return (
     <View style={styles.container}>
       <LinearGradient colors={cfg.gradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.openDrawer?.()} style={styles.menuBtn} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
-          <Ionicons name="menu" size={24} color="#fff" />
-        </TouchableOpacity>
         <Text style={styles.headerTitle}>Notifications</Text>
         <Text style={styles.headerSub}>Updates & activity</Text>
       </LinearGradient>
@@ -88,7 +86,6 @@ export default function NotificationsScreen({ navigation }) {
 const makeStyles = (colors, spacing, radius, shadow, accent) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
   header: { paddingTop: 54, paddingHorizontal: spacing.xl, paddingBottom: spacing.lg, borderBottomLeftRadius: radius.xl, borderBottomRightRadius: radius.xl },
-  menuBtn: { marginBottom: spacing.md },
   headerTitle: { fontSize: 22, fontWeight: '800', color: '#fff' },
   headerSub: { fontSize: 13, color: 'rgba(255,255,255,0.75)', marginTop: 2 },
   listContent: { padding: spacing.lg, paddingBottom: 30 },

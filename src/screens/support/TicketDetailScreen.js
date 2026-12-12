@@ -5,8 +5,10 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useAuth } from '../../context/AuthContext';
 import { useTickets } from '../../context/TicketContext';
 import { useTheme } from '../../context/ThemeContext';
-import { getStatusColor, getStatusLabel } from '../../utils/ticketUtils';
+import { getStatusColor, getStatusLabel, isDone, nsLabel, statusColorOf, statusLabelOf, fullDateOf, NOTE_LABEL } from '../../utils/ticketUtils';
+import { PORTAL_URL } from '../../utils/portal';
 import { AnimatedCard, PressableScale, ConfirmModal } from '../../components/Animated';
+import CloseCaseButton from '../../components/CloseCaseButton';
 
 export default function TicketDetailScreen({ route, navigation }) {
   const { colors, spacing, radius, shadow } = useTheme();
@@ -29,10 +31,23 @@ export default function TicketDetailScreen({ route, navigation }) {
 
   const closeTicket = () => setConfirmClose(true);
 
+  // Portal mode: Support finishes the calls assigned to them. A call that needs a visit becomes
+  // "Proceed to Onsite" (the note says why), and the Branch Manager opens the Onsite ticket.
+  const mine = !!ticket.staffId && ticket.staffId === user.staffId;
+  const finishCall = (status) => {
+    if (status === 'SERVICE_PENDING' && !note.trim()) {
+      Alert.alert('Note needed', 'Write what the onsite visit is for, so the Branch Manager can plan it.');
+      return;
+    }
+    updateTicket(ticketId, { status, pendingReason: note.trim() || undefined },
+      { status, note: status === 'CLOSED' ? 'Solved on the call' : `Needs onsite visit: ${note.trim()}`, by: user.name, at: new Date().toISOString() });
+    navigation.goBack();
+  };
+
   return (
     <View style={styles.container}>
       <LinearGradient
-        colors={[getStatusColor(ticket.status), getStatusColor(ticket.status) + 'CC']}
+        colors={[statusColorOf(ticket), statusColorOf(ticket) + 'CC']}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
         style={styles.header}
@@ -43,31 +58,32 @@ export default function TicketDetailScreen({ route, navigation }) {
           </TouchableOpacity>
           <View style={styles.headerRight}>
             <View style={styles.headerBadge}>
-              <Text style={styles.headerBadgeText}>{getStatusLabel(ticket.status)}</Text>
+              <Text style={styles.headerBadgeText}>{statusLabelOf(ticket)}</Text>
             </View>
             <TouchableOpacity onPress={() => navigation.popToTop()} style={styles.homeBtn}>
               <Ionicons name="home" size={20} color="#fff" />
             </TouchableOpacity>
           </View>
         </View>
-        <Text style={styles.headerTicketNo}>{ticket.ticketNo}</Text>
+        <Text style={styles.headerTicketNo}>{ticket.ticketNo}{nsLabel(ticket) ? `\n${nsLabel(ticket)}` : ''}</Text>
         <Text style={styles.headerClient}>{ticket.clientName}</Text>
       </LinearGradient>
 
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+        <CloseCaseButton ticket={ticket} />
         <AnimatedCard index={0}>
-          <Card styles={styles} colors={colors} icon="person-outline" title="Client">
-            <Row styles={styles} label="Name" value={ticket.clientName} />
+          <Card styles={styles} colors={colors} icon="person-outline" title="Customer">
+            <Row styles={styles} label="Customer Name" value={ticket.clientName} />
             <Row styles={styles} label="Contact" value={ticket.clientContact} />
-            <Row styles={styles} label="Address" value={ticket.clientAddress || 'N/A'} />
-            <Row styles={styles} label="Channel" value={ticket.channel} last />
+            <Row styles={styles} label="Location / Department" value={ticket.clientAddress || 'N/A'} />
+            <Row styles={styles} label="Job Type" value={ticket.channel} last />
           </Card>
         </AnimatedCard>
 
         <AnimatedCard index={1}>
           <Card styles={styles} colors={colors} icon="hardware-chip-outline" title="Equipment">
-            <Row styles={styles} label="Model" value={ticket.productModel || 'N/A'} />
-            <Row styles={styles} label="Serial" value={ticket.serialNo || 'N/A'} last />
+            <Row styles={styles} label="Machine Model" value={ticket.productModel || 'N/A'} />
+            <Row styles={styles} label="Serial Number" value={ticket.serialNo || 'N/A'} last />
           </Card>
         </AnimatedCard>
 
@@ -76,15 +92,17 @@ export default function TicketDetailScreen({ route, navigation }) {
             <View style={[styles.typeTag, { backgroundColor: colors.primaryLight }]}>
               <Text style={[styles.typeTagText, { color: colors.primary }]}>{ticket.concernType}</Text>
             </View>
-            <Text style={styles.concernText}>{ticket.concern}</Text>
+            <Text style={styles.concernText}>{ticket.clientConcern || ticket.concern}</Text>
+            {/* The client's concern took the Scheduler note's place: the note shows below it */}
+            {!!ticket.clientConcern && !!ticket.concern && <Row styles={styles} label={NOTE_LABEL[ticket.portalStatus] || 'Note'} value={ticket.concern} last />}
           </Card>
         </AnimatedCard>
 
         {ticket.assignedFSEName && (
           <AnimatedCard index={3}>
             <Card styles={styles} colors={colors} icon="person-add-outline" title="Assignment">
-              <Row styles={styles} label="FSE" value={ticket.assignedFSEName} />
-              <Row styles={styles} label="Schedule" value={ticket.scheduledDate || 'TBD'} last />
+              <Row styles={styles} label="Employee" value={ticket.assignedFSEName} />
+              <Row styles={styles} label="Date" value={fullDateOf(ticket) || 'TBD'} last />
             </Card>
           </AnimatedCard>
         )}
@@ -106,7 +124,32 @@ export default function TicketDetailScreen({ route, navigation }) {
           </Card>
         </AnimatedCard>
 
-        {ticket.status !== 'CLOSED' && (
+        {PORTAL_URL && !isDone(ticket.status) && ticket.status !== 'SERVICE_PENDING' && (mine ? (
+          <AnimatedCard index={5}>
+            <Card styles={styles} colors={colors} icon="call-outline" title="Finish the call">
+              <TextInput
+                value={note}
+                onChangeText={setNote}
+                placeholder="Note (needed when a visit is needed)"
+                placeholderTextColor={colors.textLight}
+                multiline
+                style={styles.noteInput}
+              />
+              <View style={{ gap: spacing.sm }}>
+                <TouchableOpacity style={[styles.noteBtn, { backgroundColor: colors.success }]} onPress={() => finishCall('CLOSED')} accessibilityRole="button">
+                  <Text style={styles.noteBtnText}>Solved → Closed</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={[styles.noteBtn, { backgroundColor: colors.warning }]} onPress={() => finishCall('SERVICE_PENDING')} accessibilityRole="button">
+                  <Text style={styles.noteBtnText}>Needs onsite visit</Text>
+                </TouchableOpacity>
+              </View>
+            </Card>
+          </AnimatedCard>
+        ) : (
+          <Text style={styles.portalNote}>{ticket.assignedFSEName ? `Assigned to ${ticket.assignedFSEName}. They update it from their app.` : 'Updated from the portal Scheduler.'}</Text>
+        ))}
+
+        {!PORTAL_URL && !isDone(ticket.status) && (
           <AnimatedCard index={5}>
             <Card styles={styles} colors={colors} icon="create-outline" title="Add Note">
               <TextInput
@@ -124,7 +167,7 @@ export default function TicketDetailScreen({ route, navigation }) {
           </AnimatedCard>
         )}
 
-        {ticket.status !== 'CLOSED' && (
+        {!PORTAL_URL && !isDone(ticket.status) && (
           <PressableScale style={styles.closeBtn} onPress={closeTicket}>
             <Ionicons name="checkmark-done" size={20} color={colors.success} />
             <Text style={styles.closeBtnText}>Close Ticket (Phone/Remote Done)</Text>
@@ -207,4 +250,5 @@ const makeStyles = (colors, spacing, radius, shadow) => StyleSheet.create({
   noteBtnText: { color: '#fff', fontWeight: '700', fontSize: 14 },
   closeBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: colors.successBg, borderRadius: radius.md, paddingVertical: 15 },
   closeBtnText: { color: colors.success, fontWeight: '700', fontSize: 14 },
+  portalNote: { fontSize: 13, color: colors.textMuted, textAlign: 'center', paddingVertical: spacing.md },
 });

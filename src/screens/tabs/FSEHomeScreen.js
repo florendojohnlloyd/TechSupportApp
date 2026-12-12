@@ -1,11 +1,13 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Image } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Image, RefreshControl } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../context/AuthContext';
 import { useTickets } from '../../context/TicketContext';
 import { useTheme } from '../../context/ThemeContext';
-import { AnimatedCard, PressableScale, FadeIn, HamburgerIcon } from '../../components/Animated';
+import { AnimatedCard, PressableScale, FadeIn } from '../../components/Animated';
 import JobDetailSheet from '../../components/JobDetailSheet';
+import { fmtMsgDate } from '../../components/CaseMessages';
+import { dayOf, fullDateOf, isDone, isAbsence, statusLabelOf, statusColorOf, statusBgOf } from '../../utils/ticketUtils';
 
 const DUTY = {
   on_duty: { label: 'On Duty', color: '#10B981' },
@@ -15,27 +17,28 @@ const DUTY = {
 const DUTY_ORDER = ['on_duty', 'on_break', 'off_duty'];
 
 // Map ticket status -> mock's schedule buckets
-const bucketOf = (s) => {
-  if (s === 'CLOSED') return 'done';
-  if (s === 'ONSITE' || s === 'SERVICE_PENDING') return 'active';
+const bucketOf = (job) => {
+  if (isAbsence(job)) return 'absence'; // a day off: counted only under All
+  if (isDone(job.status)) return 'done';
+  if (job.status === 'ONSITE' || job.status === 'SERVICE_PENDING') return 'active';
   return 'upcoming';
-};
-const timeOf = (t) => {
-  const d = t.createdAt instanceof Date ? t.createdAt : new Date(t.createdAt);
-  return d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
 };
 
 export default function FSEHomeScreen({ navigation }) {
   const { colors, spacing, radius, shadow } = useTheme();
   const { user, dutyStatus, updateDutyStatus } = useAuth();
-  const { getTicketsByFSE, updateTicket } = useTickets();
+  const { getTicketsByFSE, updateTicket, refreshJobs, portalNotice, offlineSince } = useTickets();
+  const [refreshing, setRefreshing] = useState(false);
+  const onRefresh = async () => { setRefreshing(true); await refreshJobs(); setRefreshing(false); };
   const styles = React.useMemo(() => makeStyles(colors, spacing, radius, shadow), [colors]);
 
   const [filter, setFilter] = useState('all');
   const [detailJob, setDetailJob] = useState(null);
 
-  const badgeFor = (s) => {
-    const b = bucketOf(s);
+  const badgeFor = (job) => {
+    // A day off (seen when viewing as someone) keeps its On Leave / Absent tag.
+    if (isAbsence(job)) return { text: statusLabelOf(job), bg: statusBgOf(job), color: statusColorOf(job) };
+    const b = bucketOf(job);
     if (b === 'done') return { text: 'Done', bg: colors.successBg, color: colors.success };
     if (b === 'active') return { text: 'Active', bg: colors.infoBg, color: colors.info };
     return { text: 'Scheduled', bg: colors.surfaceAlt, color: colors.textMuted };
@@ -44,11 +47,11 @@ export default function FSEHomeScreen({ navigation }) {
   const jobs = getTicketsByFSE(user?.uid);
   const counts = {
     all: jobs.length,
-    active: jobs.filter(j => bucketOf(j.status) === 'active').length,
-    upcoming: jobs.filter(j => bucketOf(j.status) === 'upcoming').length,
-    done: jobs.filter(j => bucketOf(j.status) === 'done').length,
+    active: jobs.filter(j => bucketOf(j) === 'active').length,
+    upcoming: jobs.filter(j => bucketOf(j) === 'upcoming').length,
+    done: jobs.filter(j => bucketOf(j) === 'done').length,
   };
-  const filtered = filter === 'all' ? jobs : jobs.filter(j => bucketOf(j.status) === filter);
+  const filtered = filter === 'all' ? jobs : jobs.filter(j => bucketOf(j) === filter);
 
   const duty = DUTY[dutyStatus] || DUTY.on_duty;
   const cycleDuty = () => {
@@ -79,12 +82,6 @@ export default function FSEHomeScreen({ navigation }) {
       {/* Brand top bar */}
       <View style={styles.brandBar}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          <HamburgerIcon
-            open={false}
-            color={colors.text}
-            size={26}
-            onPress={() => navigation.openDrawer?.()}
-          />
           <Image
             source={require('../../../assets/es-red-black.png')}
             style={{ width: 44, height: 44 }}
@@ -101,7 +98,11 @@ export default function FSEHomeScreen({ navigation }) {
         </TouchableOpacity>
       </View>
 
-      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={styles.scroll}
+        showsVerticalScrollIndicator={false}
+        refreshControl={refreshJobs ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} /> : undefined}
+      >
         {/* Tech header */}
         <FadeIn>
           <View style={styles.techHeader}>
@@ -112,7 +113,7 @@ export default function FSEHomeScreen({ navigation }) {
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={styles.greeting}>{greet}, {firstName} 👋</Text>
-                <Text style={styles.role}>Senior Field Tech • Dallas Zone B</Text>
+                <Text style={styles.role}>{user?.roleLabel || 'Field Service Engineer'}</Text>
               </View>
             </View>
             <View style={styles.serviceTag}>
@@ -120,6 +121,15 @@ export default function FSEHomeScreen({ navigation }) {
             </View>
           </View>
         </FadeIn>
+
+        {offlineSince && (
+          <View style={styles.offlineBar} accessibilityRole="alert">
+            <Ionicons name="cloud-offline-outline" size={18} color={colors.warning} />
+            <Text style={styles.offlineText}>
+              No internet. Showing the list saved on {fmtMsgDate(offlineSince)}. Pull down to refresh when you have signal.
+            </Text>
+          </View>
+        )}
 
         {/* Today's Schedule */}
         <View style={styles.sectionRow}>
@@ -145,26 +155,27 @@ export default function FSEHomeScreen({ navigation }) {
         {filtered.length === 0 ? (
           <View style={styles.empty}>
             <Ionicons name="clipboard-outline" size={44} color={colors.textLight} />
-            <Text style={styles.emptyText}>No orders in this view</Text>
+            <Text style={[styles.emptyText, { textAlign: 'center' }]}>{portalNotice || 'No orders in this view'}</Text>
           </View>
         ) : filtered.map((job, i) => {
-          const bucket = bucketOf(job.status);
-          const badge = badgeFor(job.status);
-          const canAccept = job.status === 'ASSIGNED_FSE';
+          const bucket = bucketOf(job);
+          const badge = badgeFor(job);
+          const absence = isAbsence(job); // seen when viewing as someone: a day off, nothing to start
+          const canAccept = job.status === 'ASSIGNED_FSE' && !absence;
           const inProgress = bucket === 'active';
           return (
             <AnimatedCard key={job.id} index={i}>
               <TouchableOpacity
                 activeOpacity={0.85}
-                onPress={() => canAccept ? acceptTicket(job) : openTicket(job.id)}
+                onPress={() => (absence ? null : canAccept ? acceptTicket(job) : openTicket(job.id))}
                 style={[styles.jobCard, inProgress && styles.jobCardActive]}
               >
                 <View style={styles.jobRow}>
                   {/* Left time column */}
                   <View style={styles.timeCol}>
-                    <Text style={styles.timeMain}>{timeOf(job)}</Text>
+                    <Text style={styles.timeMain}>{dayOf(job)}</Text>
                     <Text style={[styles.timeTag, inProgress && { color: colors.info }]}>
-                      {bucket === 'done' ? 'Completed' : bucket === 'active' ? 'In Progress' : 'Next Up'}
+                      {bucket === 'done' ? 'Completed' : bucket === 'active' ? 'In Progress' : bucket === 'absence' ? '' : 'Next Up'}
                     </Text>
                   </View>
 
@@ -176,7 +187,7 @@ export default function FSEHomeScreen({ navigation }) {
                         <Text style={[styles.statusBadgeText, { color: badge.color }]}>{badge.text}</Text>
                       </View>
                     </View>
-                    <Text style={styles.jobSub} numberOfLines={1}>{job.concern}</Text>
+                    <Text style={styles.jobSub} numberOfLines={1}>{job.clientConcern || job.concern}</Text>
                     {job.contactPerson ? (
                       <View style={styles.contactRow}>
                         <Ionicons name="person-outline" size={11} color={colors.textMuted} />
@@ -190,16 +201,14 @@ export default function FSEHomeScreen({ navigation }) {
                       </View>
                     ) : null}
                     <View style={styles.jobFooter}>
-                      <Text style={styles.jobNo}>{job.ticketNo}</Text>
-                      {inProgress ? (
-                        <Text style={styles.slaText}>SLA: 1h 45m left</Text>
-                      ) : job.scheduledDate ? (
-                        <Text style={styles.estText}>{job.scheduledDate}</Text>
+                      <Text style={styles.jobNo}>{job.ticketNo}{job.nsStatus?.closed ? ' 🔒' : ''}</Text>
+                      {job.scheduledDate ? (
+                        <Text style={styles.estText}>{fullDateOf(job)}</Text>
                       ) : null}
                     </View>
 
                     {/* Action */}
-                    {canAccept ? (
+                    {absence ? null : canAccept ? (
                       <View style={styles.viewDetailsHint}>
                         <Ionicons name="hand-right-outline" size={14} color={colors.textMuted} />
                         <Text style={styles.viewDetailsHintText}>Tap to view details</Text>
@@ -207,7 +216,7 @@ export default function FSEHomeScreen({ navigation }) {
                     ) : inProgress ? (
                       <PressableScale style={styles.progressBtn} onPress={() => openTicket(job.id)}>
                         <View style={styles.pulseDot} />
-                        <Text style={styles.progressBtnText}>On-Site In Progress • View Logs</Text>
+                        <Text style={styles.progressBtnText}>{job.status === 'SERVICE_PENDING' ? 'Pending • View details' : 'On-Site In Progress • View Logs'}</Text>
                       </PressableScale>
                     ) : (
                       <View style={styles.doneBtn}>
@@ -228,7 +237,7 @@ export default function FSEHomeScreen({ navigation }) {
       {/* Job Detail / Accept Ticket bottom sheet */}
       <JobDetailSheet
         visible={!!detailJob}
-        ticket={detailJob}
+        ticket={detailJob && (jobs.find(j => j.id === detailJob.id) || detailJob)} // the live one: details arrive with its messages
         onClose={() => setDetailJob(null)}
         onOpenFull={() => detailJob && openTicket(detailJob.id)}
       />
@@ -286,7 +295,6 @@ const makeStyles = (colors, spacing, radius, shadow) => StyleSheet.create({
   contactPhone: { fontSize: 11, color: colors.textLight, flexShrink: 1 },
   jobFooter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 },
   jobNo: { fontSize: 11, color: colors.textLight, fontWeight: '600' },
-  slaText: { fontSize: 11, color: colors.warning, fontWeight: '700' },
   estText: { fontSize: 11, color: colors.textLight, fontWeight: '600' },
 
   acceptBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, backgroundColor: '#EF4444', borderRadius: 10, paddingVertical: 10 },
@@ -301,4 +309,6 @@ const makeStyles = (colors, spacing, radius, shadow) => StyleSheet.create({
 
   empty: { alignItems: 'center', paddingVertical: 50, gap: 10 },
   emptyText: { fontSize: 14, color: colors.textLight },
+  offlineBar: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: colors.warningBg, borderRadius: 10, padding: 10, marginBottom: 12 },
+  offlineText: { flex: 1, color: colors.text, fontSize: 12, fontWeight: '600' },
 });

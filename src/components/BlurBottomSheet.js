@@ -10,7 +10,7 @@
  */
 import React, { useEffect, useRef } from 'react';
 import {
-  Modal, View, StyleSheet, Animated, Dimensions, Pressable,
+  Modal, View, StyleSheet, Animated, Dimensions, Pressable, KeyboardAvoidingView,
 } from 'react-native';
 import { useTheme } from '../context/ThemeContext';
 
@@ -47,30 +47,29 @@ export default function BlurBottomSheet({ visible, onClose, children, maxHeight 
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
       </Animated.View>
 
-      {/* Sheet */}
-      <Animated.View
-        style={[
-          styles.sheet,
-          {
-            backgroundColor: sheetBg,
-            maxHeight: SCREEN_H * maxHeight,
-            transform: [{ translateY }],
-          },
-        ]}
-      >
-        <View style={styles.handle} />
-        {children}
-      </Animated.View>
+      {/* Sheet. The modal draws edge to edge, so Android doesn't shrink it for the keyboard: lift the sheet here. */}
+      <KeyboardAvoidingView behavior="padding" style={styles.lift} pointerEvents="box-none">
+        <Animated.View
+          style={[
+            styles.sheet,
+            {
+              backgroundColor: sheetBg,
+              maxHeight: `${maxHeight * 100}%`,
+              transform: [{ translateY }],
+            },
+          ]}
+        >
+          <View style={styles.handle} />
+          {children}
+        </Animated.View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
+  lift: { flex: 1, justifyContent: 'flex-end' },
   sheet: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     overflow: 'hidden',

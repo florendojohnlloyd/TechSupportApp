@@ -2,21 +2,17 @@
   "expo": {
     "name": "Tech Support",
     "slug": "techsupportapp",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
-    "splash": {
-      "image": "./assets/splash-icon.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#FFFFFF"
-    },
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.techsupport.app"
     },
     "android": {
       "package": "com.techsupport.app",
+      "versionCode": 2,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#FFFFFF"
@@ -48,19 +44,28 @@
           }
         }
       ],
-      "expo-sharing"
+      "expo-sharing",
+      "expo-status-bar",
+      "expo-font",
+      "./plugins/withShortCmakePaths"
     ],
     "web": {
       "favicon": "./assets/favicon.png"
     },
-    "extra": {
-      "eas": {
-        "projectId": "7f00ed07-bc6a-41b3-817b-9982f47127b2"
-      }
-    },
-    "owner": "jaloyflorendo",
     "runtimeVersion": {
       "policy": "appVersion"
+    },
+    "extra": {
+      "eas": {
+        "projectId": "b0ec9f90-8a2e-487e-970e-25a6b790bdd9"
+      }
+    },
+    "owner": "muckfaru",
+    "updates": {
+      "url": "https://u.expo.dev/b0ec9f90-8a2e-487e-970e-25a6b790bdd9",
+      "requestHeaders": {
+        "expo-channel-name": "main"
+      }
     }
   }
 }
