@@ -3,6 +3,7 @@ import { Alert, AppState } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAuth } from './AuthContext';
 import { PORTAL_URL, portalFetch, ticketFromJob, STATUS_TO_PORTAL, intakeOf } from '../utils/portal';
+import { reportsKeyOf, withReport, staleReportIds } from '../utils/reports';
 
 // Offline (an FSE on site without signal): their last jobs list and the case messages read are kept on the phone, so
 // tickets, notes and client details still open. Per person; removed when they sign out or their session ends.
@@ -161,6 +162,30 @@ export const TicketProvider = ({ children }) => {
   // A 400/403/404 will never succeed (bad status, not on the job any more): drop it instead of retrying.
   const isPermanent = (e) => !e.sessionEnded && e.status >= 400 && e.status < 500;
 
+  const reportsKey = reportsKeyOf(user?.uid);
+  const readReports = async () => JSON.parse((await AsyncStorage.getItem(reportsKey).catch(() => null)) || '{}');
+  // One write at a time, so two quick changes to a job both stay.
+  const reportQueue = useRef(Promise.resolve());
+  const changeReports = (change) => {
+    const key = reportsKey;
+    reportQueue.current = reportQueue.current.then(async () => {
+      const all = JSON.parse((await AsyncStorage.getItem(key)) || '{}');
+      if (change(all) !== false) await AsyncStorage.setItem(key, JSON.stringify(all));
+    }).catch(() => {});
+  };
+  const keepReport = (id, fields) => {
+    if (PORTAL_URL && user) changeReports((all) => { all[id] = { ...all[id], ...fields, keptAt: Date.now() }; });
+  };
+  /** The list with each job's kept details on top; old copies of jobs no longer in the person's own list leave the phone. */
+  const withReports = async (list) => {
+    const reports = await readReports();
+    const ids = list.map(t => t.id);
+    if (!viewAs && staleReportIds(reports, ids).length) {
+      changeReports((all) => { const stale = staleReportIds(all, ids); stale.forEach(id => delete all[id]); return stale.length > 0; });
+    }
+    return list.map(t => withReport(t, reports[t.id]));
+  };
+
   const flushing = useRef(false);
   const flushPending = async () => {
     if (flushing.current) return;
@@ -238,6 +263,7 @@ export const TicketProvider = ({ children }) => {
         setPortalNotice(userRole === 'support' && !viewAs && !data.me?.staffId ? NOT_ON_STAFF : '');
       }
       setOfflineSince(null);
+      list = await withReports(list);
       setTickets(list);
       loadCaseStatuses(list);
       // An FSE's list (theirs, or viewed as them): the case messages give the cards the client's contact and concern.
@@ -261,7 +287,8 @@ export const TicketProvider = ({ children }) => {
       return p ? { ...j, status: p.status, status_note: p.status_note || j.status_note } : j;
     });
     const msgs = await readKeptMessages();
-    setTickets(prev => (prev.length ? prev : withPending.map(j => ticketFromJob(j, user)).map(t => withIntake(t, msgs[caseOf(t)]))));
+    const list = await withReports(withPending.map(j => ticketFromJob(j, user)).map(t => withIntake(t, msgs[caseOf(t)])));
+    setTickets(prev => (prev.length ? prev : list));
     setOfflineSince(kept.at);
     return true;
   };
@@ -401,6 +428,11 @@ export const TicketProvider = ({ children }) => {
           }
         });
     }
+    // The status (and its note) is the portal's; everything else is kept on the phone, except the client's signature
+    // (an image: the portal keeps it and the summary reads it again).
+    const { status, pendingReason, signatureUri, ...details } = updates;
+    const prevHistory = getTicket(ticketId)?.history || [];
+    keepReport(ticketId, historyEntry ? { ...details, history: [...prevHistory, historyEntry] } : details);
     setTickets(prev => prev.map(t => {
       if (t.id !== ticketId) return t;
       return {
@@ -414,6 +446,7 @@ export const TicketProvider = ({ children }) => {
 
   const addPartsRequest = (ticketId, partsRequest) => {
     if (viewAs) { Alert.alert('View only', viewOnlyMessage()); return; }
+    keepReport(ticketId, { partsRequests: [...(getTicket(ticketId)?.partsRequests || []), partsRequest] });
     setTickets(prev => prev.map(t => {
       if (t.id !== ticketId) return t;
       return {
@@ -426,6 +459,7 @@ export const TicketProvider = ({ children }) => {
 
   const addBudgetRequest = (ticketId, budgetRequest) => {
     if (viewAs) { Alert.alert('View only', viewOnlyMessage()); return; }
+    keepReport(ticketId, { budgetRequests: [...(getTicket(ticketId)?.budgetRequests || []), budgetRequest] });
     setTickets(prev => prev.map(t => {
       if (t.id !== ticketId) return t;
       return {

@@ -540,6 +540,11 @@ export default function ServiceSummarySheet({ visible, ticket, onClose }) {
     }
   };
   const handleSendEmail = () => {
+    // The client signs what is sent: never a report with nothing in it.
+    if (PORTAL_URL && !ticket.serviceFindings?.trim()) {
+      Alert.alert('No action recorded', 'This report has no Action, so the client would sign an empty report. Send it from the phone that closed this ticket.', [{ text: 'OK' }]);
+      return;
+    }
     // Pre-fill with existing email if available
     setEmailInput(ticket.clientEmail || '');
     setShowEmailModal(true);
