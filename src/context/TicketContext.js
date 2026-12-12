@@ -3,7 +3,7 @@ import { Alert, AppState } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAuth } from './AuthContext';
 import { PORTAL_URL, portalFetch, ticketFromJob, STATUS_TO_PORTAL, intakeOf } from '../utils/portal';
-import { reportsKeyOf, withReport, staleReportIds } from '../utils/reports';
+import { reportsKeyOf, withReport, staleReportIds, changedReport, unsentOf, afterSend } from '../utils/reports';
 
 // Offline (an FSE on site without signal): their last jobs list and the case messages read are kept on the phone, so
 // tickets, notes and client details still open. Per person; removed when they sign out or their session ends.
@@ -163,8 +163,7 @@ export const TicketProvider = ({ children }) => {
   const isPermanent = (e) => !e.sessionEnded && e.status >= 400 && e.status < 500;
 
   const reportsKey = reportsKeyOf(user?.uid);
-  const readReports = async () => JSON.parse((await AsyncStorage.getItem(reportsKey).catch(() => null)) || '{}');
-  // One write at a time, so two quick changes to a job both stay.
+  // One write at a time, so two quick changes to a job both stay; a read waits for the writes before it.
   const reportQueue = useRef(Promise.resolve());
   const changeReports = (change) => {
     const key = reportsKey;
@@ -172,9 +171,39 @@ export const TicketProvider = ({ children }) => {
       const all = JSON.parse((await AsyncStorage.getItem(key)) || '{}');
       if (change(all) !== false) await AsyncStorage.setItem(key, JSON.stringify(all));
     }).catch(() => {});
+    return reportQueue.current;
+  };
+  const readReports = async () => {
+    await reportQueue.current;
+    return JSON.parse((await AsyncStorage.getItem(reportsKey).catch(() => null)) || '{}');
   };
   const keepReport = (id, fields) => {
-    if (PORTAL_URL && user) changeReports((all) => { all[id] = { ...all[id], ...fields, keptAt: Date.now() }; });
+    if (!PORTAL_URL || !user) return;
+    changeReports((all) => { all[id] = changedReport(all[id], fields); }).then(() => flushReports()).catch(() => {});
+  };
+
+  // Kept details the portal has not taken yet (PATCH /my-jobs { id, report }): sent at once, with each load, and
+  // every minute while any wait. A 4xx (not on the job, a portal without reports) never will: kept on this phone only.
+  const flushingReports = useRef(false);
+  const flushReports = async () => {
+    if (!PORTAL_URL || !user || viewAs || flushingReports.current) return;
+    flushingReports.current = true;
+    try {
+      for (let pass = 0; pass < 3; pass++) {   // a change made while sending goes on the next pass
+        const todo = Object.entries(await readReports()).map(([id, r]) => [id, unsentOf(r)]).filter(([, sent]) => sent);
+        if (!todo.length) return;
+        for (const [id, sent] of todo) {
+          try {
+            await portalFetch('/api/scheduler/my-jobs', { method: 'PATCH', body: { id, report: sent } });
+          } catch (e) {
+            if (!isPermanent(e)) return;   // no signal or session ended: next time
+          }
+          await changeReports((all) => { if (!all[id]) return false; all[id] = afterSend(all[id], sent); });
+        }
+      }
+    } finally {
+      flushingReports.current = false;
+    }
   };
   /** The list with each job's kept details on top; old copies of jobs no longer in the person's own list leave the phone. */
   const withReports = async (list) => {
@@ -217,6 +246,7 @@ export const TicketProvider = ({ children }) => {
     if (!PORTAL_URL || !user || viewAs) return;
     const retry = async () => {
       if (Object.keys(await readPending()).length) flushPending().catch(() => {});
+      flushReports().catch(() => {});
     };
     const sub = AppState.addEventListener('change', (s) => { if (s === 'active') retry(); });
     const timer = setInterval(retry, 60 * 1000);
@@ -244,6 +274,7 @@ export const TicketProvider = ({ children }) => {
   const loadJobs = async () => {
     try {
       await flushPending();
+      flushReports().catch(() => {});
       let list;
       if (userRole === 'fse' && !viewAs) {
         const { jobs, staffId } = await portalFetch('/api/scheduler/my-jobs');

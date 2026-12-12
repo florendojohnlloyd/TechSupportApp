@@ -144,6 +144,9 @@ export function ticketFromJob(j, owner) {
     createdAt: j.created_at ? new Date(j.created_at) : new Date(),
     updatedAt: j.updated_at ? new Date(j.updated_at) : new Date(),
     history: [],
+    // The FSE's service report saved on the portal (findings, fee, times, parts, notes), the same on every device.
+    // The portal keeps only the report's own fields, never the status.
+    ...(j.service_report || {}),
   };
 }
 
