@@ -5,7 +5,7 @@
  */
 import React, { useState } from 'react';
 import {
-  View, Text, StyleSheet, TextInput, TouchableOpacity, Modal,
+  View, Text, StyleSheet, TextInput, TouchableOpacity, Modal, KeyboardAvoidingView,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
@@ -61,7 +61,8 @@ export default function ServiceFeeModal({ visible, onConfirm, onCancel }) {
       animationType="slide"
       onRequestClose={handleCancel}
     >
-      <View style={styles.overlay}>
+      {/* The modal draws edge to edge, so Android doesn't shrink it for the keyboard: lift the sheet here. */}
+      <KeyboardAvoidingView behavior="padding" style={styles.overlay}>
         <View style={[styles.sheet, { backgroundColor: bgSheet }]}>
           <View style={styles.handle} />
 
@@ -152,7 +153,7 @@ export default function ServiceFeeModal({ visible, onConfirm, onCancel }) {
 
           <View style={{ height: 28 }} />
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
