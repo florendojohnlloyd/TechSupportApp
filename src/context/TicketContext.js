@@ -214,7 +214,7 @@ export const TicketProvider = ({ children }) => {
       if (!ns || ns.sentAt || ns.error) continue;
       let result;
       try {
-        await addCaseReport(ns.caseNo, ns.text);
+        await addCaseReport(ns.caseNo, ns.text, ns.fields);
         result = { sentAt: Date.now() };
       } catch (e) {
         // No signal, session ended, a host error page or NetSuite slow: next time (the portal skips a report already there).
@@ -432,9 +432,9 @@ export const TicketProvider = ({ children }) => {
 
   // Add report (the web Report panel's box, portal #149): an internal reply on the case, never sent to the customer.
   // The portal checks again that a technician is on a ticket with this case.
-  const addCaseReport = async (caseNo, text) => {
+  const addCaseReport = async (caseNo, text, serviceReport) => {
     if (viewAs) throw new Error(viewOnlyMessage());
-    return portalFetch('/api/scheduler/netsuite-cases', { method: 'POST', body: { action: 'report', caseNo, text } });
+    return portalFetch('/api/scheduler/netsuite-cases', { method: 'POST', body: { action: 'report', caseNo, text, serviceReport } });
   };
 
   const closeNetsuiteCase = async (ticket) => {
@@ -489,7 +489,12 @@ export const TicketProvider = ({ children }) => {
     // An FSE's Done with an Action also goes on the NetSuite case as a report (flushNetsuite), for those the portal allows.
     const caseNo = (getTicket(ticketId)?.jtNo || '').replace(/\D/g, '');
     if (status === 'CLOSED' && details.serviceFindings && user?.canAddReports && caseNo) {
-      details.netsuiteReport = { caseNo, text: netsuiteReportText({ ...getTicket(ticketId), ...updates }) };
+      details.netsuiteReport = {
+        caseNo,
+        text: netsuiteReportText({ ...getTicket(ticketId), ...updates }),
+        // The case's Service Report fields (portal 2026-12-14; an older portal ignores them).
+        fields: { diagnostic: details.diagnosticDone, action_done: details.serviceFindings, recommendation: details.recommendation },
+      };
     }
     keepReport(ticketId, historyEntry ? { ...details, history: [...prevHistory, historyEntry] } : details);
     setTickets(prev => prev.map(t => {
