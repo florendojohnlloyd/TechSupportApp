@@ -3,7 +3,7 @@ import { Alert, AppState } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAuth } from './AuthContext';
 import { PORTAL_URL, portalFetch, ticketFromJob, STATUS_TO_PORTAL, intakeOf } from '../utils/portal';
-import { reportsKeyOf, withReport, staleReportIds, changedReport, unsentOf, afterSend } from '../utils/reports';
+import { reportsKeyOf, withReport, staleReportIds, changedReport, unsentOf, afterSend, netsuiteReportText } from '../utils/reports';
 
 // Offline (an FSE on site without signal): their last jobs list and the case messages read are kept on the phone, so
 // tickets, notes and client details still open. Per person; removed when they sign out or their session ends.
@@ -191,7 +191,7 @@ export const TicketProvider = ({ children }) => {
     try {
       for (let pass = 0; pass < 3; pass++) {   // a change made while sending goes on the next pass
         const todo = Object.entries(await readReports()).map(([id, r]) => [id, unsentOf(r)]).filter(([, sent]) => sent);
-        if (!todo.length) return;
+        if (!todo.length) break;
         for (const [id, sent] of todo) {
           try {
             await portalFetch('/api/scheduler/my-jobs', { method: 'PATCH', body: { id, report: sent } });
@@ -201,8 +201,31 @@ export const TicketProvider = ({ children }) => {
           await changeReports((all) => { if (!all[id]) return false; all[id] = afterSend(all[id], sent); });
         }
       }
+      await flushNetsuite();
     } finally {
       flushingReports.current = false;
+    }
+  };
+  // A Done's report for the NetSuite case (kept with the job's details as `netsuiteReport`): sent once, again while
+  // there is no signal; a refusal the portal explains (no access, locked case, NetSuite error) is told once, not retried.
+  const flushNetsuite = async () => {
+    for (const [id, r] of Object.entries(await readReports())) {
+      const ns = r.netsuiteReport;
+      if (!ns || ns.sentAt || ns.error) continue;
+      let result;
+      try {
+        await addCaseReport(ns.caseNo, ns.text);
+        result = { sentAt: Date.now() };
+      } catch (e) {
+        // No signal, session ended, a host error page or NetSuite slow: next time (the portal skips a report already there).
+        if (e.sessionEnded || !e.data?.error || e.status === 504) return;
+        result = { error: e.message };
+        Alert.alert('Report not added to NetSuite', `Case ${ns.caseNo}: ${e.message}\n\nThe ticket is closed. Add the report from the ticket's NetSuite messages, or in NetSuite.`);
+      }
+      await changeReports((all) => {
+        if (all[id]?.netsuiteReport?.text !== ns.text) return false;   // a newer Done came while sending: that one goes next
+        all[id] = { ...all[id], netsuiteReport: { ...ns, ...result } };
+      });
     }
   };
   /** The list with each job's kept details on top; old copies of jobs no longer in the person's own list leave the phone. */
@@ -463,6 +486,11 @@ export const TicketProvider = ({ children }) => {
     // (an image: the portal keeps it and the summary reads it again).
     const { status, pendingReason, signatureUri, ...details } = updates;
     const prevHistory = getTicket(ticketId)?.history || [];
+    // An FSE's Done with an Action also goes on the NetSuite case as a report (flushNetsuite), for those the portal allows.
+    const caseNo = (getTicket(ticketId)?.jtNo || '').replace(/\D/g, '');
+    if (status === 'CLOSED' && details.serviceFindings && user?.canAddReports && caseNo) {
+      details.netsuiteReport = { caseNo, text: netsuiteReportText({ ...getTicket(ticketId), ...updates }) };
+    }
     keepReport(ticketId, historyEntry ? { ...details, history: [...prevHistory, historyEntry] } : details);
     setTickets(prev => prev.map(t => {
       if (t.id !== ticketId) return t;

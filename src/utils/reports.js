@@ -38,6 +38,27 @@ export const afterSend = (r, sent) => ({
     .filter(k => !(k in sent) || JSON.stringify(r[k]) !== JSON.stringify(sent[k])),
 });
 
+/** The service fee as the report shows it. */
+export const feeLabel = (t) => (t.feeType === 'warranty' ? 'Warranty'
+  : t.feeType === 'no_fee' ? 'No Service Fee (Free)'
+  : `₱${parseFloat(t.serviceFee || 0).toLocaleString('en-PH', { minimumFractionDigits: 2 })}`);
+
+const when = (iso) => (iso
+  ? new Date(iso).toLocaleString('en-PH', { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '');
+
+/** The Done report as text for the NetSuite case (the portal's Add report, which starts it with "Report by <FSE>
+ *  (via Portal):"). Empty lines left out; under the portal's 4,000 characters with that lead. */
+export const netsuiteReportText = (t) => {
+  const used = [...(t.backupParts || []), ...(t.partsRequests || []).flatMap(r => r.parts || [])]
+    .filter(p => p.usedOnSite).map(p => (p.qty ? `${p.name} × ${p.qty}` : p.name)).join(', ');
+  return [
+    ['', 'Service report (FSE app, Done)'],
+    ['Machine', [t.productModel, t.serialNo && `Serial ${t.serialNo}`].filter(Boolean).join(' · ')],
+    ['Diagnostic', t.diagnosticDone], ['Action done', t.serviceFindings], ['Recommendation', t.recommendation],
+    ['Parts used', used], ['Service fee', feeLabel(t)], ['Arrived', when(t.arrivalAt)], ['Done', when(t.closedAt)],
+  ].filter(([, v]) => v).map(([k, v]) => (k ? `${k}: ${v}` : v)).join('\n').slice(0, 3900);
+};
+
 /** Copies to drop: the job left the person's list and the copy was last changed over 45 days ago (the portal lists
  *  30 days), so a list that comes back short never drops recent work. */
 export const staleReportIds = (all, listIds, now = Date.now()) => {

@@ -17,6 +17,7 @@ import {
 // portal sends the email and keeps the signature (/api/scheduler/sign-requests).
 const ESIGN_BASE_URL = 'https://esign-server.vercel.app';
 import { PORTAL_URL, portalFetch } from '../utils/portal';
+import { feeLabel } from '../utils/reports';
 import { Ionicons } from '@expo/vector-icons';
 import { SvgXml } from 'react-native-svg';
 import * as Print from 'expo-print';
@@ -151,9 +152,7 @@ function PrintPreviewModal({ visible, ticket, sigUri, onClose }) {
         ? `<img src="${formattedSig}" style="width:280px;height:110px;border:1px solid #ccc;border-radius:6px;object-fit:contain;background:#fff;margin-top:8px;display:block"/>`
         : '<p style="color:#888;font-style:italic;margin-top:8px">No signature captured</p>';
 
-    const feeDisplay = ticket.feeType === 'warranty' ? 'Warranty'
-      : ticket.feeType === 'no_fee' ? 'No Service Fee (Free)'
-      : `₱${parseFloat(ticket.serviceFee || 0).toLocaleString('en-PH', { minimumFractionDigits: 2 })}`;
+    const feeDisplay = feeLabel(ticket);
     const feeNote = ticket.feeType === 'warranty' ? 'Covered under warranty'
       : ticket.feeType === 'no_fee' ? 'No charge applied' : 'Total service charge';
     return `<!DOCTYPE html><html><head><meta charset="utf-8"/>
@@ -559,9 +558,7 @@ export default function ServiceSummarySheet({ visible, ticket, onClose }) {
     setShowEmailModal(false);
     setSendingEmail(true);
     try {
-      const feeDisplay = ticket.feeType === 'warranty' ? 'Warranty'
-        : ticket.feeType === 'no_fee' ? 'No Service Fee (Free)'
-        : `₱${parseFloat(ticket.serviceFee || 0).toLocaleString('en-PH', { minimumFractionDigits: 2 })}`;
+      const feeDisplay = feeLabel(ticket);
 
       // With a portal: the portal emails the client from ES Print and keeps the signature (the
       // request id stands in for the old token, so polling resumes when the sheet is reopened).

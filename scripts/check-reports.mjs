@@ -1,7 +1,7 @@
 // Self-check: what an FSE filled in on a job comes back after a reload, what the portal has not taken yet is sent,
 // and old copies leave the phone but never recent work. Made-up data only. Run: node scripts/check-reports.mjs
 import assert from 'node:assert/strict';
-const { withReport, changedReport, unsentOf, afterSend, staleReportIds } = await import('../src/utils/reports.js');
+const { withReport, changedReport, unsentOf, afterSend, staleReportIds, netsuiteReportText, feeLabel } = await import('../src/utils/reports.js');
 
 // The portal's job with the phone's details on top; keptAt and unsent stay out of the ticket.
 const job = { id: '7', status: 'CLOSED', history: [] };
@@ -37,4 +37,19 @@ const all = {
 };
 assert.deepEqual(staleReportIds(all, ['7'], now), ['8', '10']);
 assert.deepEqual(staleReportIds(all, [], now), ['7', '8', '10']);   // an empty list never drops recent work (9)
+// The Done report for the NetSuite case: the filled-in lines only, used parts only, under the portal's limit.
+const text = netsuiteReportText({
+  productModel: 'Printer X1', serialNo: 'SN-1', diagnosticDone: 'Worn roller', serviceFindings: 'Replaced roller',
+  serviceFee: '1500', backupParts: [{ name: 'Roller', qty: 1, usedOnSite: true }, { name: 'Belt', usedOnSite: false }],
+  partsRequests: [{ parts: [{ name: 'Gear', usedOnSite: true }] }], closedAt: '2026-12-14T02:30:00Z',
+});
+const lines = text.split('\n');
+assert.deepEqual(lines.slice(0, 6), [
+  'Service report (FSE app, Done)', 'Machine: Printer X1 · Serial SN-1', 'Diagnostic: Worn roller',
+  'Action done: Replaced roller', 'Parts used: Roller × 1, Gear', 'Service fee: ₱1,500.00',
+]);
+assert.match(lines[6], /^Done: .*2026/);
+assert.equal(lines.length, 7);   // no Recommendation, no Arrived
+assert.equal(feeLabel({ feeType: 'warranty', serviceFee: '500' }), 'Warranty');
+assert.ok(netsuiteReportText({ serviceFindings: 'x'.repeat(9000) }).length <= 3900);
 console.log('reports ok');
