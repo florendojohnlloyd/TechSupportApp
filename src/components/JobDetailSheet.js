@@ -92,7 +92,7 @@ const StableSearchInput = React.memo(function StableSearchInput({
 function CheckItem({ checked, onToggle, label, required, children, blue, isDark, textMain, textMuted }) {
   return (
     <View>
-      <TouchableOpacity style={styles.checkRow} onPress={onToggle} activeOpacity={0.75}>
+      <TouchableOpacity style={styles.checkRow} onPress={onToggle} disabled={!onToggle} activeOpacity={0.75}>
         <View style={[
           styles.checkbox,
           { borderColor: checked ? blue : (isDark ? 'rgba(255,255,255,0.25)' : 'rgba(0,0,0,0.2)') },
@@ -214,9 +214,14 @@ export default function JobDetailSheet({ visible, ticket, onClose, onOpenFull })
   // ── Early return AFTER all hooks ──────────────────────────────
   if (!ticket) return null;
 
+  // Accounting Approval is the NetSuite case's checkbox, ticked by AR (owner, 2026-12-14: no onsite before it).
+  // Unknown (an older portal, or NetSuite not read yet) falls back to the FSE's own tick as before.
+  const nsApproved = ticket.nsStatus?.accountingApproved;
+  const accountingOk = nsApproved ?? accounting;
+
   const canStart =
     jobTicket && jobTicketNo.trim().length > 0 &&
-    accounting &&
+    accountingOk &&
     backupPart && selectedParts.length > 0;
 
   const handleStartOnsite = () => {
@@ -236,7 +241,7 @@ export default function JobDetailSheet({ visible, ticket, onClose, onOpenFull })
         jobTicketNo: jobTicketNo.trim(),
         checklist: {
           jobTicketNo: jobTicketNo.trim(),
-          accounting, budget, backupPart,
+          accounting: accountingOk, budget, backupPart,
           backupParts: selectedParts.map(p => ({ code: p.name, name: p.name, qty: p.qty })),
         },
         backupParts: selectedParts.map(p => ({ code: p.name, name: p.name, qty: p.qty })),
@@ -413,10 +418,21 @@ export default function JobDetailSheet({ visible, ticket, onClose, onOpenFull })
 
               {/* 2. Accounting Approval */}
               <CheckItem
-                checked={accounting} onToggle={() => setAccounting(v => !v)}
+                checked={accountingOk} onToggle={nsApproved === undefined ? () => setAccounting(v => !v) : undefined}
                 label="Accounting Approval" required
                 blue={blue} isDark={isDark} textMain={textMain} textMuted={textMuted}
-              />
+              >
+                {nsApproved !== undefined && (
+                  <View style={styles.partsHintRow}>
+                    <Ionicons name={nsApproved ? 'checkmark-circle-outline' : 'time-outline'} size={13} color={nsApproved ? '#34D399' : '#F87171'} />
+                    <Text style={[styles.partsHintText, nsApproved && { color: '#34D399' }]}>
+                      {nsApproved
+                        ? 'Approved by accounting in NetSuite'
+                        : 'Waiting for accounting to approve it in NetSuite. Pull down on Home to check again.'}
+                    </Text>
+                  </View>
+                )}
+              </CheckItem>
 
               {/* 3. Budget Request */}
               <CheckItem
