@@ -32,7 +32,7 @@ Support can also close any open ticket as solved by phone or remote.
 
 ### FSE steps on an assigned job
 
-1. **Service type:** Phone Support (goes straight to Done) or Onsite. Onsite needs the checklist: job ticket #, accounting approval, backup part (budget optional). Accounting approval is read from the NetSuite case (`custevent2`, ticked by AR); onsite stays locked until it is ticked (the FSE ticks it only when the portal can't tell).
+1. **Service type:** Phone Support (goes straight to Done) or Onsite. Onsite needs the checklist: job ticket # and accounting approval (budget request and backup part optional; a ticked backup part needs at least one part). Accounting approval is read from the NetSuite case (`custevent2`, ticked by AR); onsite stays locked until it is ticked (the FSE ticks it only when the portal can't tell).
 2. **Start Onsite:** the ticket becomes **Onsite**.
 3. **Mark as Ongoing:** on the way, with GPS.
 4. **On Arrival:** GPS, and the service fee (fee, no fee, or warranty).

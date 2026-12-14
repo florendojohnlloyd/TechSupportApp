@@ -222,7 +222,7 @@ export default function JobDetailSheet({ visible, ticket, onClose, onOpenFull })
   const canStart =
     jobTicket && jobTicketNo.trim().length > 0 &&
     accountingOk &&
-    backupPart && selectedParts.length > 0;
+    (!backupPart || selectedParts.length > 0); // optional (owner, 2026-12-14), but ticked needs a part
 
   const handleStartOnsite = () => {
     if (!canStart) return;
@@ -230,7 +230,7 @@ export default function JobDetailSheet({ visible, ticket, onClose, onOpenFull })
       `Job Ticket #${jobTicketNo.trim()}`,
       'Accounting Approval ✓',
       budget ? 'Budget Request ✓' : null,
-      `Back Up Part ✓ (${selectedParts.map(p => `${p.name} x${p.qty}`).join(', ')})`,
+      backupPart ? `Back Up Part ✓ (${selectedParts.map(p => `${p.name} x${p.qty}`).join(', ')})` : null,
     ].filter(Boolean).join(', ');
 
     updateTicket(
@@ -449,7 +449,7 @@ export default function JobDetailSheet({ visible, ticket, onClose, onOpenFull })
                   setBackupPart(next);
                   if (!next) { setSelectedParts([]); setPartsSearch(''); setShowPartsDropdown(true); }
                 }}
-                label="Back Up Part" required
+                label="Back Up Part" required={false}
                 blue={blue} isDark={isDark} textMain={textMain} textMuted={textMuted}
               >
                 {backupPart && (
