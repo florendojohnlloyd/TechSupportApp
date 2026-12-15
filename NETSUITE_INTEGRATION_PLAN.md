@@ -196,6 +196,16 @@ Verified 2026-12-08: portal `tsc`, all tests (new `tests/scheduler-sign-request.
 
 **2026-12-12, owner's request:** the client's email and `/sign` page list the FSE's Diagnostic and Recommendation around the Action done (the FSM document's service report: diagnostic, action done, recommendation); before, only the Action. Portal change in PR #151's `modules/scheduler/utils/sign-request.ts` (`diagnostic`, `recommendation` in the details, 500 characters each like the rest); test updated, 5 of 5 pass, `tsc` clean; PR #151 `b02bf838`. The app sends both with *Send Email*. **Owner's go:** staging `sandbox` `c8c60580` (cherry-pick without the test and OVERVIEW, which `sandbox` lacks; `tsc` clean), Render deploy by hand, live 2:10 PM; app OTA `c4c866f5` (2:07 PM). Not yet seen in a real email.
 
+**2026-12-15, staging rebuilt; e-sign to `main` (owner's go):**
+- **Staging rebuild:** the owner rebuilt staging `sandbox` as `main` #247 plus the client e-sign (`82cf1a06`). Its migration is named 170 there. It went live at 4:10 PM after a Manual Deploy.
+- **The app still works on it:** everything else the app uses is on `main`: the mobile API (#28), the empty Recommendation (#239) and the Done's Service Status (#243). Checked on the emulator, view only: Home, a test ticket, and a done job's Service Summary.
+- **E-sign rebuilt for `main`:** the owner said to put the e-sign in the portal batch. It is rebuilt on current `main` as portal branch `feat/scheduler-esign-main` `a78f11b5`. That is a local commit in folder `esprint-portal-esign`, not pushed. It has staging's e-sign code plus #151's test and docs.
+- **Migration 173:** 170 is now dev's `170_machine_trade_in_recert.sql`. The SQL is IF NOT EXISTS, so staging running it again under the new name changes nothing.
+- **Checks:** `tsc` clean. 386 tests pass and 32 are skipped (none of them e-sign). The e-sign and route-guard tests pass, 9 of 9.
+- **Next:** the overall portal session pushes it and opens the PR, which replaces #151. The merge and the production deploy wait for the owner's go.
+- **Production email:** production also needs an email sender before the e-sign can email there: `CHATBOT_EMAIL_FROM` and AWS keys allowed to send through SES, in Amplify. Both were missing on 2026-12-11.
+- **Not yet:** the signed PDF.
+
 ## The FSE flow follows the FSM process document (2026-12-09)
 
 The requesters' document "Fsm App For Technical" (`fsm.app.process.docx`, shared by the app owner on 2026-12-08) is the FSE flow they want. It has 16 steps on the app's demo screens: ticket preview with Accept, the requirements checklist (job ticket, accounting approval, budget request, backup parts), start, arrival with the service fee, service details (done or pending, parts used, location, activity logs), the service report (diagnostic, action done, recommendation), the client e-sign, and the summary. In the document, NetSuite is the source of the ticket data, budget requests and backup parts are NetSuite Requisitions, and the accounting approval is read from NetSuite. The Scheduler is not mentioned.
