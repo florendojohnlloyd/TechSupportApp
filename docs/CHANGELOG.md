@@ -12,7 +12,7 @@ Newest first. Add a line with every change to the app (and to the portal pieces 
   | Remote Support | L2 Done | Service Done |
   | Installation, Onsite, Others | L1 Done | Service Done |
 
-  A job with no service type goes by its type (Phone Support L1 Done, Remote Support L2 Done, the rest Service Done). No portal change: the portal already takes the three names. `src/utils/reports.js` (`serviceStatusOf`), `src/context/TicketContext.js`, `scripts/check-reports.mjs` (every job type both ways). Checked: `check-reports`, `check-intake` and `check-pending-visit` pass; the files parse.
+  A job with no service type goes by its type (Phone Support L1 Done, Remote Support L2 Done, the rest Service Done). No portal change: the portal already takes the three names. `src/utils/reports.js` (`serviceStatusOf`), `src/context/TicketContext.js`, `scripts/check-reports.mjs` (every job type both ways). Checked: `check-reports`, `check-intake` and `check-pending-visit` pass; the files parse. Sent to phones by OTA `8323ef3c` (12:16 PM, commit `324d6b2`; owner's go). Seen on the emulator against staging at 12:22 PM: a Phone Support job the FSE took Onsite (No Service Fee) set sandbox case 5514 from L1 Done to Service Done; Diagnostic, Action, Recommendation and the message came too. L2 Done not seen yet: it needs a Remote Support job on staging. The Service Charge step refuses a Service Fee of ₱0.00, so a Done with no fee line comes only from the Phone Support button.
 - **Seen on the emulator against staging (11:34 AM): the Done set the case's Service Status.** Sandbox case 5514, an Installation job the FSE resolved by Phone Support:
   - Service Status went from Pending Service to L1 Done.
   - Diagnostic and Action were set.
