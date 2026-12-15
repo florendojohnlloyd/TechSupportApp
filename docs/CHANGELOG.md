@@ -4,6 +4,7 @@ Newest first. Add a line with every change to the app (and to the portal pieces 
 
 ## 2026-12-15
 
+- **Portal PR #28 (the app's API) merged into `main` (owner's go).** Squash `ac220dbe`, after merging `main` in (`afd398ba`: #233's one-token writes kept with the Done report's Service Report fields; the write gate allows those three fields; tested, `tsc` clean, 361 pass). Production gets `/my-jobs`, `/team`, the job reports, the Service Report fields and the Accounting Approval with the next `main` deploy. The app still points at staging (no app change).
 - **OTA update published (owner's go).** EAS Update `1c3a8e56` on channel `main`, runtime 1.1.0, Android, 8:09 AM (commit `e402a33`): Back Up Part optional in the onsite checklist (2026-12-14). The bundle has the staging address and the new code.
 - **Seen on the emulator against staging (8:57 AM):** on NetSuite sandbox case 5514 (Accounting Approval ticked) the onsite checklist shows Accounting Approval ticked with "Approved by accounting in NetSuite" and cannot be unticked; Back Up Part shows OPTIONAL; *Done — Open Ticket* is open with Job Ticket and the approval only. The locked case (approval not ticked) is not tested yet: no sandbox case without it found.
 
