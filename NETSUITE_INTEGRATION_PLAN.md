@@ -126,7 +126,7 @@ Holes found (from the test and the portal's session code). **1–5 fixed in the 
 
 | Limit | Next step |
 |---|---|
-| GPS, findings, fee, parts and the report are saved on the portal per job since 2026-12-12 (Service report below), on staging only until PR #28 merges; the client's e-signature goes to the portal once `feat/scheduler-esign` is live (see Client e-sign) | Show the report on the web Scheduler, once the managers say what they need |
+| GPS, findings, fee, parts and the report are saved on the portal per job since 2026-12-12 (Service report below), in `main` since PR #28 merged (2026-12-15); the client's e-signature goes to the portal (e-sign on staging since 2026-12-11, on production since 2026-12-15 by #251; see Client e-sign) | Show the report on the web Scheduler, once the managers say what they need |
 | FSEs read their own tickets' case messages on production since portal #149 (`main` 51de1b3b, 2026-12-08, `canReportOnCase`); staging has it since the 2026-12-11 update (`sandbox` `cc0b306e`, live 08:44) | Test an FSE's own ticket on staging |
 | New jobs appear on pull-to-refresh, not on their own | Push notifications on assignment |
 | Portal #159 (`main` 6c9b4571, 2026-12-09): the app shows a web Pending's Why pending and Next visit date and keeps them on save, but can't set them (its Pending is still `fail`). PR #28's `/my-jobs` (30 days back) and `/team` (14 days) leave out an older ticket that comes back on its visit day, and its PATCH doesn't clear the two fields on another status | In PR #28 (needs the go): also return `pending` jobs whose `next_visit_date` is today or later, clear the fields on another status, and decide whether the app's Pending should send a reason and date |
@@ -202,8 +202,11 @@ Verified 2026-12-08: portal `tsc`, all tests (new `tests/scheduler-sign-request.
 - **E-sign rebuilt for `main`:** the owner said to put the e-sign in the portal batch. It is rebuilt on current `main` as portal branch `feat/scheduler-esign-main` `a78f11b5`. That is a local commit in folder `esprint-portal-esign`, not pushed. It has staging's e-sign code plus #151's test and docs.
 - **Migration 173:** 170 is now dev's `170_machine_trade_in_recert.sql`. The SQL is IF NOT EXISTS, so staging running it again under the new name changes nothing.
 - **Checks:** `tsc` clean. 386 tests pass and 32 are skipped (none of them e-sign). The e-sign and route-guard tests pass, 9 of 9.
-- **Next:** the overall portal session pushes it and opens the PR, which replaces #151. The merge and the production deploy wait for the owner's go.
-- **Production email:** production also needs an email sender before the e-sign can email there: `CHATBOT_EMAIL_FROM` and AWS keys allowed to send through SES, in Amplify. Both were missing on 2026-12-11.
+- **Live on production 6:35 PM (owner's go):**
+  - Portal PR #251, squash `5e6e233b`, has the same e-sign code as `a78f11b5`. #151 is closed as superseded, and the `esprint-portal-esign` folder is removed.
+  - The overall portal session ran a smoke test. `/sign/<wrong link>` shows the "not valid" page, `POST /api/sign/<wrong link>` answers 404, and `GET /api/scheduler/sign-requests` without a login answers 401.
+  - The app still talks only to staging.
+- **Production email:** production also needs an email sender before the e-sign can email there: `CHATBOT_EMAIL_FROM` and AWS keys allowed to send through SES, in Amplify. Both were missing on 2026-12-11 and are still needed. The key holder sets them before the app moves to production.
 - **Not yet:** the signed PDF.
 
 ## The FSE flow follows the FSM process document (2026-12-09)
