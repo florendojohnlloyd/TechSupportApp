@@ -4,6 +4,15 @@ Newest first. Add a line with every change to the app (and to the portal pieces 
 
 ## 2026-12-15
 
+- **Fix: the Done's Service Status follows how the FSE finished (owner).** Found before testing L2 Done: since `b644420`, a Remote Support job the FSE resolved with the Phone Support button set "L1 Done", not "L2 Done". The owner chose the rule by how the FSE finished:
+
+  | Job type | Phone Support button | Onsite |
+  |---|---|---|
+  | Phone Support | L1 Done | Service Done |
+  | Remote Support | L2 Done | Service Done |
+  | Installation, Onsite, Others | L1 Done | Service Done |
+
+  A job with no service type goes by its type (Phone Support L1 Done, Remote Support L2 Done, the rest Service Done). No portal change: the portal already takes the three names. `src/utils/reports.js` (`serviceStatusOf`), `src/context/TicketContext.js`, `scripts/check-reports.mjs` (every job type both ways). Checked: `check-reports`, `check-intake` and `check-pending-visit` pass; the files parse.
 - **Seen on the emulator against staging (11:34 AM): the Done set the case's Service Status.** Sandbox case 5514, an Installation job the FSE resolved by Phone Support:
   - Service Status went from Pending Service to L1 Done.
   - Diagnostic and Action were set.

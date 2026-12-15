@@ -1,7 +1,7 @@
 // Self-check: what an FSE filled in on a job comes back after a reload, what the portal has not taken yet is sent,
 // and old copies leave the phone but never recent work. Made-up data only. Run: node scripts/check-reports.mjs
 import assert from 'node:assert/strict';
-const { withReport, changedReport, unsentOf, afterSend, staleReportIds, netsuiteReportText, feeLabel } = await import('../src/utils/reports.js');
+const { withReport, changedReport, unsentOf, afterSend, staleReportIds, netsuiteReportText, feeLabel, serviceStatusOf } = await import('../src/utils/reports.js');
 
 // The portal's job with the phone's details on top; keptAt and unsent stay out of the ticket.
 const job = { id: '7', status: 'CLOSED', history: [] };
@@ -56,4 +56,15 @@ assert.ok(!/Service fee/.test(netsuiteReportText({ serviceFindings: 'x', service
 assert.ok(!/Service fee/.test(netsuiteReportText({ serviceFindings: 'x' })));
 assert.match(netsuiteReportText({ serviceFindings: 'x', feeType: 'no_fee' }), /Service fee: No Service Fee \(Free\)/);
 assert.ok(netsuiteReportText({ serviceFindings: 'x'.repeat(9000) }).length <= 3900);
+
+// The case's Service Status on Done: Onsite is Service Done; by phone, a Remote job L2 Done, any other L1 Done.
+for (const [jobType, byPhone, onsite, none] of [
+  ['hotline', 'L1 Done', 'Service Done', 'L1 Done'], ['remote', 'L2 Done', 'Service Done', 'L2 Done'],
+  ['installation', 'L1 Done', 'Service Done', 'Service Done'], ['onsite', 'L1 Done', 'Service Done', 'Service Done'],
+  ['others', 'L1 Done', 'Service Done', 'Service Done'], [undefined, 'L1 Done', 'Service Done', 'Service Done'],
+]) {
+  assert.equal(serviceStatusOf({ jobType, serviceType: 'phone_support' }), byPhone, `${jobType} by phone`);
+  assert.equal(serviceStatusOf({ jobType, serviceType: 'onsite' }), onsite, `${jobType} onsite`);
+  assert.equal(serviceStatusOf({ jobType }), none, `${jobType} with no service type`);
+}
 console.log('reports ok');

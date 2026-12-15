@@ -3,7 +3,7 @@ import { Alert, AppState } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAuth } from './AuthContext';
 import { PORTAL_URL, portalFetch, ticketFromJob, STATUS_TO_PORTAL, intakeOf } from '../utils/portal';
-import { reportsKeyOf, withReport, staleReportIds, changedReport, unsentOf, afterSend, netsuiteReportText } from '../utils/reports';
+import { reportsKeyOf, withReport, staleReportIds, changedReport, unsentOf, afterSend, netsuiteReportText, serviceStatusOf } from '../utils/reports';
 
 // Offline (an FSE on site without signal): their last jobs list and the case messages read are kept on the phone, so
 // tickets, notes and client details still open. Per person; removed when they sign out or their session ends.
@@ -492,14 +492,11 @@ export const TicketProvider = ({ children }) => {
       details.netsuiteReport = {
         caseNo,
         text: netsuiteReportText({ ...getTicket(ticketId), ...updates }),
-        // The case's Service Report fields (portal 2026-12-14; an older portal ignores them), and its Service Status (owner,
-        // 2026-12-15: on Done, Phone Support L1 Done, Remote Support L2 Done, the rest Service Done). Phone Support is a
-        // hotline job, or any job the FSE chose to resolve by phone.
+        // The case's Service Report fields (portal 2026-12-14; an older portal ignores them), and its Service Status.
         fields: {
           diagnostic: details.diagnosticDone, action_done: details.serviceFindings,
           recommendation: details.recommendation || '',  // '' clears an earlier visit's
-          service_status: getTicket(ticketId)?.serviceType === 'phone_support' || getTicket(ticketId)?.jobType === 'hotline' ? 'L1 Done'
-            : getTicket(ticketId)?.jobType === 'remote' ? 'L2 Done' : 'Service Done',
+          service_status: serviceStatusOf(getTicket(ticketId) || {}),
         },
       };
     }

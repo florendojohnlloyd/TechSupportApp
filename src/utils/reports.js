@@ -60,6 +60,12 @@ export const netsuiteReportText = (t) => {
   ].filter(([, v]) => v).map(([k, v]) => (k ? `${k}: ${v}` : v)).join('\n').slice(0, 3900);
 };
 
+/** The NetSuite case's Service Status on Done, by how the FSE finished (owner, 2026-12-15): Onsite "Service Done";
+ *  without going onsite, a Remote Support job "L2 Done", any other "L1 Done". No service type: by the job's type. */
+export const serviceStatusOf = (t) => (t.serviceType === 'onsite' ? 'Service Done'
+  : t.jobType === 'remote' ? 'L2 Done'
+  : t.serviceType === 'phone_support' || t.jobType === 'hotline' ? 'L1 Done' : 'Service Done');
+
 /** Copies to drop: the job left the person's list and the copy was last changed over 45 days ago (the portal lists
  *  30 days), so a list that comes back short never drops recent work. */
 export const staleReportIds = (all, listIds, now = Date.now()) => {
