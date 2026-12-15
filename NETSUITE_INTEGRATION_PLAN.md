@@ -242,6 +242,14 @@ Found on the emulator (owner): a ticket closed on a phone showed an empty servic
 - **App, OTA `4702709a`:** sends what changed at once (and again with each load and every minute while any wait; kept on the phone without signal), and reads `service_report` back, so every phone and the Support and Branch Manager screens show the same summary. A copy kept before this sends everything once. A 4xx (not on the job, a portal without reports, e.g. production until PR #28 merges) keeps it on that phone only.
 - **Not yet:** the web Scheduler does not show the report; production gets it when PR #28 merges.
 
+## Web version in the portal (2026-12-15)
+
+- **Decided (owner):** the portal version is this app built for the web (`npx expo export --platform web`), served from the portal's own address under `/fse`, so it shares the portal's login cookie with no CORS. It gets **its own card on the portal dashboard** (owner's choice over a button inside the Support Scheduler card).
+- **Local test (2026-12-15):** the web build on `http://localhost:8090` with `/api` passed to staging, signed in with a Scheduler Admin account: Manager Home, job pages and View as (FSE Home, Done and Onsite job pages) work on a laptop and at phone width. Two rounds of web fixes followed in the app the same day (see docs/CHANGELOG.md: address per screen, 640 px column, date fields, messages, Refresh, locations, report escaping, e-sign check limit, amounts…), in the working tree of `feat/portal-integration`, not committed yet.
+- **Found in the portal:** its `SessionKeepAlive` (every portal page) signs everyone out when localStorage `esprint_last_activity` is 60 minutes old. The app now sets that mark on the person's own input, as portal pages do, so an open portal tab does not sign the FSE out of the app.
+- **Next:** app: serve under `/fse` (Expo `experiments.baseUrl`), API on the page's own address, use an existing portal sign-in instead of a second login. Portal: a PR from branch `feat/fse-web-module` (worktree `C:/Users/WEB-DEV/esprint-portal-fse`, from origin/main `ea0f2cb8`) for the card and serving `/fse` (single-page fallback, cache headers, security headers check, docs). Then staging (Render build minutes, owner's go) and production by PR on Mark's go.
+- **To check:** portal #252 (`ea0f2cb8`) made the Scheduler's Close treat an "Ink User?" refusal as not an error; whether the app's *Close NetSuite case* should mirror it.
+
 ## Decisions still needed
 
 1. Who approves parts and budget requests (the old app design says budget needs manager approval)?

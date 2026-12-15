@@ -3,7 +3,7 @@ import React from 'react';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator, BottomTabBar } from '@react-navigation/bottom-tabs';
-import { ActivityIndicator, View } from 'react-native';
+import { ActivityIndicator, Platform, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
 import { useAuth } from '../context/AuthContext';
@@ -79,6 +79,32 @@ function TicketsStack() {
     </Stack.Navigator>
   );
 }
+
+// Web build: every screen gets its own address, so the browser's Back button and a page refresh stay in the app.
+// Detail paths repeat under tickets/ for the Tickets tab's own stack. The phone app keeps no linking.
+const detailPaths = (prefix) => ({
+  FSETicketDetail: `${prefix}job/:ticketId`,
+  BMTicketDetail: `${prefix}ticket/:ticketId`,
+  TicketDetail: `${prefix}case/:ticketId`,
+  CreateTicket: `${prefix}new`,
+});
+const linking = Platform.OS === 'web' ? {
+  prefixes: [],
+  config: {
+    screens: {
+      Login: 'login',
+      Main: {
+        screens: {
+          Home: { initialRouteName: 'HomeMain', screens: { HomeMain: '', ...detailPaths('') } },
+          Tickets: { initialRouteName: 'TicketsList', screens: { TicketsList: 'tickets', ...detailPaths('tickets/') } },
+          Routes: 'routes',
+          Notifications: 'notifications',
+          Profile: 'profile',
+        },
+      },
+    },
+  },
+} : undefined;
 
 const TAB_ICONS = {
   Home: ['home', 'home-outline'],
@@ -159,7 +185,7 @@ export default function AppNavigator() {
   };
 
   return (
-    <NavigationContainer theme={navTheme}>
+    <NavigationContainer theme={navTheme} linking={linking} documentTitle={{ formatter: () => 'Tech Support' }}>
       <Stack.Navigator screenOptions={{ headerShown: false }}>
         {!user ? (
           <Stack.Screen name="Login" component={LoginScreen} />

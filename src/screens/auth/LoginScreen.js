@@ -96,6 +96,9 @@ export default function LoginScreen() {
     setError(result.message);
   };
 
+  // The button and Enter in the last field (laptop or phone keyboard) both land here; skip while a request runs.
+  const submit = () => { if (!loading) (pwStep ? handleSetPassword : handleLogin)(); };
+
   const backToSignIn = () => { setPwStep(null); setError(''); };
 
   const quickFill = (e) => { setEmail(e); setPassword('demo123'); setError(''); };
@@ -152,7 +155,7 @@ export default function LoginScreen() {
               <>
                 <Text style={styles.stepTitle}>Set a new password</Text>
                 <Text style={styles.stepText}>Your password was set by an admin. Please choose your own password to continue.</Text>
-                {[['New password', newPw, setNewPw], ['Confirm new password', confirmPw, setConfirmPw]].map(([label, value, onChange]) => (
+                {[['New password', newPw, setNewPw], ['Confirm new password', confirmPw, setConfirmPw, submit]].map(([label, value, onChange, onSubmit]) => (
                   <View key={label} style={styles.inputWrap}>
                     <Ionicons name="lock-closed-outline" size={20} color={GRAY} style={styles.inputIcon} />
                     <TextInput
@@ -161,6 +164,7 @@ export default function LoginScreen() {
                       placeholderTextColor={GRAY}
                       value={value}
                       onChangeText={onChange}
+                      onSubmitEditing={onSubmit}
                       secureTextEntry={!showPassword}
                       autoCapitalize="none"
                       autoCorrect={false}
@@ -196,6 +200,7 @@ export default function LoginScreen() {
                 placeholderTextColor={GRAY}
                 value={password}
                 onChangeText={setPassword}
+                onSubmitEditing={submit}
                 secureTextEntry={!showPassword}
                 style={styles.input}
               />
@@ -232,7 +237,7 @@ export default function LoginScreen() {
             )}
 
             {/* Login button */}
-            <PressableScale onPress={pwStep ? handleSetPassword : handleLogin} disabled={loading}>
+            <PressableScale onPress={submit} disabled={loading}>
               <View style={[styles.loginBtn, loading && { opacity: 0.75 }]}>
                 <Text style={styles.loginBtnText}>
                   {pwStep ? (loading ? 'Saving...' : 'Save & Sign In') : (loading ? 'Signing in...' : 'Login')}

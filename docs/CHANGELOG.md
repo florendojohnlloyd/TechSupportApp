@@ -4,6 +4,28 @@ Newest first. Add a line with every change to the app (and to the portal pieces 
 
 ## 2026-12-15
 
+- **Web build: second round, from a read-only code check.** Eight agents read the code for what breaks in a browser; a second agent tried to disprove each finding (57 findings, many of them one bug seen by several agents; 5 were disproved, mostly because the first round below had already fixed them). Fixed:
+  - Branch Manager dates work on the web: Move / Proceed to Onsite *Schedule Date*, and New / Edit ticket *Date* and *Est. End Date* use the browser's own date field (the date picker showed nothing on the web). `src/components/WebDateInput.js`, `BMTicketDetailScreen.js`, `PortalCreateTicketScreen.js`.
+  - Messages show on the web (refused saves, load errors, e-sign errors, "View only"): Alert uses the browser's alert. `App.js`.
+  - Served inside the portal, open portal pages sign everyone out when the shared last-activity mark is 60 minutes old: the app now sets that mark on the person's own input, as portal pages do. `App.js`.
+  - A *Refresh* button on Home on the web (a browser has no pull-down); the "pull down" hints say so on the web. Support and Branch Manager Home also got pull-to-refresh on phones (the View as hint already told them to pull down). `FSEHomeScreen.js`, `HomeScreen.js`, `JobDetailSheet.js`, `ViewAs.js`.
+  - Locations: when no street address comes back (always on the web), the coordinates are saved instead of "Location captured (address unavailable)". Phones too. `FSETicketDetailScreen.js`.
+  - Service report: every ticket text is escaped in the report HTML (on the web that HTML runs in the app's own page, so markup in a field could have run with the portal session); on the web the client's signature goes in as an image, and *Send Email* / *Share PDF* are hidden (*Print* offers Save as PDF). Phones get the escaping. `ServiceSummarySheet.js`.
+  - The e-sign check stops after 15 minutes while the summary is open, starts again at each opening, and pauses in hidden web tabs: it kept the portal session alive past the 60-minute idle rule. *Check Now* still works. Phones too.
+  - Amounts: on the web "1,500" was saved as ₱1.00. Fee and budget now read thousands commas or spaces, refuse unclear ones like "1,50", and a budget must be more than 0. Phones too. `ServiceFeeModal.js` (`amountOf`), `BudgetRequestSheet.js`.
+  - The budget "Required" warning shows above the sheet on the web (it opened behind it and froze the form).
+  - Enter signs in, and saves the new password (web and phone keyboards). `LoginScreen.js`.
+  - Escape (web) or Android back on Service Findings keeps the typed text; Cancel and X still clear it; the draft stays with its own job. `ServiceFindingsModal.js`, `FSETicketDetailScreen.js`.
+
+  Checked: each change reviewed by a second agent; every changed file parses; the amount rule passes 17 cases; rebuilt and seen in Chrome (date fields on Edit ticket, Refresh on Home). Not fixed, known web limits: a reloaded tab can't open without signal; two tabs or devices editing the same job overwrite each other; no refresh by itself when the tab comes back; iPhone Safari zooms into small text fields; unsent work stays in the browser after sign-out; an open tab keeps the old version after a new build until reloaded.
+
+- **Web build: fixes from the first test against staging.** The app built for the browser (`npx expo export --platform web`) and served with staging's `/api` on one local address signed in and showed the Manager Home, job pages and View as (FSE Home, Done and Onsite job pages), on a laptop and at phone width. Fixed what the test found:
+  - Each screen now has its own web address (`/job/<id>`, `/ticket/<id>`, `/tickets`, `/profile`…), so the browser's Back button no longer leaves the app and a refresh stays on the screen. Tab title "Tech Support" instead of the screen's code name. `src/navigation/AppNavigator.js` (linking on web only).
+  - On a laptop the app keeps a 640 px column in the middle, dialogs and sheets too, instead of stretching across the screen. `App.js` (web only).
+  - While the list loads after signing in or switching View as, Home, Tickets, Routes and a job page show a spinner ("Loading…") instead of "No orders" or "Ticket not found". `src/context/TicketContext.js` (`loadingJobs`), the four tab screens and the three ticket screens. This one also shows on phones.
+  - Profile › About says "1.1.0 · web" on the web instead of "1.0.0 · dev". `src/screens/tabs/ProfileScreen.js`.
+
+  Not a bug: the login title only looked cut off at phone width because the test browser was 500 px wide; at a real 390 and 360 px it fits. Checked: rebuilt and seen in Chrome (address per screen, Back, refresh on a job page, the column, the spinner, the version); the Android bundle still builds. Not sent to phones (no OTA).
 - **Fix: the Done's Service Status follows how the FSE finished (owner).** Found before testing L2 Done: since `b644420`, a Remote Support job the FSE resolved with the Phone Support button set "L1 Done", not "L2 Done". The owner chose the rule by how the FSE finished:
 
   | Job type | Phone Support button | Onsite |

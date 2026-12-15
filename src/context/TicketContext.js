@@ -147,6 +147,8 @@ const INITIAL_TICKETS = [
 export const TicketProvider = ({ children }) => {
   const { user, userRole, viewAs } = useAuth();
   const [tickets, setTickets] = useState(PORTAL_URL ? [] : INITIAL_TICKETS);
+  // The list after signing in or switching View as is on its way: screens show a spinner, not "No orders".
+  const [loadingJobs, setLoadingJobs] = useState(false);
   const [portalNotice, setPortalNotice] = useState('');
   // When the list on screen is the one kept on the phone (no internet): when it was saved, "2026-12-08 14:05".
   const [offlineSince, setOfflineSince] = useState(null);
@@ -369,6 +371,7 @@ export const TicketProvider = ({ children }) => {
   };
 
   const signedInUid = useRef(null);
+  const loadSeq = useRef(0);
   useEffect(() => {
     if (!PORTAL_URL) return;
     if (!user) {
@@ -380,7 +383,9 @@ export const TicketProvider = ({ children }) => {
       return;
     }
     signedInUid.current = user.uid;
-    loadJobs();
+    const seq = ++loadSeq.current; // only the latest load ends the spinner
+    setLoadingJobs(true);
+    loadJobs().finally(() => { if (seq === loadSeq.current) setLoadingJobs(false); });
   }, [user?.uid, userRole, viewAs?.staffId]);
 
   const viewOnlyMessage = () => `You are viewing ${viewAs.name}'s screens, so nothing is saved. Tap Exit on the bar at the bottom to work as yourself.`;
@@ -543,7 +548,7 @@ export const TicketProvider = ({ children }) => {
   const getTicketsByFSE = (fseUid) => tickets.filter(t => t.assignedFSE === fseUid);
 
   return (
-    <TicketContext.Provider value={{ tickets, addTicket, updateTicket, getTicket, getTicketsByFSE, addPartsRequest, addBudgetRequest, refreshJobs: PORTAL_URL ? loadJobs : null, portalNotice, offlineSince, team, createTicket, assignTicket, lookupCase, searchCases, closeNetsuiteCase, addCaseReport, saveJob, deleteJob, caseMessages }}>
+    <TicketContext.Provider value={{ tickets, loadingJobs, addTicket, updateTicket, getTicket, getTicketsByFSE, addPartsRequest, addBudgetRequest, refreshJobs: PORTAL_URL ? loadJobs : null, portalNotice, offlineSince, team, createTicket, assignTicket, lookupCase, searchCases, closeNetsuiteCase, addCaseReport, saveJob, deleteJob, caseMessages }}>
       {children}
     </TicketContext.Provider>
   );

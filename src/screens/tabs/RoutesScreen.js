@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Linking } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Linking, ActivityIndicator } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../context/AuthContext';
 import { useTickets } from '../../context/TicketContext';
@@ -14,7 +14,7 @@ const openMaps = (address) =>
 export default function RoutesScreen({ navigation }) {
   const { colors, spacing, radius, shadow } = useTheme();
   const { user } = useAuth();
-  const { getTicketsByFSE } = useTickets();
+  const { getTicketsByFSE, loadingJobs } = useTickets();
   const styles = React.useMemo(() => makeStyles(colors, spacing, radius, shadow), [colors]);
 
   // Earliest day first (demo tickets have no dates and keep their order).
@@ -42,8 +42,8 @@ export default function RoutesScreen({ navigation }) {
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
         {jobs.length === 0 ? (
           <View style={styles.empty}>
-            <Ionicons name="navigate-outline" size={44} color={colors.textLight} />
-            <Text style={styles.emptyText}>No active stops</Text>
+            {loadingJobs ? <ActivityIndicator size="large" color={colors.primary} /> : <Ionicons name="navigate-outline" size={44} color={colors.textLight} />}
+            <Text style={styles.emptyText}>{loadingJobs ? 'Loading…' : 'No active stops'}</Text>
           </View>
         ) : jobs.map((job, i) => (
           <AnimatedCard key={job.id} index={i}>

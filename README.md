@@ -19,7 +19,7 @@ npx expo start            # add --clear after changing .env
 
 - **Android:** the emulator on this PC (see [docs/SETUP.md](docs/SETUP.md)) or a phone with Expo Go.
 - **iPhone:** Expo Go from the App Store (it runs SDK 58, as this app does): scan the QR code with the Camera app. See [docs/SETUP.md](docs/SETUP.md#iphone-testers-expo-go).
-- **Web:** press `w`. Demo mode only: the browser blocks the portal's login cookie.
+- **Web:** press `w` for demo mode (the preview can't keep the portal's login cookie). A web build served from the portal's own address signs in: see [docs/SETUP.md](docs/SETUP.md#web-build-portal-version-test).
 
 ## Demo accounts
 

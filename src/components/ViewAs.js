@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Modal, View, Text, TextInput, FlatList, TouchableOpacity, StyleSheet } from 'react-native';
+import { Modal, View, Text, TextInput, FlatList, TouchableOpacity, StyleSheet, Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../context/AuthContext';
@@ -68,7 +68,7 @@ export function ViewAsPicker({ visible, onClose, onPicked }) {
           keyExtractor={p => p.id}
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={{ paddingBottom: insets.bottom + 20 }}
-          ListEmptyComponent={<Text style={[styles.hint, { color: colors.textMuted, textAlign: 'center', marginTop: 30 }]}>No one found. Pull down on Home to refresh the list.</Text>}
+          ListEmptyComponent={<Text style={[styles.hint, { color: colors.textMuted, textAlign: 'center', marginTop: 30 }]}>No one found. {Platform.OS === 'web' ? 'Press Refresh' : 'Pull down'} on Home to refresh the list.</Text>}
           renderItem={({ item: p }) => (
             <TouchableOpacity style={[styles.row, { borderBottomColor: colors.border }]} onPress={() => pick(p)} activeOpacity={0.7}>
               <Ionicons name={p.view.role === 'support' ? 'headset-outline' : 'construct-outline'} size={20} color={colors.textMuted} />

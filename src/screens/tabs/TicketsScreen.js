@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, FlatList, TouchableOpacity, TextInput, ScrollView } from 'react-native';
+import { View, Text, StyleSheet, FlatList, TouchableOpacity, TextInput, ScrollView, ActivityIndicator } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useAuth } from '../../context/AuthContext';
@@ -12,7 +12,7 @@ import { getRoleConfig } from './roleConfig';
 export default function TicketsScreen({ navigation }) {
   const { colors, spacing, radius, shadow } = useTheme();
   const { user } = useAuth();
-  const { tickets, getTicketsByFSE } = useTickets();
+  const { tickets, getTicketsByFSE, loadingJobs } = useTickets();
   const cfg = getRoleConfig(user?.role, colors);
   const styles = React.useMemo(() => makeStyles(colors, spacing, radius, shadow, cfg.accent), [colors, cfg.accent]);
 
@@ -154,8 +154,8 @@ export default function TicketsScreen({ navigation }) {
         showsVerticalScrollIndicator={false}
         ListEmptyComponent={
           <View style={styles.empty}>
-            <Ionicons name="file-tray-outline" size={56} color={colors.textLight} />
-            <Text style={styles.emptyText}>No tickets found</Text>
+            {loadingJobs ? <ActivityIndicator size="large" color={colors.primary} /> : <Ionicons name="file-tray-outline" size={56} color={colors.textLight} />}
+            <Text style={styles.emptyText}>{loadingJobs ? 'Loading…' : 'No tickets found'}</Text>
           </View>
         }
       />

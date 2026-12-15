@@ -55,10 +55,11 @@ export default function ServiceFindingsModal({ visible, onConfirm, onCancel }) {
     onConfirm(data);
   };
 
+  // Cancel and X clear the form; Escape (web) and Android back only hide it, so the typing is kept.
   const handleCancel = () => { reset(); onCancel(); };
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={handleCancel}>
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onCancel}>
       {/* The modal draws edge to edge, so Android doesn't shrink it for the keyboard: lift the sheet here. */}
       <KeyboardAvoidingView behavior="padding" style={styles.overlay}>
         <View style={[styles.sheet, { backgroundColor: bgSheet }]}>

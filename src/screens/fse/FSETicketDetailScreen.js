@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity,
-  TextInput, ActivityIndicator
+  TextInput, ActivityIndicator, Platform
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -26,7 +26,7 @@ export default function FSETicketDetailScreen({ route, navigation }) {
 
   const { ticketId } = route.params;
   const { user } = useAuth();
-  const { getTicket, updateTicket, addPartsRequest, addBudgetRequest } = useTickets();
+  const { getTicket, updateTicket, addPartsRequest, addBudgetRequest, loadingJobs } = useTickets();
 
   // Service state
   const [pendingReason, setPendingReason] = useState('');
@@ -54,7 +54,7 @@ export default function FSETicketDetailScreen({ route, navigation }) {
   const ticket = getTicket(ticketId);
   const msgs = useCaseMessages(ticket?.jtNo);
 
-  if (!ticket) return <View style={styles.center}><Text style={{ color: colors.text }}>Ticket not found.</Text></View>;
+  if (!ticket) return <View style={styles.center}>{loadingJobs ? <ActivityIndicator size="large" color={colors.primary} /> : <Text style={{ color: colors.text }}>Ticket not found.</Text>}</View>;
 
   const update = (status, note, extra = {}) => {
     updateTicket(ticketId, { status, ...extra },
@@ -67,11 +67,17 @@ export default function FSETicketDetailScreen({ route, navigation }) {
     try {
       const { status } = await Location.requestForegroundPermissionsAsync();
       if (status === 'granted') {
-        const loc = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+        const loc = await Location.getCurrentPositionAsync({
+          accuracy: Location.Accuracy.Balanced,
+          // Web: expo-location lets the browser reuse its last fix (maximumAge Infinity), so Arrival and Done would get Ongoing's place
+          ...(Platform.OS === 'web' && { maximumAge: 0, timeout: 15000 }),
+        });
+        // No address (always on web: reverseGeocodeAsync returns [] there; or the geocoder failed): keep the coordinates
+        const coords = `${loc.coords.latitude.toFixed(5)}, ${loc.coords.longitude.toFixed(5)}`;
         const [address] = await Location.reverseGeocodeAsync({
           latitude: loc.coords.latitude,
           longitude: loc.coords.longitude,
-        });
+        }).catch(() => []);
         if (address) {
           // Build readable location — try multiple field combinations
           const parts = [
@@ -85,9 +91,9 @@ export default function FSETicketDetailScreen({ route, navigation }) {
           const unique = parts.filter((p, i) => p !== parts[i - 1]);
           locationStr = unique.length > 0
             ? unique.slice(0, 4).join(', ')
-            : address.formattedAddress || 'Unknown location';
+            : address.formattedAddress || coords;
         } else {
-          locationStr = 'Location captured (address unavailable)';
+          locationStr = coords;
         }
       }
     } catch (e) {
@@ -665,6 +671,7 @@ export default function FSETicketDetailScreen({ route, navigation }) {
 
       {/* ─── Service Findings form (shown before Mark as Done) ─── */}
       <ServiceFindingsModal
+        key={ticketId} // a kept draft (back / Escape) must not show on another job
         visible={showFindings}
         onConfirm={handleFindingsConfirm}
         onCancel={() => { setShowFindings(false); setPendingCloseLocation(''); }}

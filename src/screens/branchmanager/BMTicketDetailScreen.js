@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity,
-  Modal, TextInput, Platform
+  Modal, TextInput, Platform, ActivityIndicator
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -14,6 +14,7 @@ import { PORTAL_URL } from '../../utils/portal';
 import { AnimatedCard, PressableScale, ConfirmModal, SuccessModal } from '../../components/Animated';
 import CloseCaseButton from '../../components/CloseCaseButton';
 import CaseMessageList, { useCaseMessages } from '../../components/CaseMessages';
+import WebDateInput from '../../components/WebDateInput';
 
 const FSE_LIST = [{ id: '3', name: 'Juan dela Cruz' }];
 
@@ -32,7 +33,7 @@ export default function BMTicketDetailScreen({ route, navigation }) {
 
   const { ticketId } = route.params;
   const { user } = useAuth();
-  const { getTicket, updateTicket, team, assignTicket, createTicket } = useTickets();
+  const { getTicket, updateTicket, team, assignTicket, createTicket, loadingJobs } = useTickets();
   const [portalAction, setPortalAction] = useState(null); // 'move' | 'onsite'
   const [saving, setSaving] = useState(false);
 
@@ -53,7 +54,7 @@ export default function BMTicketDetailScreen({ route, navigation }) {
   // The NetSuite case's messages, as the web ticket's Report panel: concern, contact, updates.
   const msgs = useCaseMessages(ticket?.jtNo);
 
-  if (!ticket) return <View style={styles.center}><Text style={{ color: colors.text }}>Ticket not found.</Text></View>;
+  if (!ticket) return <View style={styles.center}>{loadingJobs ? <ActivityIndicator size="large" color={colors.primary} /> : <Text style={{ color: colors.text }}>Ticket not found.</Text>}</View>;
 
   const update = (status, note, extra = {}) => {
     updateTicket(ticketId,
@@ -317,18 +318,27 @@ export default function BMTicketDetailScreen({ route, navigation }) {
 
             <Text style={[styles.modalLabel, { marginTop: spacing.lg }]}>Schedule Date</Text>
 
-            <TouchableOpacity style={styles.datePickerBtn} onPress={() => setShowDatePicker(true)} activeOpacity={0.8}>
-              <View style={styles.datePickerLeft}>
+            {Platform.OS === 'web' ? (
+              // The browser's own date field: the picker below renders nothing on web.
+              <View style={[styles.datePickerBtn, styles.datePickerLeft]}>
                 <Ionicons name="calendar" size={20} color={colors.manager} />
-                <View>
-                  <Text style={styles.datePickerValue}>{formatDate(scheduledDate)}</Text>
-                  <Text style={styles.datePickerHint}>Tap to change date</Text>
+                <WebDateInput label="Schedule Date" value={isoOf(scheduledDate)} min={isoOf(new Date())} style={styles.datePickerValue}
+                  onChange={(v) => setScheduledDate(new Date(`${v}T00:00:00`))} />
+              </View>
+            ) : (
+              <TouchableOpacity style={styles.datePickerBtn} onPress={() => setShowDatePicker(true)} activeOpacity={0.8}>
+                <View style={styles.datePickerLeft}>
+                  <Ionicons name="calendar" size={20} color={colors.manager} />
+                  <View>
+                    <Text style={styles.datePickerValue}>{formatDate(scheduledDate)}</Text>
+                    <Text style={styles.datePickerHint}>Tap to change date</Text>
+                  </View>
                 </View>
-              </View>
-              <View style={styles.datePickerChevron}>
-                <Ionicons name="chevron-down" size={18} color={colors.manager} />
-              </View>
-            </TouchableOpacity>
+                <View style={styles.datePickerChevron}>
+                  <Ionicons name="chevron-down" size={18} color={colors.manager} />
+                </View>
+              </TouchableOpacity>
+            )}
 
             {showDatePicker && (
               <DateTimePicker

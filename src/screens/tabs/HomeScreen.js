@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useRef } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert, Image } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert, Image, ActivityIndicator, RefreshControl, Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../context/AuthContext';
 import { useTickets } from '../../context/TicketContext';
@@ -27,7 +27,9 @@ const ROLE_META = {
 export default function HomeScreen({ navigation }) {
   const { colors, spacing, radius, shadow } = useTheme();
   const { user } = useAuth();
-  const { tickets, getTicketsByFSE } = useTickets();
+  const { tickets, getTicketsByFSE, loadingJobs, refreshJobs } = useTickets();
+  const [refreshing, setRefreshing] = useState(false);
+  const onRefresh = async () => { setRefreshing(true); await refreshJobs(); setRefreshing(false); };
   const cfg = getRoleConfig(user?.role, colors);
   const meta = ROLE_META[user?.role] || ROLE_META.support;
   const styles = React.useMemo(() => makeStyles(colors, spacing, radius, shadow, cfg.accent), [colors, cfg.accent]);
@@ -101,7 +103,11 @@ export default function HomeScreen({ navigation }) {
         <View style={styles.avatar}><Text style={styles.avatarText}>{initials}</Text></View>
       </View>
 
-      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={styles.scroll}
+        showsVerticalScrollIndicator={false}
+        refreshControl={refreshJobs ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} /> : undefined}
+      >
         {/* Tech/role header */}
         <FadeIn>
           <View style={styles.techHeader}>
@@ -131,7 +137,16 @@ export default function HomeScreen({ navigation }) {
         {/* Today's Schedule */}
         <View style={styles.sectionRow}>
           <Text style={styles.sectionTitle}>{title}</Text>
-          <View style={styles.countBadge}><Text style={styles.countBadgeText}>{counts.all} Orders</Text></View>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            {/* Web has no pull-to-refresh (react-native-web's RefreshControl does nothing), so it gets a button */}
+            {Platform.OS === 'web' && refreshJobs && (
+              <TouchableOpacity style={styles.refreshBtn} onPress={onRefresh} disabled={refreshing} activeOpacity={0.8} accessibilityRole="button" accessibilityLabel="Refresh the list">
+                {refreshing ? <ActivityIndicator size={13} color={colors.textMuted} /> : <Ionicons name="refresh" size={13} color={colors.textMuted} />}
+                <Text style={styles.countBadgeText}>Refresh</Text>
+              </TouchableOpacity>
+            )}
+            <View style={styles.countBadge}><Text style={styles.countBadgeText}>{counts.all} Orders</Text></View>
+          </View>
         </View>
 
         {/* Day strip: tap a day to see that day's clients */}
@@ -175,8 +190,8 @@ export default function HomeScreen({ navigation }) {
         {/* Job cards */}
         {filtered.length === 0 ? (
           <View style={styles.empty}>
-            <Ionicons name="clipboard-outline" size={44} color={colors.textLight} />
-            <Text style={styles.emptyText}>{day !== 'all' && dayTickets.length === 0 ? `No tickets on ${dayLabel(day)}` : 'No tickets in this view'}</Text>
+            {loadingJobs ? <ActivityIndicator size="large" color={colors.primary} /> : <Ionicons name="clipboard-outline" size={44} color={colors.textLight} />}
+            <Text style={styles.emptyText}>{loadingJobs ? 'Loading…' : day !== 'all' && dayTickets.length === 0 ? `No tickets on ${dayLabel(day)}` : 'No tickets in this view'}</Text>
           </View>
         ) : filtered.map((t, i) => {
           const bucket = bucketOf(t);
@@ -252,6 +267,7 @@ const makeStyles = (colors, spacing, radius, shadow, accent) => StyleSheet.creat
   sectionTitle: { fontSize: 17, fontWeight: '800', color: colors.text },
   countBadge: { backgroundColor: colors.surfaceAlt, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 4 },
   countBadgeText: { fontSize: 12, fontWeight: '600', color: colors.textMuted },
+  refreshBtn: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 3 },
 
   chipRow: { gap: 8, paddingBottom: 16 },
   dayRow: { gap: 8, paddingBottom: 12 },

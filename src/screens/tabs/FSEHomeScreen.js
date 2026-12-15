@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Image, RefreshControl } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Image, RefreshControl, ActivityIndicator, Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../context/AuthContext';
 import { useTickets } from '../../context/TicketContext';
@@ -27,7 +27,7 @@ const bucketOf = (job) => {
 export default function FSEHomeScreen({ navigation }) {
   const { colors, spacing, radius, shadow } = useTheme();
   const { user, dutyStatus, updateDutyStatus } = useAuth();
-  const { getTicketsByFSE, updateTicket, refreshJobs, portalNotice, offlineSince } = useTickets();
+  const { getTicketsByFSE, updateTicket, refreshJobs, portalNotice, offlineSince, loadingJobs } = useTickets();
   const [refreshing, setRefreshing] = useState(false);
   const onRefresh = async () => { setRefreshing(true); await refreshJobs(); setRefreshing(false); };
   const styles = React.useMemo(() => makeStyles(colors, spacing, radius, shadow), [colors]);
@@ -126,7 +126,7 @@ export default function FSEHomeScreen({ navigation }) {
           <View style={styles.offlineBar} accessibilityRole="alert">
             <Ionicons name="cloud-offline-outline" size={18} color={colors.warning} />
             <Text style={styles.offlineText}>
-              No internet. Showing the list saved on {fmtMsgDate(offlineSince)}. Pull down to refresh when you have signal.
+              No internet. Showing the list saved on {fmtMsgDate(offlineSince)}. {Platform.OS === 'web' ? 'Press Refresh' : 'Pull down to refresh'} when you have signal.
             </Text>
           </View>
         )}
@@ -134,8 +134,17 @@ export default function FSEHomeScreen({ navigation }) {
         {/* Today's Schedule */}
         <View style={styles.sectionRow}>
           <Text style={styles.sectionTitle}>Today's Schedule</Text>
-          <View style={styles.countBadge}>
-            <Text style={styles.countBadgeText}>{counts.all} Orders</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            {/* Web has no pull-to-refresh (react-native-web's RefreshControl does nothing), so it gets a button */}
+            {Platform.OS === 'web' && refreshJobs && (
+              <TouchableOpacity style={styles.refreshBtn} onPress={onRefresh} disabled={refreshing} activeOpacity={0.8} accessibilityRole="button" accessibilityLabel="Refresh the list">
+                {refreshing ? <ActivityIndicator size={13} color={colors.textMuted} /> : <Ionicons name="refresh" size={13} color={colors.textMuted} />}
+                <Text style={styles.countBadgeText}>Refresh</Text>
+              </TouchableOpacity>
+            )}
+            <View style={styles.countBadge}>
+              <Text style={styles.countBadgeText}>{counts.all} Orders</Text>
+            </View>
           </View>
         </View>
 
@@ -154,8 +163,8 @@ export default function FSEHomeScreen({ navigation }) {
         {/* Job cards */}
         {filtered.length === 0 ? (
           <View style={styles.empty}>
-            <Ionicons name="clipboard-outline" size={44} color={colors.textLight} />
-            <Text style={[styles.emptyText, { textAlign: 'center' }]}>{portalNotice || 'No orders in this view'}</Text>
+            {loadingJobs ? <ActivityIndicator size="large" color={colors.primary} /> : <Ionicons name="clipboard-outline" size={44} color={colors.textLight} />}
+            <Text style={[styles.emptyText, { textAlign: 'center' }]}>{loadingJobs ? 'Loading…' : portalNotice || 'No orders in this view'}</Text>
           </View>
         ) : filtered.map((job, i) => {
           const bucket = bucketOf(job);
@@ -272,6 +281,7 @@ const makeStyles = (colors, spacing, radius, shadow) => StyleSheet.create({
   sectionTitle: { fontSize: 17, fontWeight: '800', color: colors.text },
   countBadge: { backgroundColor: colors.surfaceAlt, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 4 },
   countBadgeText: { fontSize: 12, fontWeight: '600', color: colors.textMuted },
+  refreshBtn: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 3 },
 
   chipRow: { gap: 8, paddingBottom: 16 },
   chip: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 999, backgroundColor: colors.surface, marginRight: 8, borderWidth: 1, borderColor: colors.border },

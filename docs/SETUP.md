@@ -38,6 +38,16 @@ Metro runs on port 8081. The emulator reaches it at the PC's LAN address (`exp:/
 | iPhone, to keep | A build from EAS (TestFlight or ad hoc) | Needs the Apple Developer account |
 | No iPhone or Mac | An iPhone simulator in the browser (see below) | A simulator, not a phone |
 | Browser | Press `w` in the Expo terminal | Demo mode only (see below) |
+| Browser, signed in to the portal | A web build served from the portal's own address (see below) | Test only (since 2026-12-15) |
+
+### Web build (portal version, test)
+
+The same app built for the browser. It signs in only when the page and the portal's `/api` share one address (the login cookie), so it is built for the address it will be served from:
+
+1. `EXPO_PUBLIC_PORTAL_URL=<that address> npx expo export --platform web --output-dir <folder>` (one ~2.5 MB script, about 30 seconds, free).
+2. Serve the folder at that address with `/api/*` going to the portal. The 2026-12-15 test used a small local proxy on `http://localhost:8090` that served the folder and passed `/api` to staging; the plan is to serve it from the portal itself.
+
+On the web: on a laptop the app keeps a 640 px column in the middle (dialogs too); each screen has its own address (`/job/<id>`, `/ticket/<id>`, `/tickets`, `/profile`…), so the browser's Back and a refresh stay in the app; Profile › About says "1.1.0 · web". There is no auto-update: a new build is the update.
 
 ### iPhone testers (Expo Go)
 
@@ -115,7 +125,7 @@ Good to know:
 - Staging runs on Render's free plan and sleeps when idle: the first request can take about a minute.
 - Staging does **not** deploy on push. After pushing to the portal's `sandbox` branch, deploy it by hand: Render dashboard › `spmt-sandbox` › **Manual Deploy** › **Deploy latest commit** (a few minutes; uses Render build minutes).
 - The portal needs the `/api/scheduler/my-jobs` route (portal branch `mobile-api`). Check it is there: opening `<portal>/api/scheduler/my-jobs` in a browser should answer "Unauthorized", not "404".
-- The browser preview cannot sign in to the portal (the login cookie is blocked across sites). Use the emulator or a phone.
+- The browser preview (`w`) cannot sign in to the portal (the login cookie is blocked across sites). Use the emulator, a phone, or a web build served from the portal's own address (see Web build).
 
 ## 5. Troubleshooting
 

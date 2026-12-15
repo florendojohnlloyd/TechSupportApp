@@ -71,6 +71,10 @@ function getRawSvg(uri) {
   return null;
 }
 
+/** Ticket text made safe for the report HTML: on web that HTML is written into a same-origin iframe,
+ *  so markup in a field must show as text, not run with the portal session. */
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
 /** Signature display component — renders SVG natively using SvgXml or falls back to <Image> */
 function SignatureImage({ uri, style, resizeMode = 'contain' }) {
   if (!uri) return null;
@@ -125,31 +129,33 @@ function PrintPreviewModal({ visible, ticket, sigUri, onClose }) {
     const closedAt = ticket.closedAt
       ? new Date(ticket.closedAt).toLocaleString('en-PH', { year:'numeric', month:'long', day:'numeric', hour:'2-digit', minute:'2-digit' }) : '—';
     const diagRow = ticket.diagnosticDone
-      ? `<tr><td>Diagnostic Done</td><td>${ticket.diagnosticDone}</td></tr>` : '';
-    const findingsRow = `<tr><td>Action</td><td>${ticket.serviceFindings || 'No action recorded.'}</td></tr>`;
+      ? `<tr><td>Diagnostic Done</td><td>${esc(ticket.diagnosticDone)}</td></tr>` : '';
+    const findingsRow = `<tr><td>Action</td><td>${esc(ticket.serviceFindings || 'No action recorded.')}</td></tr>`;
     const recRow = ticket.recommendation
-      ? `<tr><td>Recommendation</td><td>${ticket.recommendation}</td></tr>` : '';
+      ? `<tr><td>Recommendation</td><td>${esc(ticket.recommendation)}</td></tr>` : '';
 
     const partsRows = allUsed.length > 0
-      ? allUsed.map(p => `<tr><td>${p.name}</td><td style="text-align:center">${p.qty || '—'}</td></tr>`).join('')
+      ? allUsed.map(p => `<tr><td>${esc(p.name)}</td><td style="text-align:center">${esc(p.qty || '—')}</td></tr>`).join('')
       : '<tr><td colspan="2" style="text-align:center;color:#888">No parts used</td></tr>';
     const allBackupRows = (ticket.backupParts || []).map(p =>
-      `<tr><td>${p.name}</td><td style="text-align:center">—</td><td style="text-align:center">${p.usedOnSite ? '✓' : '—'}</td></tr>`
+      `<tr><td>${esc(p.name)}</td><td style="text-align:center">—</td><td style="text-align:center">${p.usedOnSite ? '✓' : '—'}</td></tr>`
     ).join('');
     const allReqRows = (ticket.partsRequests || []).flatMap(r => r.parts || []).map(p =>
-      `<tr><td>${p.name}</td><td style="text-align:center">${p.qty}</td><td style="text-align:center">${p.usedOnSite ? '✓' : '—'}</td></tr>`
+      `<tr><td>${esc(p.name)}</td><td style="text-align:center">${esc(p.qty)}</td><td style="text-align:center">${p.usedOnSite ? '✓' : '—'}</td></tr>`
     ).join('');
     const allPartsRows = (allBackupRows + allReqRows) || '<tr><td colspan="3" style="text-align:center;color:#888">No parts requested</td></tr>';
     const budgetRows = (ticket.budgetRequests || []).length > 0
-      ? ticket.budgetRequests.map(b => `<tr><td>${b.purpose}</td><td>₱${parseFloat(b.amount).toFixed(2)}</td><td>${b.status}</td></tr>`).join('')
+      ? ticket.budgetRequests.map(b => `<tr><td>${esc(b.purpose)}</td><td>₱${parseFloat(b.amount).toFixed(2)}</td><td>${esc(b.status)}</td></tr>`).join('')
       : '<tr><td colspan="3" style="text-align:center;color:#888">No budget requests</td></tr>';
-    
-    const rawSvg = getRawSvg(sigUri || sigBase64);
+
+    // On web the client's SVG goes in an <img>, where it can't run script; inlined it would run in the
+    // app's origin. Phones keep it inline (expo-print's own WebView, JavaScript off, away from the session).
+    const rawSvg = Platform.OS !== 'web' && getRawSvg(sigUri || sigBase64);
     const formattedSig = formatSigUri(sigUri || sigBase64);
     const sigHtml = rawSvg
       ? `<div style="width:280px;height:110px;border:1px solid #ccc;border-radius:6px;background:#fff;margin-top:8px;display:flex;align-items:center;justify-content:center;overflow:hidden">${rawSvg}</div>`
       : formattedSig
-        ? `<img src="${formattedSig}" style="width:280px;height:110px;border:1px solid #ccc;border-radius:6px;object-fit:contain;background:#fff;margin-top:8px;display:block"/>`
+        ? `<img src="${esc(formattedSig)}" style="width:280px;height:110px;border:1px solid #ccc;border-radius:6px;object-fit:contain;background:#fff;margin-top:8px;display:block"/>`
         : '<p style="color:#888;font-style:italic;margin-top:8px">No signature captured</p>';
 
     const feeDisplay = feeLabel(ticket);
@@ -178,15 +184,15 @@ td:first-child{color:#64748b;width:38%}
 </style></head><body>
 <h1>SERVICE REPORT</h1>
 <span class="badge">COMPLETED</span>
-<p class="meta">Ticket: <strong>${ticket.ticketNo}</strong> &nbsp;|&nbsp; Closed: ${closedAt}</p>
+<p class="meta">Ticket: <strong>${esc(ticket.ticketNo)}</strong> &nbsp;|&nbsp; Closed: ${closedAt}</p>
 <h2>Client Information</h2>
 <table>
-  <tr><td>Client</td><td><strong>${ticket.clientName}</strong></td></tr>
-  ${ticket.contactPerson ? `<tr><td>Contact Person</td><td>${ticket.contactPerson}</td></tr>` : ''}
-  <tr><td>Phone</td><td>${ticket.clientContact || '—'}</td></tr>
-  <tr><td>Address</td><td>${ticket.clientAddress || '—'}</td></tr>
-  <tr><td>Equipment</td><td>${ticket.productModel || '—'} S/N: ${ticket.serialNo || '—'}</td></tr>
-  <tr><td>Concern</td><td>${ticket.concernType || '—'}</td></tr>
+  <tr><td>Client</td><td><strong>${esc(ticket.clientName)}</strong></td></tr>
+  ${ticket.contactPerson ? `<tr><td>Contact Person</td><td>${esc(ticket.contactPerson)}</td></tr>` : ''}
+  <tr><td>Phone</td><td>${esc(ticket.clientContact || '—')}</td></tr>
+  <tr><td>Address</td><td>${esc(ticket.clientAddress || '—')}</td></tr>
+  <tr><td>Equipment</td><td>${esc(ticket.productModel || '—')} S/N: ${esc(ticket.serialNo || '—')}</td></tr>
+  <tr><td>Concern</td><td>${esc(ticket.concernType || '—')}</td></tr>
 </table>
 <h2>Service Findings</h2>
 <table>
@@ -201,15 +207,15 @@ td:first-child{color:#64748b;width:38%}
 <h2>Budget Requests</h2>
 <table><tr><th>Purpose</th><th>Amount</th><th>Status</th></tr>${budgetRows}</table>
 <h2>Service Fee</h2>
-<div class="fee-box"><div class="fee-amount">${feeDisplay}</div><div class="fee-note">${feeNote}</div></div>
+<div class="fee-box"><div class="fee-amount">${esc(feeDisplay)}</div><div class="fee-note">${feeNote}</div></div>
 <h2>Client Signature</h2>
 ${sigHtml}
 <p class="sig-label">× Client acknowledged service completion</p>
 <h2>Service Personnel</h2>
 <table>
-  <tr><td>Technician</td><td>${ticket.closedBy || '—'}</td></tr>
-  <tr><td>Arrival Location</td><td>${ticket.arrivalLocation || '—'}</td></tr>
-  <tr><td>Closed Location</td><td>${ticket.closedLocation || '—'}</td></tr>
+  <tr><td>Technician</td><td>${esc(ticket.closedBy || '—')}</td></tr>
+  <tr><td>Arrival Location</td><td>${esc(ticket.arrivalLocation || '—')}</td></tr>
+  <tr><td>Closed Location</td><td>${esc(ticket.closedLocation || '—')}</td></tr>
 </table>
 <div class="doc-footer">ES PRINT Technical Support | Report generated ${new Date().toLocaleString('en-PH')}</div>
 </body></html>`;
@@ -373,18 +379,23 @@ ${sigHtml}
 
           {/* Footer buttons INSIDE the modal sheet — always visible */}
           <View style={pStyles.footer}>
-            <TouchableOpacity style={pStyles.emailBtn} onPress={handleEmail} disabled={emailing} activeOpacity={0.8}>
-              {emailing
-                ? <ActivityIndicator size="small" color="#10B981" />
-                : <Ionicons name="mail-outline" size={18} color="#10B981" />}
-              <Text style={pStyles.emailBtnText}>Send Email</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={pStyles.shareBtn} onPress={handleShare} disabled={sharing} activeOpacity={0.8}>
-              {sharing
-                ? <ActivityIndicator size="small" color="#3B82F6" />
-                : <Ionicons name="share-outline" size={18} color="#3B82F6" />}
-              <Text style={pStyles.shareBtnText}>Share PDF</Text>
-            </TouchableOpacity>
+            {/* On web expo-print makes no PDF file (it prints the app page), so only Print: its dialog has Save as PDF. */}
+            {Platform.OS !== 'web' && (
+              <>
+                <TouchableOpacity style={pStyles.emailBtn} onPress={handleEmail} disabled={emailing} activeOpacity={0.8}>
+                  {emailing
+                    ? <ActivityIndicator size="small" color="#10B981" />
+                    : <Ionicons name="mail-outline" size={18} color="#10B981" />}
+                  <Text style={pStyles.emailBtnText}>Send Email</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={pStyles.shareBtn} onPress={handleShare} disabled={sharing} activeOpacity={0.8}>
+                  {sharing
+                    ? <ActivityIndicator size="small" color="#3B82F6" />
+                    : <Ionicons name="share-outline" size={18} color="#3B82F6" />}
+                  <Text style={pStyles.shareBtnText}>Share PDF</Text>
+                </TouchableOpacity>
+              </>
+            )}
             <TouchableOpacity style={pStyles.printBtn} onPress={handlePrint} disabled={printing} activeOpacity={0.85}>
               {printing
                 ? <ActivityIndicator size="small" color="#fff" />
@@ -483,9 +494,15 @@ export default function ServiceSummarySheet({ visible, ticket, onClose }) {
 
   // ── Poll for client signature every 30 seconds ────────────────
   React.useEffect(() => {
-    if (!pendingToken || signedByClient) return;
+    // Only while the sheet is open: each opening starts a new 15-minute window (closing stops it).
+    if (!visible || !pendingToken || signedByClient) return;
+    // Each poll can renew the portal session, so an open sheet would keep the account signed in past the
+    // portal's 60-minute idle rule: stop after 15 minutes (Check Now still works) and skip hidden web tabs.
+    const stopAt = Date.now() + 15 * 60 * 1000;
 
     const poll = async () => {
+      if (Date.now() > stopAt) { clearInterval(pollRef.current); pollRef.current = null; return; }
+      if (Platform.OS === 'web' && document.hidden) return;
       try {
         const signature = await fetchSignature(pendingToken);
         if (signature) {
@@ -512,7 +529,7 @@ export default function ServiceSummarySheet({ visible, ticket, onClose }) {
     poll();
     pollRef.current = setInterval(poll, 30000);
     return () => { if (pollRef.current) { clearInterval(pollRef.current); pollRef.current = null; } };
-  }, [pendingToken, signedByClient]);
+  }, [visible, pendingToken, signedByClient]);
 
   if (!ticket) return null;
 
@@ -541,7 +558,7 @@ export default function ServiceSummarySheet({ visible, ticket, onClose }) {
   const handleSendEmail = () => {
     // The client signs what is sent: never a report with nothing in it.
     if (PORTAL_URL && !ticket.serviceFindings?.trim()) {
-      Alert.alert('No action recorded', 'This report has no Action, so the client would sign an empty report. Send it from the phone that closed this ticket, or pull down to refresh once that phone is online.', [{ text: 'OK' }]);
+      Alert.alert('No action recorded', `This report has no Action, so the client would sign an empty report. Send it from the phone that closed this ticket, or ${Platform.OS === 'web' ? 'press Refresh on Home' : 'pull down to refresh'} once that phone is online.`, [{ text: 'OK' }]);
       return;
     }
     // Pre-fill with existing email if available
@@ -605,7 +622,7 @@ export default function ServiceSummarySheet({ visible, ticket, onClose }) {
         }
         Alert.alert(
           '📧 Email Sent!',
-          `Signing request sent to:\n${email}\n\nThe client will receive a link to sign the service report. This screen will update automatically when they sign.`,
+          `Signing request sent to:\n${email}\n\nThe client will receive a link to sign the service report. This screen checks for their signature for 15 minutes while it is open; after that, tap Check Now.`,
           [{ text: 'OK' }]
         );
       } else {
@@ -753,7 +770,7 @@ export default function ServiceSummarySheet({ visible, ticket, onClose }) {
                     {signedByClient
                       ? `✅ ${ticket.clientName} has signed the service report.`
                       : emailSent
-                      ? 'Waiting for client signature... Polling every 30s.'
+                      ? 'Waiting for client signature... Checking every 30s for 15 minutes, then tap Check Now.'
                       : 'Send a signing link to the client via email.'
                     }
                   </Text>

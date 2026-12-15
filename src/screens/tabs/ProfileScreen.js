@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Switch, TextInput, Modal, Pressable } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Switch, TextInput, Modal, Pressable, Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useAuth } from '../../context/AuthContext';
@@ -8,10 +8,11 @@ import { AnimatedCard, PressableScale, SuccessModal, ConfirmModal } from '../../
 import { getRoleConfig } from './roleConfig';
 import { ViewAsPicker } from '../../components/ViewAs';
 import * as Updates from 'expo-updates';
+import appJson from '../../../app.json';
 
 // Which version this phone runs, for testers' reports: the APK's own code, or the date of the
-// auto-update it got (EAS Update, see docs/SETUP.md).
-const VERSION = `${Updates.runtimeVersion || '1.0.0'} · ${!Updates.createdAt ? 'dev' : Updates.isEmbeddedLaunch ? 'APK' : 'update'} ${
+// auto-update it got (EAS Update, see docs/SETUP.md). The web build has no update info: app version and "web".
+const VERSION = Platform.OS === 'web' ? `${appJson.expo.version} · web` : `${Updates.runtimeVersion || '1.0.0'} · ${!Updates.createdAt ? 'dev' : Updates.isEmbeddedLaunch ? 'APK' : 'update'} ${
   Updates.createdAt ? Updates.createdAt.toLocaleString('en-PH', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : ''}`.trim();
 
 export default function ProfileScreen({ navigation }) {

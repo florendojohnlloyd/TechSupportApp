@@ -9,6 +9,7 @@ import { isoDay, dayLoad, NOTE_LABEL } from '../../utils/ticketUtils';
 import { pendingTextOf } from '../../utils/portal';
 import { useTheme } from '../../context/ThemeContext';
 import { PressableScale, SuccessModal, ConfirmModal } from '../../components/Animated';
+import WebDateInput from '../../components/WebDateInput';
 
 // Support takes the call: the ticket is a Phone or Remote Support job in the portal Scheduler,
 // assigned to them. A call that needs a visit is later marked "Proceed to Onsite" on the ticket,
@@ -218,14 +219,21 @@ export default function PortalCreateTicketScreen({ navigation, route }) {
     }
   };
 
-  const dateButton = (label, value, onPress, extra) => (
+  // On web the row holds the browser's own date field (web: its value, min and onChange), as the picker renders nothing there.
+  const dateButton = (label, value, onPress, extra, web) => (Platform.OS === 'web' ? (
+    <View style={styles.dayBtn}>
+      <Ionicons name="calendar-outline" size={18} color={colors.primary} />
+      <WebDateInput label={label} style={styles.dayText} {...web} />
+      {extra}
+    </View>
+  ) : (
     <TouchableOpacity style={styles.dayBtn} onPress={onPress} accessibilityRole="button" accessibilityLabel={`${label}: ${value}. Tap to change`}>
       <Ionicons name="calendar-outline" size={18} color={colors.primary} />
       <Text style={styles.dayText}>{value}</Text>
       {extra}
       <Ionicons name="chevron-down" size={16} color={colors.textMuted} />
     </TouchableOpacity>
-  );
+  ));
 
   return (
     <View style={styles.container}>
@@ -325,7 +333,7 @@ export default function PortalCreateTicketScreen({ navigation, route }) {
           {manager && (
             <>
               <Text style={styles.label}>Date</Text>
-              {dateButton('Date', dayText(day), () => setPickDay(true))}
+              {dateButton('Date', dayText(day), () => setPickDay(true), null, { value: iso, onChange: v => setDay(dateOf(v)) })}
               {pickDay && (
                 <DateTimePicker value={day} mode="date" display={Platform.OS === 'ios' ? 'inline' : 'default'} themeVariant={isDark ? 'dark' : 'light'}
                   onChange={(_, d) => { setPickDay(false); if (d) setDay(d); }} /* iPhone's inline calendar stays open until a day is picked */ />
@@ -334,7 +342,8 @@ export default function PortalCreateTicketScreen({ navigation, route }) {
                 <>
                   <Text style={styles.label}>Est. End Date (if more than one day)</Text>
                   {dateButton('Est. End Date', form.end_date ? dayText(dateOf(form.end_date)) : 'One day only', () => setPickEnd(true),
-                    form.end_date > iso ? <Text style={styles.daysTag}>{daysBetween(iso, form.end_date) + 1} days</Text> : null)}
+                    form.end_date > iso ? <Text style={styles.daysTag}>{daysBetween(iso, form.end_date) + 1} days</Text> : null,
+                    { value: form.end_date, min: iso, onChange: v => set('end_date', v) })}
                   {!!form.end_date && (
                     <TouchableOpacity onPress={() => set('end_date', '')} style={styles.clearBtn} accessibilityRole="button">
                       <Text style={styles.clearText}>Clear end date</Text>

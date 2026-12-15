@@ -4,7 +4,7 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
   View, Text, StyleSheet, ScrollView,
-  TouchableOpacity, TextInput,
+  TouchableOpacity, TextInput, Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
@@ -428,7 +428,7 @@ export default function JobDetailSheet({ visible, ticket, onClose, onOpenFull })
                     <Text style={[styles.partsHintText, nsApproved && { color: '#34D399' }]}>
                       {nsApproved
                         ? 'Approved by accounting in NetSuite'
-                        : 'Waiting for accounting to approve it in NetSuite. Pull down on Home to check again.'}
+                        : `Waiting for accounting to approve it in NetSuite. ${Platform.OS === 'web' ? 'Press Refresh' : 'Pull down'} on Home to check again.`}
                     </Text>
                   </View>
                 )}
