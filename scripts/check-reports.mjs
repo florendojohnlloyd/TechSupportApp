@@ -51,5 +51,9 @@ assert.deepEqual(lines.slice(0, 6), [
 assert.match(lines[6], /^Done: .*2026/);
 assert.equal(lines.length, 7);   // no Recommendation, no Arrived
 assert.equal(feeLabel({ feeType: 'warranty', serviceFee: '500' }), 'Warranty');
+// No fee entered: no fee line; Warranty and Free still show.
+assert.ok(!/Service fee/.test(netsuiteReportText({ serviceFindings: 'x', serviceFee: 0 })));
+assert.ok(!/Service fee/.test(netsuiteReportText({ serviceFindings: 'x' })));
+assert.match(netsuiteReportText({ serviceFindings: 'x', feeType: 'no_fee' }), /Service fee: No Service Fee \(Free\)/);
 assert.ok(netsuiteReportText({ serviceFindings: 'x'.repeat(9000) }).length <= 3900);
 console.log('reports ok');

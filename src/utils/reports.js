@@ -55,7 +55,8 @@ export const netsuiteReportText = (t) => {
     ['', 'Service report (FSE app, Done)'],
     ['Machine', [t.productModel, t.serialNo && `Serial ${t.serialNo}`].filter(Boolean).join(' · ')],
     ['Diagnostic', t.diagnosticDone], ['Action done', t.serviceFindings], ['Recommendation', t.recommendation],
-    ['Parts used', used], ['Service fee', feeLabel(t)], ['Arrived', when(t.arrivalAt)], ['Done', when(t.closedAt)],
+    ['Parts used', used], // No fee entered: no line (owner, 2026-12-15; "₱0.00" read as free).
+    ['Service fee', (t.feeType && t.feeType !== 'fee') || parseFloat(t.serviceFee) > 0 ? feeLabel(t) : ''], ['Arrived', when(t.arrivalAt)], ['Done', when(t.closedAt)],
   ].filter(([, v]) => v).map(([k, v]) => (k ? `${k}: ${v}` : v)).join('\n').slice(0, 3900);
 };
 
