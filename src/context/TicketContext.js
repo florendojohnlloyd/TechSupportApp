@@ -492,8 +492,13 @@ export const TicketProvider = ({ children }) => {
       details.netsuiteReport = {
         caseNo,
         text: netsuiteReportText({ ...getTicket(ticketId), ...updates }),
-        // The case's Service Report fields (portal 2026-12-14; an older portal ignores them).
-        fields: { diagnostic: details.diagnosticDone, action_done: details.serviceFindings, recommendation: details.recommendation || '' },  // '' clears an earlier visit's
+        // The case's Service Report fields (portal 2026-12-14; an older portal ignores them), and its Service Status
+        // (owner, 2026-12-15: on Done, Phone Support L1 Done, Remote Support L2 Done, the rest Service Done).
+        fields: {
+          diagnostic: details.diagnosticDone, action_done: details.serviceFindings,
+          recommendation: details.recommendation || '',  // '' clears an earlier visit's
+          service_status: { hotline: 'L1 Done', remote: 'L2 Done' }[getTicket(ticketId)?.jobType] || 'Service Done',
+        },
       };
     }
     keepReport(ticketId, historyEntry ? { ...details, history: [...prevHistory, historyEntry] } : details);

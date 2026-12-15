@@ -23,7 +23,7 @@ const BORDER   = '#E2E8F0';
 const REMEMBER_KEY = '@techsupport_remember_email';
 
 export default function LoginScreen() {
-  const { login, sessionNotice } = useAuth();
+  const { login, saveNewPassword, sessionNotice } = useAuth();
 
   const [email,        setEmail]        = useState('');
   const [password,     setPassword]     = useState('');
@@ -32,6 +32,10 @@ export default function LoginScreen() {
   const [error,        setError]        = useState(sessionNotice || '');
   const [loading,      setLoading]      = useState(false);
   const [slow,         setSlow]         = useState(false);
+  // The portal asked for a new password (first sign-in or an admin reset): its sign-in step, else null.
+  const [pwStep,       setPwStep]       = useState(null);
+  const [newPw,        setNewPw]        = useState('');
+  const [confirmPw,    setConfirmPw]    = useState('');
 
   // "Remember me" keeps the email only, never the password.
   useEffect(() => {
@@ -68,9 +72,31 @@ export default function LoginScreen() {
     clearTimeout(slowTimer);
     setSlow(false);
     setLoading(false);
+    if (result.pwStep) { setPwStep(result.pwStep); setPassword(''); setNewPw(''); setConfirmPw(''); return; }
     if (!result.success) { setError(result.message); return; }
-    (remember ? AsyncStorage.setItem(REMEMBER_KEY, email.trim()) : AsyncStorage.removeItem(REMEMBER_KEY)).catch(() => {});
+    rememberEmail();
   };
+
+  const rememberEmail = () =>
+    (remember ? AsyncStorage.setItem(REMEMBER_KEY, email.trim()) : AsyncStorage.removeItem(REMEMBER_KEY)).catch(() => {});
+
+  // Same checks and words as the portal's login page; the portal checks the full password rules.
+  const handleSetPassword = async () => {
+    if (newPw.length < 8) { setError('Password must be at least 8 characters.'); return; }
+    if (newPw !== confirmPw) { setError('Passwords do not match.'); return; }
+    setError('');
+    setLoading(true);
+    const slowTimer = setTimeout(() => setSlow(true), 5000);
+    const result = await saveNewPassword(pwStep, newPw);
+    clearTimeout(slowTimer);
+    setSlow(false);
+    setLoading(false);
+    if (result.success) { rememberEmail(); return; }
+    if (!result.retry) setPwStep(null); // the step expired, or the password is saved: sign in again
+    setError(result.message);
+  };
+
+  const backToSignIn = () => { setPwStep(null); setError(''); };
 
   const quickFill = (e) => { setEmail(e); setPassword('demo123'); setError(''); };
 
@@ -122,6 +148,32 @@ export default function LoginScreen() {
               { opacity: formAnim, transform: [{ translateY: formSlide }] },
             ]}
           >
+            {pwStep ? (
+              <>
+                <Text style={styles.stepTitle}>Set a new password</Text>
+                <Text style={styles.stepText}>Your password was set by an admin. Please choose your own password to continue.</Text>
+                {[['New password', newPw, setNewPw], ['Confirm new password', confirmPw, setConfirmPw]].map(([label, value, onChange]) => (
+                  <View key={label} style={styles.inputWrap}>
+                    <Ionicons name="lock-closed-outline" size={20} color={GRAY} style={styles.inputIcon} />
+                    <TextInput
+                      placeholder={label}
+                      accessibilityLabel={label}
+                      placeholderTextColor={GRAY}
+                      value={value}
+                      onChangeText={onChange}
+                      secureTextEntry={!showPassword}
+                      autoCapitalize="none"
+                      autoCorrect={false}
+                      style={styles.input}
+                    />
+                    <TouchableOpacity onPress={() => setShowPassword(!showPassword)} style={styles.eyeBtn}>
+                      <Ionicons name={showPassword ? 'eye-off-outline' : 'eye-outline'} size={20} color={GRAY} />
+                    </TouchableOpacity>
+                  </View>
+                ))}
+                <Text style={styles.hintText}>At least 8 characters, with uppercase, lowercase, a number, and a symbol.</Text>
+              </>
+            ) : (<>
             {/* Username */}
             <View style={styles.inputWrap}>
               <Ionicons name="person-outline" size={20} color={GRAY} style={styles.inputIcon} />
@@ -169,6 +221,7 @@ export default function LoginScreen() {
                 <Text style={styles.forgotText}>Forgot Password?</Text>
               </TouchableOpacity>
             </View>
+            </>)}
 
             {/* Error */}
             {!!error && (
@@ -179,14 +232,21 @@ export default function LoginScreen() {
             )}
 
             {/* Login button */}
-            <PressableScale onPress={handleLogin} disabled={loading}>
+            <PressableScale onPress={pwStep ? handleSetPassword : handleLogin} disabled={loading}>
               <View style={[styles.loginBtn, loading && { opacity: 0.75 }]}>
-                <Text style={styles.loginBtnText}>{loading ? 'Signing in...' : 'Login'}</Text>
+                <Text style={styles.loginBtnText}>
+                  {pwStep ? (loading ? 'Saving...' : 'Save & Sign In') : (loading ? 'Signing in...' : 'Login')}
+                </Text>
                 {!loading && <Ionicons name="arrow-forward" size={18} color={WHITE} />}
               </View>
             </PressableScale>
             {loading && slow && (
               <Text style={styles.slowText}>Still signing in… The server may be waking up or the signal is weak. This can take up to a minute.</Text>
+            )}
+            {pwStep && !loading && (
+              <TouchableOpacity onPress={backToSignIn} accessibilityRole="button" style={styles.backBtn}>
+                <Text style={styles.forgotText}>Back to sign in</Text>
+              </TouchableOpacity>
             )}
 
             {/* Demo quick login (demo data only; portal accounts type their own login) */}
@@ -277,6 +337,12 @@ const styles = StyleSheet.create({
   inputIcon: { marginRight: 10 },
   input:     { flex: 1, paddingVertical: 15, fontSize: 15, color: BLACK },
   eyeBtn:    { padding: 4 },
+
+  // Set a new password
+  stepTitle: { fontSize: 18, fontWeight: '800', color: BLACK, marginBottom: 6 },
+  stepText:  { fontSize: 13, color: '#64748B', lineHeight: 19, marginBottom: 16 },
+  hintText:  { fontSize: 12, color: GRAY, lineHeight: 17, marginTop: -4, marginBottom: 16 },
+  backBtn:   { alignSelf: 'center', paddingVertical: 4 },
 
   // Options
   optionRow:    { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 },

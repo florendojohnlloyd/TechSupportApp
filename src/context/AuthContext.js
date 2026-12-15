@@ -105,35 +105,41 @@ export const AuthProvider = ({ children }) => {
     })();
   }, []);
 
+  // The portal signed the person in (login or set-password). It says which screens they get (/api/scheduler/team):
+  // job editors are Branch Managers, Hotline Staff and Service Coordinators are Support, everyone else works in the field.
+  const finishSignIn = async (pu, email) => {
+    // /team checks Scheduler access as the web does. The login answer's access is the login token's only:
+    // Scheduler access approved for an account that already had a portal login is not in it.
+    let me = null, denied = '';
+    try {
+      ({ me } = await portalFetch('/api/scheduler/team'));
+    } catch (e) {
+      if (e.sessionEnded) throw e;
+      if (e.data?.noAccess) denied = e.message;
+      // A portal without /team yet (older deploy): the login token decides; the field view, as before.
+      else if (!hasSchedulerAccess(pu)) denied = 'This app is for the Support Scheduler team. Ask your Scheduler admin for access.';
+    }
+    if (denied) {
+      // Other departments' accounts: don't leave a portal session on the phone.
+      portalFetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
+      return { success: false, message: denied };
+    }
+    const uid = pu?.email || email;
+    startSession({ uid, email: uid, name: pu?.fullName || uid }, roleLabelOf(pu, me?.role), me);
+    return { success: true };
+  };
+
   const login = async (email, password) => {
     if (PORTAL_URL) {
-      // The portal says which screens a person gets (/api/scheduler/team): job editors are Branch
-      // Managers, Hotline Staff and Service Coordinators are Support, everyone else works in the field.
       try {
         const { user: pu } = await portalFetch('/api/auth/login', { method: 'POST', body: { email, password } });
-        // /team checks Scheduler access as the web does. The login answer's access is the login token's only:
-        // Scheduler access approved for an account that already had a portal login is not in it.
-        let me = null, denied = '';
-        try {
-          ({ me } = await portalFetch('/api/scheduler/team'));
-        } catch (e) {
-          if (e.sessionEnded) throw e;
-          if (e.data?.noAccess) denied = e.message;
-          // A portal without /team yet (older deploy): the login token decides; the field view, as before.
-          else if (!hasSchedulerAccess(pu)) denied = 'This app is for the Support Scheduler team. Ask your Scheduler admin for access.';
-        }
-        if (denied) {
-          // Other departments' accounts: don't leave a portal session on the phone.
-          portalFetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
-          return { success: false, message: denied };
-        }
-        const uid = pu?.email || email;
-        startSession({ uid, email: uid, name: pu?.fullName || uid }, roleLabelOf(pu, me?.role), me);
-        return { success: true };
+        return await finishSignIn(pu, email);
       } catch (e) {
         if (e.data?.newPasswordRequired) {
-          // A first sign-in or an admin password reset (portal #198) both answer this.
-          return { success: false, message: `Set your own password on the portal website first (${PORTAL_URL}/login), then sign in here.` };
+          // A first sign-in or an admin password reset (portal #198): the login screen asks for a new password,
+          // as the web's login page does. Kept as the portal gave it, for /api/auth/set-password.
+          const { session, rdsUser, defaultPassword, ticket } = e.data;
+          return { success: false, pwStep: { email: e.data.email || email, session, rdsUser, defaultPassword, ticket } };
         }
         return { success: false, message: e.message };
       }
@@ -149,6 +155,18 @@ export const AuthProvider = ({ children }) => {
       return { success: true };
     }
     return { success: false, message: 'Invalid email or password.' };
+  };
+
+  // The new password for the login's pwStep. The portal saves it and signs the person in (session cookies).
+  // retry: only a password the portal refused (400) or no signal can be tried again on the same step;
+  // anything else (step expired, or the password is saved but the sign-in did not finish) goes back to sign-in.
+  const saveNewPassword = async (step, newPassword) => {
+    try {
+      const { user: pu } = await portalFetch('/api/auth/set-password', { method: 'POST', body: { ...step, newPassword } });
+      return await finishSignIn(pu, step.email);
+    } catch (e) {
+      return { success: false, message: e.message, retry: e.status === 400 || !!e.offline };
+    }
   };
 
   const logout = () => {
@@ -188,7 +206,7 @@ export const AuthProvider = ({ children }) => {
     <AuthContext.Provider value={{
       user: shownUser, userRole: viewAs ? viewAs.role : userRole, realUser: user,
       viewAs, canViewAs, startViewAs, stopViewAs,
-      loading, login, logout, updateProfile, dutyStatus, updateDutyStatus, sessionNotice,
+      loading, login, saveNewPassword, logout, updateProfile, dutyStatus, updateDutyStatus, sessionNotice,
     }}>
       {children}
     </AuthContext.Provider>

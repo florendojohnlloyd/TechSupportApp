@@ -42,7 +42,7 @@ export async function portalFetch(path, { method = 'GET', body } = {}) {
   if (!res.ok) {
     throw Object.assign(new Error(data.error || data.message || `Portal error ${res.status}`), { status: res.status, data });
   }
-  if (path === '/api/auth/login') renewedAt = Date.now();
+  if (path === '/api/auth/login' || path === '/api/auth/set-password') renewedAt = Date.now(); // both sign in
   return data;
 }
 
