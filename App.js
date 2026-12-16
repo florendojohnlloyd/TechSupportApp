@@ -84,7 +84,7 @@ function ThemedApp() {
     <View style={[layout.fill, framed && layout.desk, { backgroundColor: isDark ? '#0B1120' : '#EEF1F5' }]}>
       <View
         nativeID="fse-screen"
-        style={framed ? [layout.phone, { height: screenHeight(win.height) + 20, backgroundColor: colors.background }] : layout.fill}
+        style={framed ? [layout.phone, { height: screenHeight(win.height) + 20, backgroundColor: colors.bg }] : layout.fill}
       >
         {user?.impersonating && (
           <Text accessibilityRole="alert" style={[layout.banner, layout.switched]}>

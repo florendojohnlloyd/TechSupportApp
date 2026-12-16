@@ -137,7 +137,8 @@ function RoleTabs() {
         sceneStyle: { backgroundColor: colors.bg },
         tabBarActiveTintColor: accent,
         tabBarInactiveTintColor: colors.textMuted,
-        tabBarStyle: { backgroundColor: barBg, borderTopColor: colors.border },
+        // Web: no safe-area inset under the bar, so the default height cut the labels off.
+        tabBarStyle: [{ backgroundColor: barBg, borderTopColor: colors.border }, Platform.OS === 'web' && { height: 62, paddingBottom: 8 }],
         tabBarLabelStyle: { fontSize: 11, fontWeight: '600' },
         tabBarIcon: ({ focused, color, size }) => {
           const [on, off] = TAB_ICONS[route.name] || ['ellipse', 'ellipse-outline'];
