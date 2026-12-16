@@ -3,7 +3,7 @@ import React, { useState, useEffect } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
-import { View, Text, StyleSheet, Platform, Alert } from 'react-native';
+import { View, Text, StyleSheet, Platform, Alert, useWindowDimensions } from 'react-native';
 import { AuthProvider } from './src/context/AuthContext';
 import { TicketProvider } from './src/context/TicketContext';
 import { ThemeProvider, useTheme } from './src/context/ThemeContext';
@@ -39,12 +39,18 @@ const eb = StyleSheet.create({
   msg: { color: '#94A3B8', fontSize: 13, textAlign: 'center', lineHeight: 20 },
 });
 
-// Web build on a laptop: the app keeps a phone-like column in the middle instead of stretching across the screen.
-// Web dialogs and sheets (Modals) sit outside the app's views, so a style rule gives them the same column.
-const WEB_COLUMN = 640;
+// Web build on a laptop (window FRAME_MIN wide or more): the app sits in a phone frame in the middle, as on a phone.
+// On a phone's browser it fills the screen. Web dialogs and sheets (Modals) sit outside the app's views, so a style
+// rule puts them on the frame's screen; the frame and the rule use the same size.
+const FRAME_MIN = 600;
+const SCREEN_W = 390;
+const screenHeight = (windowH) => Math.min(844, windowH - 68); // 844: a phone's height; 68 = bezels + margin
 if (Platform.OS === 'web' && typeof document !== 'undefined') {
   const css = document.createElement('style');
-  css.textContent = `[aria-modal="true"]{max-width:${WEB_COLUMN}px;margin:0 auto}`;
+  css.textContent = `@media (min-width:${FRAME_MIN}px){[aria-modal="true"]{left:calc(50% - ${SCREEN_W / 2}px)!important;`
+    + `right:auto!important;width:${SCREEN_W}px!important;top:calc(50% - min(844px,calc(100vh - 68px))/2)!important;`
+    + `bottom:auto!important;height:min(844px,calc(100vh - 68px))!important;border-radius:34px;overflow:hidden}}`
+    + `#fse-screen *,[aria-modal="true"] *{scrollbar-width:thin}`;
   document.head.appendChild(css);
   // react-native-web's Alert.alert does nothing, so errors and refusals would go unseen: use the browser's alert.
   // shortcut: no button callbacks (none of the app's alerts has one); use window.confirm when one needs a choice.
@@ -57,6 +63,7 @@ if (Platform.OS === 'web' && typeof document !== 'undefined') {
 function ThemedApp() {
   const { isDark, colors } = useTheme();
   const { user } = useAuth();
+  const win = useWindowDimensions();
   const [idleWarn, setIdleWarn] = useState(false);
   useEffect(() => {
     if (Platform.OS !== 'web') return undefined;
@@ -70,9 +77,13 @@ function ThemedApp() {
     </>
   );
   if (Platform.OS !== 'web') return app;
+  const framed = win.width >= FRAME_MIN;
   return (
-    <View style={[layout.fill, { backgroundColor: colors.border }]}>
-      <View style={layout.column}>
+    <View style={[layout.fill, framed && layout.desk, { backgroundColor: isDark ? '#0B1120' : '#EEF1F5' }]}>
+      <View
+        nativeID="fse-screen"
+        style={framed ? [layout.phone, { height: screenHeight(win.height) + 20, backgroundColor: colors.background }] : layout.fill}
+      >
         {user?.impersonating && (
           <Text accessibilityRole="alert" style={[layout.banner, layout.switched]}>
             Switch User: you are viewing as {user.name}. Switch back on the portal dashboard.
@@ -90,7 +101,12 @@ function ThemedApp() {
 }
 const layout = StyleSheet.create({
   fill: { flex: 1 },
-  column: { flex: 1, width: '100%', maxWidth: WEB_COLUMN, alignSelf: 'center' },
+  desk: { alignItems: 'center', justifyContent: 'center' },
+  // The screen is SCREEN_W wide inside a 10 px dark bezel (views are border-box, so the size includes it) with rounded corners, as in the mockup.
+  phone: {
+    width: SCREEN_W + 20, borderWidth: 10, borderColor: '#111827', borderRadius: 44, overflow: 'hidden',
+    shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 30, shadowOffset: { width: 0, height: 12 },
+  },
   banner: { backgroundColor: '#B45309', color: '#fff', padding: 10, fontSize: 13, fontWeight: '600', textAlign: 'center' },
   switched: { backgroundColor: '#7C3AED' },
 });
