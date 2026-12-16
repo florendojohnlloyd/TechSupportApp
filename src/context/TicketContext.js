@@ -2,7 +2,7 @@ import React, { createContext, useState, useContext, useEffect, useRef } from 'r
 import { Alert, AppState } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAuth } from './AuthContext';
-import { PORTAL_URL, portalFetch, ticketFromJob, STATUS_TO_PORTAL, intakeOf } from '../utils/portal';
+import { PORTAL_URL, IS_WEB, portalFetch, ticketFromJob, STATUS_TO_PORTAL, intakeOf } from '../utils/portal';
 import { reportsKeyOf, withReport, staleReportIds, changedReport, unsentOf, afterSend, netsuiteReportText, serviceStatusOf } from '../utils/reports';
 
 // Offline (an FSE on site without signal): their last jobs list and the case messages read are kept on the phone, so
@@ -305,7 +305,8 @@ export const TicketProvider = ({ children }) => {
         const { jobs, staffId } = await portalFetch('/api/scheduler/my-jobs');
         list = (jobs || []).map(j => ticketFromJob(j, user));
         setPortalNotice(staffId ? '' : NOT_ON_STAFF);
-        AsyncStorage.setItem(jobsKeyOf(user.uid), JSON.stringify({ at: localStamp(), jobs: jobs || [] })).catch(() => {});
+        // Kept for use without signal, on phones only: a browser can be a shared PC, and the web page needs signal anyway.
+        if (!IS_WEB) AsyncStorage.setItem(jobsKeyOf(user.uid), JSON.stringify({ at: localStamp(), jobs: jobs || [] })).catch(() => {});
       } else {
         // Viewing as someone also loads the manager's own list; an FSE's view keeps only their jobs
         // (main employee or companion), the way /my-jobs picks them.
@@ -367,7 +368,7 @@ export const TicketProvider = ({ children }) => {
     }
     showIntakes();
     // Not after a sign-out during the reads: the client details must leave the phone then.
-    if (signedInUid.current === user.uid) AsyncStorage.setItem(msgsKeyOf(user.uid), JSON.stringify(kept)).catch(() => {});
+    if (signedInUid.current === user.uid && !IS_WEB) AsyncStorage.setItem(msgsKeyOf(user.uid), JSON.stringify(kept)).catch(() => {});
   };
 
   const signedInUid = useRef(null);
@@ -421,7 +422,7 @@ export const TicketProvider = ({ children }) => {
   // The NetSuite case's messages (the web ticket's Report panel): concern, contact, updates. Job editors only.
   // An FSE without internet gets the messages kept on the phone (keepCaseMessages), if any.
   const caseMessages = async (jtNo) => {
-    const keeps = userRole === 'fse';
+    const keeps = userRole === 'fse' && !IS_WEB; // phones only, as the jobs copy
     try {
       const messages = (await portalFetch(`/api/scheduler/netsuite-cases?messages=${encodeURIComponent(jtNo)}`)).messages || [];
       // A fresh read replaces the kept copy, so the site without signal shows the latest (only open tickets' cases are kept).

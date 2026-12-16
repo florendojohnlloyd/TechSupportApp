@@ -36,6 +36,8 @@ export const AuthProvider = ({ children }) => {
       setUser(null);
       setUserRole(null);
       setSessionNotice('Your session ended. Please sign in again.');
+      // Inside the portal: its own login page, as an ended portal session does everywhere else.
+      if (IS_WEB) window.location.assign('/login?reason=timeout');
     });
   }, []);
 
@@ -68,7 +70,7 @@ export const AuthProvider = ({ children }) => {
     const roleLabel = appRole === 'support' && me?.hotline ? 'Hotline Support' : baseLabel;
     // canCloseCase: a job editor with a NetSuite close token (the web shows them 🔒 Close Case); canAddReports: may add
     // internal reports to their tickets' cases (the web Report panel's Add report, portal #149)
-    setUser({ ...base, role: appRole, roleLabel, staffId: me?.staffId || null, canCloseCase: !!me?.canCloseCase, canAddReports: !!me?.canAddReports, ...(ov[base.uid] || {}) });
+    setUser({ ...base, role: appRole, roleLabel, staffId: me?.staffId || null, canCloseCase: !!me?.canCloseCase, canAddReports: !!me?.canAddReports, impersonating: !!me?.impersonating, ...(ov[base.uid] || {}) });
     setUserRole(appRole);
     setSessionNotice('');
     if (save) AsyncStorage.setItem(SESSION_KEY, JSON.stringify({ base, baseLabel, me })).catch(() => {});
@@ -86,7 +88,7 @@ export const AuthProvider = ({ children }) => {
         if (!saved?.base && !IS_WEB) return;
         const ov = JSON.parse((await AsyncStorage.getItem(PROFILE_KEY)) || '{}');
         try {
-          const { me } = await portalFetch('/api/scheduler/team');
+          const { me } = await portalFetch('/api/scheduler/team?me=1'); // who and which screens, not the tickets
           if (!IS_WEB) return startSession(saved.base, saved.baseLabel, me, ov);
           // shortcut: a portal whose /team has no me.email yet: only the same name as the saved sign-in gets in.
           const uid = me?.email || (saved?.base?.name && saved.base.name === me?.name ? saved.base.uid : '');
@@ -104,8 +106,9 @@ export const AuthProvider = ({ children }) => {
             return;
           }
           // No signal, or the portal is down or waking up: open on the last screens; the portal
-          // checks the session again on the next call.
-          if (saved?.base) startSession(saved.base, saved.baseLabel, saved.me, ov, false);
+          // checks the session again on the next call. Not on the web: the saved sign-in may be someone else's.
+          if (IS_WEB) setSessionNotice(`${e.message} Reload the page to try again.`);
+          else if (saved?.base) startSession(saved.base, saved.baseLabel, saved.me, ov, false);
         }
       } catch {
         // unreadable saved sign-in: show the login screen
@@ -122,7 +125,7 @@ export const AuthProvider = ({ children }) => {
     // Scheduler access approved for an account that already had a portal login is not in it.
     let me = null, denied = '';
     try {
-      ({ me } = await portalFetch('/api/scheduler/team'));
+      ({ me } = await portalFetch('/api/scheduler/team?me=1'));
     } catch (e) {
       if (e.sessionEnded) throw e;
       if (e.data?.noAccess) denied = e.message;
@@ -181,7 +184,8 @@ export const AuthProvider = ({ children }) => {
   };
 
   const logout = () => {
-    if (PORTAL_URL) portalFetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
+    // On the web this signs out of the whole portal (one sign-in): then its login page, as the portal's own Logout.
+    if (PORTAL_URL) portalFetch('/api/auth/logout', { method: 'POST' }).catch(() => {}).finally(() => { if (IS_WEB) window.location.assign('/login'); });
     AsyncStorage.removeItem(SESSION_KEY).catch(() => {});
     setViewAs(null);
     setUser(null);

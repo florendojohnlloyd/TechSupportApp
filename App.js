@@ -7,9 +7,10 @@ import { View, Text, StyleSheet, Platform, Alert } from 'react-native';
 import { AuthProvider } from './src/context/AuthContext';
 import { TicketProvider } from './src/context/TicketContext';
 import { ThemeProvider, useTheme } from './src/context/ThemeContext';
+import { useAuth } from './src/context/AuthContext';
 import AppNavigator from './src/navigation/AppNavigator';
 import SplashScreen from './src/screens/auth/SplashScreen';
-import { stampActivity, endIfIdle } from './src/utils/portal';
+import { stampActivity, endIfIdle, idleSoon } from './src/utils/portal';
 
 // ── Error Boundary — shows the crash message instead of black screen ──
 class ErrorBoundary extends React.Component {
@@ -49,13 +50,19 @@ if (Platform.OS === 'web' && typeof document !== 'undefined') {
   // shortcut: no button callbacks (none of the app's alerts has one); use window.confirm when one needs a choice.
   Alert.alert = (title, message) => window.alert([title, message].filter(Boolean).join('\n\n'));
   // The portal's idle rule (see portal.js): stamp the person's own input, never background polls, and end the
-  // session after 60 minutes without it, checked every minute as the portal's pages do.
+  // session after 60 minutes without it (ThemedApp checks every 5 seconds and warns in the last minute).
   ['mousedown', 'mousemove', 'keydown', 'touchstart', 'scroll', 'wheel'].forEach(e => window.addEventListener(e, () => stampActivity(), { passive: true }));
-  setInterval(endIfIdle, 60000);
 }
 
 function ThemedApp() {
   const { isDark, colors } = useTheme();
+  const { user } = useAuth();
+  const [idleWarn, setIdleWarn] = useState(false);
+  useEffect(() => {
+    if (Platform.OS !== 'web') return undefined;
+    const t = setInterval(() => { endIfIdle(); setIdleWarn(idleSoon()); }, 5000);
+    return () => clearInterval(t);
+  }, []);
   const app = (
     <>
       <StatusBar style={isDark ? 'light' : 'dark'} />
@@ -65,13 +72,27 @@ function ThemedApp() {
   if (Platform.OS !== 'web') return app;
   return (
     <View style={[layout.fill, { backgroundColor: colors.border }]}>
-      <View style={layout.column}>{app}</View>
+      <View style={layout.column}>
+        {user?.impersonating && (
+          <Text accessibilityRole="alert" style={[layout.banner, layout.switched]}>
+            Switch User: you are viewing as {user.name}. Switch back on the portal dashboard.
+          </Text>
+        )}
+        {idleWarn && (
+          <Text accessibilityRole="alert" style={layout.banner}>
+            You will be signed out in 1 minute for inactivity. Tap or move the mouse to stay signed in.
+          </Text>
+        )}
+        {app}
+      </View>
     </View>
   );
 }
 const layout = StyleSheet.create({
   fill: { flex: 1 },
   column: { flex: 1, width: '100%', maxWidth: WEB_COLUMN, alignSelf: 'center' },
+  banner: { backgroundColor: '#B45309', color: '#fff', padding: 10, fontSize: 13, fontWeight: '600', textAlign: 'center' },
+  switched: { backgroundColor: '#7C3AED' },
 });
 
 export default function App() {

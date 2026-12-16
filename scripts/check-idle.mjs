@@ -14,7 +14,7 @@ process.env.EXPO_PUBLIC_PORTAL_URL = 'same-origin';
 const calls = [];
 globalThis.fetch = async (url, opts) => { calls.push(`${opts.method} ${url}`); return { ok: true, status: 200, json: async () => ({ ok: true }) }; };
 
-const { PORTAL_URL, idleTooLong, stampActivity, endIfIdle, portalFetch, setSessionEndedHandler } = await import('../src/utils/portal.js');
+const { PORTAL_URL, idleTooLong, stampActivity, endIfIdle, idleSoon, portalFetch, setSessionEndedHandler } = await import('../src/utils/portal.js');
 let ended = 0;
 setSessionEndedHandler(() => { ended++; });
 const MIN = 60 * 1000;
@@ -33,6 +33,17 @@ store.set('esprint_last_activity', String(Date.now() - 59 * MIN));
 calls.length = 0;
 await portalFetch('/api/scheduler/team');
 assert.ok(calls.includes('GET https://portal.test/api/scheduler/team'));
+
+// The last minute: the warning shows (no blocking dialog); input before 60 restamps and clears it.
+store.set('esprint_last_activity', String(Date.now() - 58.9 * MIN));
+assert.equal(idleSoon(), false, 'no warning before the last minute');
+store.set('esprint_last_activity', String(Date.now() - 59.5 * MIN));
+assert.equal(idleSoon(), true, 'warning in the last minute');
+stampActivity(true); // forced: the test's earlier stamps are inside the 10 s throttle
+assert.equal(idleSoon(), false, 'input clears it');
+store.set('esprint_last_activity', String(Date.now() - 60.5 * MIN));
+assert.equal(idleSoon(), false, 'past 60 it is the sign-out, not the warning');
+assert.equal(ended, 0);
 
 // 61 minutes: input does not revive it, and the next call ends the session instead of being made.
 store.set('esprint_last_activity', String(Date.now() - 61 * MIN));

@@ -18,7 +18,6 @@ export const setSessionEndedHandler = (fn) => { onSessionEnded = fn; };
 // Web: the portal's 60-minute idle rule (portal components/session-keep-alive.tsx) reads one "last activity" stamp,
 // shared by every portal tab and /fse. The app writes it on the person's own input and at sign-in, as portal pages do,
 // and ends the session once it is 60 minutes old, so background calls (the e-sign check) never keep a session alive.
-// shortcut: no 60-second "Stay signed in" warning like the portal's; add one if people lose typed work to it.
 const IDLE_MS = 60 * 60 * 1000;
 const STAMP = 'esprint_last_activity';
 let stampedAt = 0;
@@ -35,6 +34,8 @@ export function stampActivity(force = false) {
   stampedAt = now;
   writeStamp(String(now), 2592000);
 }
+/** In the last minute before the 60-minute sign-out: the web shows a warning (any input stamps and clears it). */
+export const idleSoon = (now = Date.now()) => IS_WEB && !!PORTAL_URL && stampOf() > 0 && now - stampOf() >= IDLE_MS - 60 * 1000 && !idleTooLong(now);
 /** Ends the portal session after 60 minutes without input, as an open portal page would. Returns true if it did. */
 export function endIfIdle() {
   if (!PORTAL_URL || !idleTooLong()) return false;

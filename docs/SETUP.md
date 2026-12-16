@@ -49,7 +49,7 @@ The same app built for the browser, served by the portal at `/fse` (its "Tech Su
 
 By hand: `WEB_BASE_URL=/fse EXPO_PUBLIC_PORTAL_URL=same-origin npx expo export --platform web --output-dir <folder>` (in Git Bash add `MSYS_NO_PATHCONV=1`, or `/fse` turns into a Windows path). Without `WEB_BASE_URL` the build is for the root of an address, as phone builds are unchanged by it.
 
-On the web: on a laptop the app keeps a 640 px column in the middle (dialogs too); each screen has its own address (`/fse/job/<id>`, `/fse/ticket/<id>`, `/fse/tickets`, `/fse/profile`…); the portal's 60-minute idle rule applies (no input for 60 minutes ends the session, for the whole portal); signing out signs out of the whole portal; *Portal* next to the logo on Home goes back to the portal dashboard, so the browser's Back and a refresh stay in the app; Profile › About says "1.1.0 · web". There is no auto-update: a new build is the update.
+On the web: on a laptop the app keeps a 640 px column in the middle (dialogs too); each screen has its own address (`/fse/job/<id>`, `/fse/ticket/<id>`, `/fse/tickets`, `/fse/profile`…); the portal's 60-minute idle rule applies (an orange bar in the last minute, then no input for 60 minutes ends the session for the whole portal and opens the portal's login page); signing out signs out of the whole portal; no jobs or chats are kept in the browser (pending saves are); *Portal* next to the logo on Home goes back to the portal dashboard, so the browser's Back and a refresh stay in the app; Profile › About says "1.1.0 · web". There is no auto-update: a new build is the update.
 
 ### iPhone testers (Expo Go)
 
