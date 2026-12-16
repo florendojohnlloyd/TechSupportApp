@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../context/AuthContext';
 import { useTickets } from '../../context/TicketContext';
 import { useTheme } from '../../context/ThemeContext';
+import PortalHomeLink from '../../components/PortalHomeLink';
 import { getStatusColor, getStatusLabel, isDone, dayOf, fullDateOf, isoDay, daysOf, isAbsence, statusLabelOf, statusColorOf, statusBgOf } from '../../utils/ticketUtils';
 import { AnimatedCard, PressableScale, FadeIn } from '../../components/Animated';
 import { getRoleConfig } from './roleConfig';
@@ -99,6 +100,7 @@ export default function HomeScreen({ navigation }) {
             style={{ width: 44, height: 44 }}
             resizeMode="contain"
           />
+          <PortalHomeLink />
         </View>
         <View style={styles.avatar}><Text style={styles.avatarText}>{initials}</Text></View>
       </View>
@@ -145,7 +147,7 @@ export default function HomeScreen({ navigation }) {
                 <Text style={styles.countBadgeText}>Refresh</Text>
               </TouchableOpacity>
             )}
-            <View style={styles.countBadge}><Text style={styles.countBadgeText}>{counts.all} Orders</Text></View>
+            <View style={styles.countBadge}><Text style={styles.countBadgeText}>{counts.all} {counts.all === 1 ? 'Order' : 'Orders'}</Text></View>
           </View>
         </View>
 

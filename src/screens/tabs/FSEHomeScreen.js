@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../context/AuthContext';
 import { useTickets } from '../../context/TicketContext';
 import { useTheme } from '../../context/ThemeContext';
+import PortalHomeLink from '../../components/PortalHomeLink';
 import { AnimatedCard, PressableScale, FadeIn } from '../../components/Animated';
 import JobDetailSheet from '../../components/JobDetailSheet';
 import { fmtMsgDate } from '../../components/CaseMessages';
@@ -87,6 +88,7 @@ export default function FSEHomeScreen({ navigation }) {
             style={{ width: 44, height: 44 }}
             resizeMode="contain"
           />
+          <PortalHomeLink />
         </View>
         <TouchableOpacity
           style={[styles.dutyPill, { backgroundColor: duty.color + '22', borderColor: duty.color + '55' }]}
@@ -143,7 +145,7 @@ export default function FSEHomeScreen({ navigation }) {
               </TouchableOpacity>
             )}
             <View style={styles.countBadge}>
-              <Text style={styles.countBadgeText}>{counts.all} Orders</Text>
+              <Text style={styles.countBadgeText}>{counts.all} {counts.all === 1 ? 'Order' : 'Orders'}</Text>
             </View>
           </View>
         </View>

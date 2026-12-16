@@ -4,6 +4,7 @@ Newest first. Add a line with every change to the app (and to the portal pieces 
 
 ## 2026-12-16
 
+- **Web build in the portal: a way back, and "1 Order".** A *Portal* link next to the logo on every Home (web build inside the portal only) goes back to the portal dashboard; before, only the browser's Back did. The order count says "1 Order" (was "1 Orders"), on phones too. `src/components/PortalHomeLink.js`, `HomeScreen.js`, `FSEHomeScreen.js`. Asked by the owner after seeing `/fse` on staging.
 - **Web build: served by the portal at `/fse` (the "Tech Support" card), not yet on the portal.**
   - Sign-in follows the portal: opening `/fse` asks the portal who is signed in (`/api/scheduler/team`), so someone signed in to the portal goes straight in, and a sign-in saved in the browser for someone else is never reused. The portal's `/team` now also gives the email (portal branch `feat/fse-web-module`); until that is on the portal, only the same name as the saved sign-in gets in. A refused account (no Scheduler access) is no longer signed out of the whole portal on the web. `AuthContext.js`.
   - The portal's 60-minute idle rule on the web: the last-activity mark is set on input and at sign-in, is not revived after 60 minutes, and the session ends then (checked every minute and before every call), so the e-sign check can no longer keep a shared PC signed in. Signing out clears the mark, as the portal does. `src/utils/portal.js`, `App.js`; self-check `scripts/check-idle.mjs`.
