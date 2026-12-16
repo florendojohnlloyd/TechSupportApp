@@ -2,6 +2,15 @@
 
 Newest first. Add a line with every change to the app (and to the portal pieces the app depends on).
 
+## 2026-12-16
+
+- **Web build: served by the portal at `/fse` (the "Tech Support" card), not yet on the portal.**
+  - Sign-in follows the portal: opening `/fse` asks the portal who is signed in (`/api/scheduler/team`), so someone signed in to the portal goes straight in, and a sign-in saved in the browser for someone else is never reused. The portal's `/team` now also gives the email (portal branch `feat/fse-web-module`); until that is on the portal, only the same name as the saved sign-in gets in. A refused account (no Scheduler access) is no longer signed out of the whole portal on the web. `AuthContext.js`.
+  - The portal's 60-minute idle rule on the web: the last-activity mark is set on input and at sign-in, is not revived after 60 minutes, and the session ends then (checked every minute and before every call), so the e-sign check can no longer keep a shared PC signed in. Signing out clears the mark, as the portal does. `src/utils/portal.js`, `App.js`; self-check `scripts/check-idle.mjs`.
+  - The web build calls its page's own address, and is built under `/fse` only when `WEB_BASE_URL` is set (`app.config.js`), so phone builds and OTA updates do not change (Android export checked: no `/fse` in it). Addresses read `/fse/job/42`. `AppNavigator.js`.
+  - `scripts/publish-web.mjs <portal folder>` builds it and writes the portal's `public/fse` and `app/fse/html.ts` from one export.
+  - Checked locally (`localhost:8090/fse`, `/api` to staging): a mark left from the day before ended the session first, as the portal does; after signing in, a reload of `/fse/profile` opened Profile signed in; icons load from `/fse/assets`. Not yet on a phone browser, nor served by the portal itself.
+
 ## 2026-12-15
 
 - **Web build: second round, from a read-only code check.** Eight agents read the code for what breaks in a browser; a second agent tried to disprove each finding (57 findings, many of them one bug seen by several agents; 5 were disproved, mostly because the first round below had already fixed them). Fixed:

@@ -42,12 +42,14 @@ Metro runs on port 8081. The emulator reaches it at the PC's LAN address (`exp:/
 
 ### Web build (portal version, test)
 
-The same app built for the browser. It signs in only when the page and the portal's `/api` share one address (the login cookie), so it is built for the address it will be served from:
+The same app built for the browser, served by the portal at `/fse` (its "Tech Support" card). It calls the page's own address, so it shares the portal's sign-in cookie: someone signed in to the portal goes straight in.
 
-1. `EXPO_PUBLIC_PORTAL_URL=<that address> npx expo export --platform web --output-dir <folder>` (one ~2.5 MB script, about 30 seconds, free).
-2. Serve the folder at that address with `/api/*` going to the portal. The 2026-12-15 test used a small local proxy on `http://localhost:8090` that served the folder and passed `/api` to staging; the plan is to serve it from the portal itself.
+1. `node scripts/publish-web.mjs <portal folder>` (e.g. `../esprint-portal-fse`): builds it under `/fse` (about 30 seconds, free) and writes the portal's `public/fse` (the files, ~6.6 MB with the icon fonts) and `app/fse/html.ts` (its page) from one export. Commit both in the portal as one change; the portal's `tests/fse-module.test.mjs` checks they match.
+2. The portal serves the page from `app/fse/[[...path]]/route.ts`. A new web release is a portal PR and deploy.
 
-On the web: on a laptop the app keeps a 640 px column in the middle (dialogs too); each screen has its own address (`/job/<id>`, `/ticket/<id>`, `/tickets`, `/profile`…), so the browser's Back and a refresh stay in the app; Profile › About says "1.1.0 · web". There is no auto-update: a new build is the update.
+By hand: `WEB_BASE_URL=/fse EXPO_PUBLIC_PORTAL_URL=same-origin npx expo export --platform web --output-dir <folder>` (in Git Bash add `MSYS_NO_PATHCONV=1`, or `/fse` turns into a Windows path). Without `WEB_BASE_URL` the build is for the root of an address, as phone builds are unchanged by it.
+
+On the web: on a laptop the app keeps a 640 px column in the middle (dialogs too); each screen has its own address (`/fse/job/<id>`, `/fse/ticket/<id>`, `/fse/tickets`, `/fse/profile`…); the portal's 60-minute idle rule applies (no input for 60 minutes ends the session, for the whole portal); signing out signs out of the whole portal, so the browser's Back and a refresh stay in the app; Profile › About says "1.1.0 · web". There is no auto-update: a new build is the update.
 
 ### iPhone testers (Expo Go)
 

@@ -1,6 +1,6 @@
 import React, { createContext, useState, useContext, useEffect } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { PORTAL_URL, portalFetch, setSessionEndedHandler, roleLabelOf, hasSchedulerAccess } from '../utils/portal';
+import { PORTAL_URL, IS_WEB, portalFetch, setSessionEndedHandler, roleLabelOf, hasSchedulerAccess } from '../utils/portal';
 
 const AuthContext = createContext({});
 
@@ -76,18 +76,28 @@ export const AuthProvider = ({ children }) => {
 
   // Stay signed in (portal mode): on opening, ask the portal whether the saved session still lives.
   // Its rules decide (60 minutes unused ends it); a 401 goes back to the login screen with a notice.
+  // Web (served by the portal at /fse): the portal's own sign-in decides who this is, saved or not, so someone
+  // signed in to the portal goes straight in, and a sign-in saved in this browser for someone else is never reused.
   useEffect(() => {
     if (!PORTAL_URL) return;
     (async () => {
       try {
         const saved = JSON.parse((await AsyncStorage.getItem(SESSION_KEY)) || 'null');
-        if (!saved?.base) return;
+        if (!saved?.base && !IS_WEB) return;
         const ov = JSON.parse((await AsyncStorage.getItem(PROFILE_KEY)) || '{}');
         try {
           const { me } = await portalFetch('/api/scheduler/team');
-          startSession(saved.base, saved.baseLabel, me, ov);
+          if (!IS_WEB) return startSession(saved.base, saved.baseLabel, me, ov);
+          // shortcut: a portal whose /team has no me.email yet: only the same name as the saved sign-in gets in.
+          const uid = me?.email || (saved?.base?.name && saved.base.name === me?.name ? saved.base.uid : '');
+          if (!uid) return;
+          const same = saved?.base?.uid === uid;
+          startSession(same ? saved.base : { uid, email: uid, name: me.name || uid }, same ? saved.baseLabel : roleLabelOf(null, me.role), me, ov);
         } catch (e) {
-          if (e.sessionEnded) return; // the session-ended handler already shows "Your session ended…"
+          if (e.sessionEnded) {
+            if (!saved?.base) setSessionNotice(''); // not signed in to the portal: just the login screen
+            return; // otherwise the session-ended handler already shows "Your session ended…"
+          }
           if (e.data?.noAccess) {
             AsyncStorage.removeItem(SESSION_KEY).catch(() => {});
             setSessionNotice(e.message);
@@ -95,7 +105,7 @@ export const AuthProvider = ({ children }) => {
           }
           // No signal, or the portal is down or waking up: open on the last screens; the portal
           // checks the session again on the next call.
-          startSession(saved.base, saved.baseLabel, saved.me, ov, false);
+          if (saved?.base) startSession(saved.base, saved.baseLabel, saved.me, ov, false);
         }
       } catch {
         // unreadable saved sign-in: show the login screen
@@ -120,8 +130,9 @@ export const AuthProvider = ({ children }) => {
       else if (!hasSchedulerAccess(pu)) denied = 'This app is for the Support Scheduler team. Ask your Scheduler admin for access.';
     }
     if (denied) {
-      // Other departments' accounts: don't leave a portal session on the phone.
-      portalFetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
+      // Other departments' accounts: don't leave a portal session on the phone. On the web it is their whole
+      // portal sign-in, used by their other modules: leave it.
+      if (!IS_WEB) portalFetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
       return { success: false, message: denied };
     }
     const uid = pu?.email || email;

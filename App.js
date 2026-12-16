@@ -9,6 +9,7 @@ import { TicketProvider } from './src/context/TicketContext';
 import { ThemeProvider, useTheme } from './src/context/ThemeContext';
 import AppNavigator from './src/navigation/AppNavigator';
 import SplashScreen from './src/screens/auth/SplashScreen';
+import { stampActivity, endIfIdle } from './src/utils/portal';
 
 // ── Error Boundary — shows the crash message instead of black screen ──
 class ErrorBoundary extends React.Component {
@@ -47,18 +48,10 @@ if (Platform.OS === 'web' && typeof document !== 'undefined') {
   // react-native-web's Alert.alert does nothing, so errors and refusals would go unseen: use the browser's alert.
   // shortcut: no button callbacks (none of the app's alerts has one); use window.confirm when one needs a choice.
   Alert.alert = (title, message) => window.alert([title, message].filter(Boolean).join('\n\n'));
-  // Served inside the portal, open portal pages sign everyone out when the shared "last activity" stamp is 60 minutes
-  // old. Stamp it on the person's own input, the same way and as often as the portal's pages do
-  // (portal components/session-keep-alive.tsx), never from background polls.
-  let lastStamp = 0;
-  const stampActivity = () => {
-    const now = Date.now();
-    if (now - lastStamp < 10000) return;
-    lastStamp = now;
-    try { localStorage.setItem('esprint_last_activity', String(now)); } catch { /* storage full or blocked */ }
-    document.cookie = `esprint_last_activity=${now}; path=/; max-age=2592000; SameSite=Lax`;
-  };
-  ['mousedown', 'mousemove', 'keydown', 'touchstart', 'scroll', 'wheel'].forEach(e => window.addEventListener(e, stampActivity, { passive: true }));
+  // The portal's idle rule (see portal.js): stamp the person's own input, never background polls, and end the
+  // session after 60 minutes without it, checked every minute as the portal's pages do.
+  ['mousedown', 'mousemove', 'keydown', 'touchstart', 'scroll', 'wheel'].forEach(e => window.addEventListener(e, () => stampActivity(), { passive: true }));
+  setInterval(endIfIdle, 60000);
 }
 
 function ThemedApp() {

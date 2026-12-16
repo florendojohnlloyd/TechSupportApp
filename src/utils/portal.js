@@ -1,6 +1,11 @@
 // Link to the ES Print portal's Support Scheduler (see NETSUITE_INTEGRATION_PLAN.md).
 // EXPO_PUBLIC_PORTAL_URL empty = the app runs on its built-in demo data.
-export const PORTAL_URL = (process.env.EXPO_PUBLIC_PORTAL_URL || '').replace(/\/+$/, '');
+// The web build is served by the portal itself (/fse): it calls the page's own address, so it shares the portal's
+// sign-in cookie with no CORS. (No react-native import here: the node check scripts load this file.)
+export const IS_WEB = typeof document !== 'undefined';
+export const PORTAL_URL = IS_WEB && process.env.EXPO_PUBLIC_PORTAL_URL
+  ? window.location.origin
+  : (process.env.EXPO_PUBLIC_PORTAL_URL || '').replace(/\/+$/, '');
 
 // The portal session (an ID token that lasts an hour, and a 60-minute idle limit) must be renewed.
 // The portal website does it on its own; the app renews before a call once the last sign-in or
@@ -9,6 +14,35 @@ const RENEW_AFTER_MS = 25 * 60 * 1000;
 let renewedAt = 0;
 let onSessionEnded = () => {};
 export const setSessionEndedHandler = (fn) => { onSessionEnded = fn; };
+
+// Web: the portal's 60-minute idle rule (portal components/session-keep-alive.tsx) reads one "last activity" stamp,
+// shared by every portal tab and /fse. The app writes it on the person's own input and at sign-in, as portal pages do,
+// and ends the session once it is 60 minutes old, so background calls (the e-sign check) never keep a session alive.
+// shortcut: no 60-second "Stay signed in" warning like the portal's; add one if people lose typed work to it.
+const IDLE_MS = 60 * 60 * 1000;
+const STAMP = 'esprint_last_activity';
+let stampedAt = 0;
+const stampOf = () => { try { return Number(localStorage.getItem(STAMP)) || 0; } catch { return 0; } };
+const writeStamp = (value, maxAge) => {
+  try { if (value) localStorage.setItem(STAMP, value); else localStorage.removeItem(STAMP); } catch { /* storage blocked */ }
+  document.cookie = `${STAMP}=${value}; path=/; max-age=${maxAge}; SameSite=Lax`;
+};
+export const idleTooLong = (now = Date.now()) => IS_WEB && stampOf() > 0 && now - stampOf() >= IDLE_MS;
+/** The person did something (throttled to 10 s, as the portal). An expired stamp is not revived: sign in again. */
+export function stampActivity(force = false) {
+  const now = Date.now();
+  if (!IS_WEB || (!force && (now - stampedAt < 10000 || idleTooLong(now)))) return;
+  stampedAt = now;
+  writeStamp(String(now), 2592000);
+}
+/** Ends the portal session after 60 minutes without input, as an open portal page would. Returns true if it did. */
+export function endIfIdle() {
+  if (!PORTAL_URL || !idleTooLong()) return false;
+  writeStamp('', 0);
+  send('/api/auth/logout', 'POST').catch(() => {});
+  onSessionEnded();
+  return true;
+}
 
 async function send(path, method, body) {
   let res;
@@ -30,6 +64,10 @@ async function send(path, method, body) {
 // Throws the portal's own message, with .status (HTTP code), .data, and .sessionEnded on a 401.
 export async function portalFetch(path, { method = 'GET', body } = {}) {
   const isAuth = path.startsWith('/api/auth/');
+  if (!isAuth && endIfIdle()) {
+    throw Object.assign(new Error('Your session ended. Please sign in again.'), { status: 401, sessionEnded: true });
+  }
+  if (path === '/api/auth/logout' && IS_WEB) writeStamp('', 0); // as the portal's own sign-out
   if (!isAuth && Date.now() - renewedAt > RENEW_AFTER_MS) {
     const renewal = await send('/api/auth/refresh', 'POST');
     if (renewal.res.ok) renewedAt = Date.now();
@@ -42,7 +80,10 @@ export async function portalFetch(path, { method = 'GET', body } = {}) {
   if (!res.ok) {
     throw Object.assign(new Error(data.error || data.message || `Portal error ${res.status}`), { status: res.status, data });
   }
-  if (path === '/api/auth/login' || path === '/api/auth/set-password') renewedAt = Date.now(); // both sign in
+  if (path === '/api/auth/login' || path === '/api/auth/set-password') { // both sign in
+    renewedAt = Date.now();
+    stampActivity(true); // as the portal's login page: a stamp left from days ago must not end the new session
+  }
   return data;
 }
 

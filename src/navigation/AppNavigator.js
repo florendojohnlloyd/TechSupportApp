@@ -91,6 +91,7 @@ const detailPaths = (prefix) => ({
 const linking = Platform.OS === 'web' ? {
   prefixes: [],
   config: {
+    path: process.env.EXPO_BASE_URL, // '/fse' in the portal's copy (app.config.js), so addresses read /fse/job/42
     screens: {
       Login: 'login',
       Main: {
