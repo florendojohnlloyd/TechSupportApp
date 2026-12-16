@@ -255,11 +255,11 @@ Found on the emulator (owner): a ticket closed on a phone showed an empty servic
   - **Card:** `"fse"` in `lib/modules.ts`, shown to everyone with Scheduler access (`accessibleModules`, `lib/rbac.ts`). This changes who sees what, so it needs the owner's go first, and a name: Support and Branch Managers get screens in it too.
   - **Sign-out:** signing out in `/fse` signs out of the whole portal (same cookie).
 - **Decided (owner, 2026-12-16):** the card is named **Tech Support** and shows to everyone with Scheduler access (no access of its own).
-- **Built (2026-12-16), not committed yet:**
+- **Built (2026-12-16):** app commit `0d1a014` (pushed); portal commit `e54789f0` on `feat/fse-web-module`, **PR #253 to `main`, open, not merged**.
   - App (`feat/portal-integration`): sign-in from `/team`, the idle rule, `/fse` base path for web builds only, same-origin address, `scripts/publish-web.mjs`, `scripts/check-idle.mjs` (see docs/CHANGELOG.md).
   - Portal (branch `feat/fse-web-module`, worktree `C:/Users/WEB-DEV/esprint-portal-fse`, from origin/main `ea0f2cb8`): `MODULES.fse` (Tech Support, `/fse`) and the rule in `accessibleModules` / `canAccessModule`; the card and the header switcher open it with a full page load; `app/fse/[[...path]]/route.ts` serves the page (`no-cache`; 404 for missing build files); `public/fse` and `app/fse/html.ts` from the publish script; `/team` gives `me.email`; `tests/fse-module.test.mjs`; `.graphifyignore`. Type check and all 422 portal tests pass.
   - Checked locally at `localhost:8090/fse` (`/api` to staging): a day-old activity mark ended the session first, as the portal does; after the owner signed in, a reload of `/fse/profile` opened Profile signed in; icons load. The portal's own route handler and the card were not run (no local portal database here).
-- **Next:** portal docs (SYSTEM_DOCS, SYSTEM_MAP, Scheduler OVERVIEW, AGENT_NOTICES); commit both; portal PR to `main`. Then staging (Render build minutes, owner's go) and production by merge on Mark's go. Not built: a Maintenance switch for the card (closing the Scheduler does not close it), a 60-second "Stay signed in" warning like the portal's.
+- **Next:** review and merge of #253 on Mark's go (portal docs and AGENT_NOTICES are in it). Then staging (Render build minutes, owner's go) and production by merge on Mark's go. Not built: a Maintenance switch for the card (closing the Scheduler does not close it), a 60-second "Stay signed in" warning like the portal's.
 - **To check:** portal #252 (`ea0f2cb8`) made the Scheduler's Close treat an "Ink User?" refusal as not an error; whether the app's *Close NetSuite case* should mirror it.
 
 ## Decisions still needed
