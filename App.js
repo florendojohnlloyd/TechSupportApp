@@ -50,7 +50,9 @@ if (Platform.OS === 'web' && typeof document !== 'undefined') {
   css.textContent = `@media (min-width:${FRAME_MIN}px){[aria-modal="true"]{left:calc(50% - ${SCREEN_W / 2}px)!important;`
     + `right:auto!important;width:${SCREEN_W}px!important;top:calc(50% - min(844px,calc(100vh - 68px))/2)!important;`
     + `bottom:auto!important;height:min(844px,calc(100vh - 68px))!important;border-radius:34px;overflow:hidden}}`
-    + `#fse-screen *,[aria-modal="true"] *{scrollbar-width:thin}`;
+    // As on a phone: no scrollbars on the frame's screen (wheel, trackpad and Shift+wheel still scroll).
+    + `@media (min-width:${FRAME_MIN}px){#fse-screen *,[aria-modal="true"] *{scrollbar-width:none}`
+    + `#fse-screen *::-webkit-scrollbar,[aria-modal="true"] *::-webkit-scrollbar{display:none}}`;
   document.head.appendChild(css);
   // react-native-web's Alert.alert does nothing, so errors and refusals would go unseen: use the browser's alert.
   // shortcut: no button callbacks (none of the app's alerts has one); use window.confirm when one needs a choice.
