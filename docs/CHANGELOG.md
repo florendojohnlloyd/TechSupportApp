@@ -4,7 +4,7 @@ Newest first. Add a line with every change to the app (and to the portal pieces 
 
 ## 2026-12-17
 
-- **Web build: Tech Support moves into the Support Scheduler (Web View | Mobile View).** Owner's decision: the separate "Tech Support" card goes away; the Scheduler's tab row gets a *Web View | Mobile View* switch, and Mobile View is this app at `/fse`. In the app, *Web View* next to the logo on Home (was *Portal* → dashboard) goes back to `/scheduler`, and on a laptop window 900 px or wider the same switch sits beside the phone frame while Home is open (`App.js`, `src/components/PortalHomeLink.js`; web only, no OTA). Portal side: PR #264 (not merged yet); Mobile View is hidden while Tech Support's own maintenance switch is on (Super Admins and Programmers still see it).
+- **Web build: Tech Support moves into the Support Scheduler (Web View | Mobile View).** Owner's decision: the separate "Tech Support" card goes away; the Scheduler's tab row gets a *Web View | Mobile View* switch, and Mobile View is this app at `/fse`. In the app, *Web View* next to the logo on Home (was *Portal* → dashboard) goes back to `/scheduler`, and on a laptop window 900 px or wider the same switch sits beside the phone frame while Home is open (`App.js`, `src/components/PortalHomeLink.js`; web only, no OTA). Portal side: PR #264 (not merged yet; on staging); Mobile View is hidden while Tech Support's own maintenance switch is on (Super Admins and Programmers still see it).
 
 ## 2026-12-16
 
