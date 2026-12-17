@@ -4,21 +4,22 @@ import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
 import { IS_WEB, PORTAL_URL } from '../utils/portal';
 
-// Web build served by the portal (/fse): the app's screens have no portal header, so this is the way back to the
-// portal's dashboard. Not shown on phones or in demo mode.
+// Web build served by the portal (/fse), the Support Scheduler's "Mobile View": this is its "Web View" side, back to
+// the Scheduler page (which has the portal header). Not shown on phones or in demo mode. On laptops App.js also
+// shows the whole Web View | Mobile View switch beside the phone frame.
 export default function PortalHomeLink() {
   const { colors } = useTheme();
   if (!IS_WEB || !PORTAL_URL) return null;
   return (
     <TouchableOpacity
       accessibilityRole="link"
-      accessibilityLabel="Back to the portal dashboard"
-      onPress={() => window.location.assign('/dashboard')}
+      accessibilityLabel="Web View: back to the Support Scheduler"
+      onPress={() => window.location.assign('/scheduler')}
       style={[styles.link, { borderColor: colors.border }]}
       activeOpacity={0.8}
     >
-      <Ionicons name="grid-outline" size={14} color={colors.textMuted} />
-      <Text style={[styles.text, { color: colors.textMuted }]}>Portal</Text>
+      <Ionicons name="desktop-outline" size={14} color={colors.textMuted} />
+      <Text style={[styles.text, { color: colors.textMuted }]}>Web View</Text>
     </TouchableOpacity>
   );
 }

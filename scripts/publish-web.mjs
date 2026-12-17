@@ -1,4 +1,4 @@
-// Publishes the web build into the ES Print portal, which serves it at /fse (the "Tech Support" card).
+// Publishes the web build into the ES Print portal, which serves it at /fse (Tech Support: the Support Scheduler's Mobile View).
 // Run: node scripts/publish-web.mjs <portal folder>     e.g. node scripts/publish-web.mjs ../esprint-portal-fse
 // Writes <portal>/public/fse (the app's files) and <portal>/app/fse/html.ts (its page, served by
 // app/fse/[[...path]]/route.ts) from one export, so the page always names scripts that exist. Then commit both

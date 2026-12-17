@@ -2,6 +2,10 @@
 
 Newest first. Add a line with every change to the app (and to the portal pieces the app depends on).
 
+## 2026-12-17
+
+- **Web build: Tech Support moves into the Support Scheduler (Web View | Mobile View).** Owner's decision: the separate "Tech Support" card goes away; the Scheduler's tab row gets a *Web View | Mobile View* switch, and Mobile View is this app at `/fse`. In the app, *Web View* next to the logo on Home (was *Portal* → dashboard) goes back to `/scheduler`, and on a laptop window 900 px or wider the same switch sits beside the phone frame while Home is open (`App.js`, `src/components/PortalHomeLink.js`; web only, no OTA). Portal side: branch `feat/scheduler-mobile-view` (not merged yet); Mobile View is hidden while Tech Support's own maintenance switch is on (Super Admins and Programmers still see it).
+
 ## 2026-12-16
 
 - **Web build: phone frame live; tab labels fixed.** No scrollbars inside the frame (wheel, trackpad and Shift+wheel still scroll); on the web the tab bar is 62 px tall so "Home / Tickets / Profile" are no longer cut off (`AppNavigator.js`, web only). On staging and on the portal (PR #260).

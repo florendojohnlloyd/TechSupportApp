@@ -3,14 +3,14 @@ import React, { useState, useEffect } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
-import { View, Text, StyleSheet, Platform, Alert, useWindowDimensions } from 'react-native';
+import { View, Text, StyleSheet, Platform, Alert, TouchableOpacity, useWindowDimensions } from 'react-native';
 import { AuthProvider } from './src/context/AuthContext';
 import { TicketProvider } from './src/context/TicketContext';
 import { ThemeProvider, useTheme } from './src/context/ThemeContext';
 import { useAuth } from './src/context/AuthContext';
 import AppNavigator from './src/navigation/AppNavigator';
 import SplashScreen from './src/screens/auth/SplashScreen';
-import { stampActivity, endIfIdle, idleSoon } from './src/utils/portal';
+import { stampActivity, endIfIdle, idleSoon, PORTAL_URL } from './src/utils/portal';
 
 // ── Error Boundary — shows the crash message instead of black screen ──
 class ErrorBoundary extends React.Component {
@@ -45,6 +45,8 @@ const eb = StyleSheet.create({
 const FRAME_MIN = 600;
 const SCREEN_W = 390;
 const screenHeight = (windowH) => Math.min(844, windowH - 68); // 844: a phone's height; 68 = bezels + margin
+// From this window width the Web View | Mobile View switch (~200 px) fits beside the 410 px frame with room to spare.
+const VIEW_SWITCH_MIN = 900;
 if (Platform.OS === 'web' && typeof document !== 'undefined') {
   const css = document.createElement('style');
   css.textContent = `@media (min-width:${FRAME_MIN}px){[aria-modal="true"]{left:calc(50% - ${SCREEN_W / 2}px)!important;`
@@ -67,6 +69,7 @@ function ThemedApp() {
   const { user } = useAuth();
   const win = useWindowDimensions();
   const [idleWarn, setIdleWarn] = useState(false);
+  const [route, setRoute] = useState();
   useEffect(() => {
     if (Platform.OS !== 'web') return undefined;
     const t = setInterval(() => { endIfIdle(); setIdleWarn(idleSoon()); }, 5000);
@@ -75,13 +78,31 @@ function ThemedApp() {
   const app = (
     <>
       <StatusBar style={isDark ? 'light' : 'dark'} />
-      <AppNavigator />
+      <AppNavigator onRouteChange={setRoute} />
     </>
   );
   if (Platform.OS !== 'web') return app;
   const framed = win.width >= FRAME_MIN;
   return (
     <View style={[layout.fill, framed && layout.desk, { backgroundColor: isDark ? '#0B1120' : '#EEF1F5' }]}>
+      {/* The Support Scheduler's Web View | Mobile View switch (the portal has the same one): this app is Mobile View.
+          Only on Home, like the Web View link there: leaving is a full page load, and a form's unsent text would be lost. */}
+      {framed && !!PORTAL_URL && win.width >= VIEW_SWITCH_MIN && route === 'HomeMain' && (
+        <View accessibilityRole="group" accessibilityLabel="Scheduler view" style={[layout.viewSwitch, { backgroundColor: colors.bgElevated, borderColor: colors.border }]}>
+          <TouchableOpacity
+            accessibilityRole="link"
+            accessibilityLabel="Web View: the Support Scheduler page"
+            onPress={() => window.location.assign('/scheduler')}
+            style={layout.viewTab}
+            activeOpacity={0.8}
+          >
+            <Text style={[layout.viewText, { color: colors.textMuted }]}>Web View</Text>
+          </TouchableOpacity>
+          <View aria-current="true" style={[layout.viewTab, { backgroundColor: colors.primary }]}>
+            <Text style={[layout.viewText, { color: '#fff' }]}>Mobile View</Text>
+          </View>
+        </View>
+      )}
       <View
         nativeID="fse-screen"
         style={framed ? [layout.phone, { height: screenHeight(win.height) + 20, backgroundColor: colors.bg }] : layout.fill}
@@ -111,6 +132,9 @@ const layout = StyleSheet.create({
   },
   banner: { backgroundColor: '#B45309', color: '#fff', padding: 10, fontSize: 13, fontWeight: '600', textAlign: 'center' },
   switched: { backgroundColor: '#7C3AED' },
+  viewSwitch: { position: 'absolute', top: 16, right: 16, zIndex: 1, flexDirection: 'row', borderWidth: 1, borderRadius: 999, padding: 3 },
+  viewTab: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999 },
+  viewText: { fontSize: 13, fontWeight: '700' },
 });
 
 export default function App() {

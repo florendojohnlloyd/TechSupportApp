@@ -1,6 +1,6 @@
 import 'react-native-gesture-handler';
 import React from 'react';
-import { NavigationContainer } from '@react-navigation/native';
+import { NavigationContainer, useNavigationContainerRef } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator, BottomTabBar } from '@react-navigation/bottom-tabs';
 import { ActivityIndicator, Platform, View } from 'react-native';
@@ -156,7 +156,10 @@ function RoleTabs() {
   );
 }
 
-export default function AppNavigator() {
+// onRouteChange(name): the current screen's name (App.js shows the web's Web View | Mobile View switch only on Home).
+export default function AppNavigator({ onRouteChange }) {
+  const navRef = useNavigationContainerRef();
+  const report = () => onRouteChange?.(navRef.getCurrentRoute()?.name);
   const { user, loading } = useAuth();
   const { colors, isDark } = useTheme();
 
@@ -187,7 +190,7 @@ export default function AppNavigator() {
   };
 
   return (
-    <NavigationContainer theme={navTheme} linking={linking} documentTitle={{ formatter: () => 'Tech Support' }}>
+    <NavigationContainer ref={navRef} onReady={report} onStateChange={report} theme={navTheme} linking={linking} documentTitle={{ formatter: () => 'Tech Support' }}>
       <Stack.Navigator screenOptions={{ headerShown: false }}>
         {!user ? (
           <Stack.Screen name="Login" component={LoginScreen} />
