@@ -6,6 +6,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Location from 'expo-location';
+import { captureLocation as captureLocationWith } from '../../utils/location';
 import { useAuth } from '../../context/AuthContext';
 import { useTickets } from '../../context/TicketContext';
 import { useTheme } from '../../context/ThemeContext';
@@ -61,46 +62,8 @@ export default function FSETicketDetailScreen({ route, navigation }) {
       { status, note, by: user.name, at: new Date().toISOString() });
   };
 
-  // ─── Location helper ─────────────────────────────────────────
-  const captureLocation = async () => {
-    let locationStr = 'Location not available';
-    try {
-      const { status } = await Location.requestForegroundPermissionsAsync();
-      if (status === 'granted') {
-        const loc = await Location.getCurrentPositionAsync({
-          accuracy: Location.Accuracy.Balanced,
-          // Web: expo-location lets the browser reuse its last fix (maximumAge Infinity), so Arrival and Done would get Ongoing's place
-          ...(Platform.OS === 'web' && { maximumAge: 0, timeout: 15000 }),
-        });
-        // No address (always on web: reverseGeocodeAsync returns [] there; or the geocoder failed): keep the coordinates
-        const coords = `${loc.coords.latitude.toFixed(5)}, ${loc.coords.longitude.toFixed(5)}`;
-        const [address] = await Location.reverseGeocodeAsync({
-          latitude: loc.coords.latitude,
-          longitude: loc.coords.longitude,
-        }).catch(() => []);
-        if (address) {
-          // Build readable location — try multiple field combinations
-          const parts = [
-            address.name,
-            address.street,
-            address.district,
-            address.city || address.subregion,
-            address.region,
-          ].filter(Boolean);
-          // Deduplicate consecutive identical parts
-          const unique = parts.filter((p, i) => p !== parts[i - 1]);
-          locationStr = unique.length > 0
-            ? unique.slice(0, 4).join(', ')
-            : address.formattedAddress || coords;
-        } else {
-          locationStr = coords;
-        }
-      }
-    } catch (e) {
-      locationStr = 'Could not get location';
-    }
-    return locationStr;
-  };
+  // ─── Location helper (time limits and fallbacks: src/utils/location.js) ───
+  const captureLocation = () => captureLocationWith(Location, Platform.OS === 'web');
 
   // ─── Service Actions ────────────────────────────────────────
   const handleStartOnsite = () => {
