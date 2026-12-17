@@ -107,7 +107,7 @@ In portal mode the app shows its own words and colours, as in the requesters' FS
 
 **View as** (Branch Manager screens only): Profile › *View as…* shows the app as one of your people see it (Hotline Staff and Service Coordinators get the Support screens, the field roles the FSE screens with their own jobs). View only: nothing can be saved; *Exit* on the dark strip above the tabs, or Profile › *Exit View as*, returns to your own screens. Managers and BSMs are not listed.
 
-**New update ready** (every role): when the app has downloaded a newer version in the background, a dark strip says so above the tabs (and under *Need Help?* on the login screen); *Restart* opens the new version at once. Without a tap, it opens the next time the app is opened. Profile › *About* shows which version runs ("1.1.0 · update Dec 11, 1:08 PM").
+**New update ready** (every role): when the app has downloaded a newer version in the background, a dark strip says so above the tabs (and under *Need Help?* on the login screen); *Restart* opens the new version at once. Without a tap, it opens the next time the app is opened. Profile › *About* shows which version runs ("1.1.0 · update Dec 11, 1:08 PM") and, on a phone, checks for a newer one when tapped (since 2026-12-17): "You have the latest version", or it downloads the new one and offers *Restart*, or "Can't check for updates right now" without internet. On the web build it says the web version updates with the portal (reload the page).
 
 The Support and Branch Manager home has a **day strip** (All, past days, Today): tap a day to see that day's clients; it opens on Today. A multi-day Installation counts on each day it covers.
 

@@ -92,7 +92,7 @@ gradlew.bat assembleRelease -PreactNativeArchitectures=arm64-v8a,armeabi-v7a,x86
 Needs `JAVA_HOME` = JDK 17 and `ANDROID_HOME` = the Android SDK (as in section 2). The first build downloads Gradle and the NDK (about 30 minutes); later builds are quicker, but prebuild empties `./android` when `app.json` changes, which means a full build again. The APK is `android/app/build/outputs/apk/release/app-release.apk`; keep copies to send in `apk/` (git-ignored; not `dist/`, which `eas update` empties).
 
 - Signed with the standard debug key: fine for testers installing by hand, not for the Play Store. A phone can install a newer test APK over the old one only if both use the same key, so keep building it this way until the store build.
-- Profile › About shows the version the phone runs: `1.1.0 · APK <build time>`, or `1.1.0 · update <date>` after an auto-update. Version 1.1.0 is the SDK 58 app (2026-12-04): APKs of 1.0.0 (SDK 57) no longer get updates and need the new APK.
+- Profile › About shows the version the phone runs: `1.1.0 · APK <build time>`, or `1.1.0 · update <date>` after an auto-update; tapping it checks for a newer update (since 2026-12-17: "You have the latest version", or download + *Restart*). Version 1.1.0 is the SDK 58 app (2026-12-04): APKs of 1.0.0 (SDK 57) no longer get updates and need the new APK.
 - Never lower `versionCode` (`android.versionCode` in `app.json`, then prebuild again): a phone refuses an APK older than the one installed.
 
 ### Auto-update (EAS Update)

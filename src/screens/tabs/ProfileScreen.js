@@ -19,6 +19,22 @@ export default function ProfileScreen({ navigation }) {
   const { colors, spacing, radius, shadow, isDark, toggleTheme } = useTheme();
   const { user, realUser, logout, updateProfile, canViewAs, viewAs, stopViewAs } = useAuth();
   const cfg = getRoleConfig(user?.role, colors);
+
+  // About also checks for a newer version (phones with auto-update; the web build is the portal's own copy).
+  const openAbout = async () => {
+    const about = { type: 'success', variant: 'info', title: 'About' };
+    const text = `Tech Support ${VERSION}`;
+    if (Platform.OS === 'web') { setModal({ ...about, message: `${text}\n\nThe web version updates with the portal: reload the page to get the latest.` }); return; }
+    if (!Updates.isEnabled) { setModal({ ...about, message: text }); return; }
+    setModal({ ...about, message: `${text}\n\nChecking for updates…` });
+    try {
+      if (!(await Updates.checkForUpdateAsync()).isAvailable) { setModal({ ...about, message: `${text}\n\nYou have the latest version.` }); return; }
+      await Updates.fetchUpdateAsync();
+      setModal({ type: 'confirm', variant: 'info', title: 'Update ready', message: 'A newer version was downloaded. Restart the app to use it?', confirmLabel: 'Restart', onConfirm: () => Updates.reloadAsync().catch(() => {}) });
+    } catch {
+      setModal({ ...about, variant: 'warning', message: `${text}\n\nCan't check for updates right now. Check your internet and try again.` });
+    }
+  };
   const styles = React.useMemo(() => makeStyles(colors, spacing, radius, shadow, cfg.accent), [colors, cfg.accent]);
 
   const [editing, setEditing] = useState(false);
@@ -110,7 +126,7 @@ export default function ProfileScreen({ navigation }) {
         <AnimatedCard index={2}>
           <Row styles={styles} colors={colors} icon="notifications-outline" iconBg={colors.warning} title="Notification Settings" sub="Customize your notifications" onPress={() => setModal({ type: 'success', variant: 'info', title: 'Notifications', message: 'Notification preferences coming soon.' })} />
           <Row styles={styles} colors={colors} icon="help-circle-outline" iconBg={colors.success} title="Help & Support" sub="FAQs and contact information" onPress={() => setModal({ type: 'success', variant: 'info', title: 'Help & Support', message: 'Contact your IT administrator for assistance.' })} />
-          <Row styles={styles} colors={colors} icon="information-circle-outline" iconBg={colors.info} title="About" sub={`App version ${VERSION}`} onPress={() => setModal({ type: 'success', variant: 'info', title: 'About', message: `Tech Support ${VERSION}` })} last />
+          <Row styles={styles} colors={colors} icon="information-circle-outline" iconBg={colors.info} title="About" sub={`App version ${VERSION}`} onPress={openAbout} last />
         </AnimatedCard>
 
         {/* Logout */}
