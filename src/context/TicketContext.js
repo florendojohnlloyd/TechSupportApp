@@ -292,6 +292,11 @@ export const TicketProvider = ({ children }) => {
         const ns = statuses[t.jtNo.replace(/\D/g, '')];
         return ns ? { ...t, nsStatus: ns } : t;
       }));
+      // Kept with the FSE's own list on the phone, so 🔒 Closed in NetSuite still shows without signal.
+      if (userRole === 'fse' && !viewAs && !IS_WEB) {
+        const kept = JSON.parse((await AsyncStorage.getItem(jobsKeyOf(user.uid))) || 'null');
+        if (kept?.jobs) await AsyncStorage.setItem(jobsKeyOf(user.uid), JSON.stringify({ ...kept, statuses }));
+      }
     } catch { /* NetSuite not set up on this portal, or not reachable: the tickets show without it */ }
   };
 
@@ -344,7 +349,8 @@ export const TicketProvider = ({ children }) => {
       return p ? { ...j, status: p.status, status_note: p.status_note || j.status_note } : j;
     });
     const msgs = await readKeptMessages();
-    const list = await withReports(withPending.map(j => ticketFromJob(j, user)).map(t => withIntake(t, msgs[caseOf(t)])));
+    const list = await withReports(withPending.map(j => ticketFromJob(j, user)).map(t => withIntake(t, msgs[caseOf(t)]))
+      .map(t => (kept.statuses?.[caseOf(t)] ? { ...t, nsStatus: kept.statuses[caseOf(t)] } : t)));
     setTickets(prev => (prev.length ? prev : list));
     setOfflineSince(kept.at);
     return true;

@@ -76,7 +76,7 @@ function AddReport({ caseNo, onAdded }) {
       setMsg({ ok: true, text: `Report added to case ${caseNo}.` });
       onAdded?.();
     } catch (e) {
-      setMsg({ ok: false, text: e.message });
+      setMsg({ ok: false, text: e.offline ? 'No internet. The report is not sent yet and stays here: press Add report again when you have signal.' : e.message });
     } finally {
       setBusy(false);
     }

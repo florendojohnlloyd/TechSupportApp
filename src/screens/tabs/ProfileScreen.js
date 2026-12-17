@@ -68,7 +68,7 @@ export default function ProfileScreen({ navigation }) {
             <Text style={styles.name}>{user?.name}</Text>
             <Text style={styles.email}>{user?.email}</Text>
             <View style={styles.rolePill}>
-              <Text style={[styles.rolePillText, { color: cfg.accent }]}>{cfg.title}</Text>
+              <Text style={[styles.rolePillText, { color: cfg.accent }]}>{user?.roleLabel || cfg.title}</Text>
             </View>
             <PressableScale style={[styles.editBtn, { borderColor: cfg.accent }]} onPress={openEdit}>
               <Ionicons name="create-outline" size={16} color={cfg.accent} />
