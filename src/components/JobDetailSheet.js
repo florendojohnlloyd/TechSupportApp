@@ -4,15 +4,16 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
   View, Text, StyleSheet, ScrollView,
-  TouchableOpacity, TextInput,
+  TouchableOpacity, TextInput, Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
 import { useTickets } from '../context/TicketContext';
-import { getStatusLabel } from '../utils/ticketUtils';
+import { getStatusLabel, statusLabelOf, NOTE_LABEL, fullDateOf } from '../utils/ticketUtils';
 import BlurBottomSheet from './BlurBottomSheet';
 import { PressableScale } from './Animated';
+import CaseMessageList, { useCaseMessages } from './CaseMessages';
 
 const PARTS_LIST = [
   '3 FLAT CABLE', 'AIR FILTER', 'AERODEV', 'ANALOG DIGITAL HEATER',
@@ -91,7 +92,7 @@ const StableSearchInput = React.memo(function StableSearchInput({
 function CheckItem({ checked, onToggle, label, required, children, blue, isDark, textMain, textMuted }) {
   return (
     <View>
-      <TouchableOpacity style={styles.checkRow} onPress={onToggle} activeOpacity={0.75}>
+      <TouchableOpacity style={styles.checkRow} onPress={onToggle} disabled={!onToggle} activeOpacity={0.75}>
         <View style={[
           styles.checkbox,
           { borderColor: checked ? blue : (isDark ? 'rgba(255,255,255,0.25)' : 'rgba(0,0,0,0.2)') },
@@ -129,6 +130,7 @@ export default function JobDetailSheet({ visible, ticket, onClose, onOpenFull })
   const { isDark } = useTheme();
   const { user } = useAuth();
   const { updateTicket } = useTickets();
+  const msgs = useCaseMessages(visible ? ticket?.jtNo : '');
 
   const [phase, setPhase]               = useState('view');
   const [jobTicket, setJobTicket]       = useState(false);
@@ -149,7 +151,10 @@ export default function JobDetailSheet({ visible, ticket, onClose, onOpenFull })
   }, []);
 
   useEffect(() => {
-    if (visible) reset();
+    if (!visible) return;
+    reset();
+    // Portal jobs already carry their NetSuite job ticket number.
+    if (ticket?.jtNo) { setJobTicket(true); setJobTicketNo(ticket.jtNo); }
   }, [visible, ticket?.id]);
 
   const addPart = useCallback((name) => {
@@ -209,10 +214,15 @@ export default function JobDetailSheet({ visible, ticket, onClose, onOpenFull })
   // ── Early return AFTER all hooks ──────────────────────────────
   if (!ticket) return null;
 
+  // Accounting Approval is the NetSuite case's checkbox, ticked by AR (owner, 2026-12-14: no onsite before it).
+  // Unknown (an older portal, or NetSuite not read yet) falls back to the FSE's own tick as before.
+  const nsApproved = ticket.nsStatus?.accountingApproved;
+  const accountingOk = nsApproved ?? accounting;
+
   const canStart =
     jobTicket && jobTicketNo.trim().length > 0 &&
-    accounting &&
-    backupPart && selectedParts.length > 0;
+    accountingOk &&
+    (!backupPart || selectedParts.length > 0); // optional (owner, 2026-12-14), but ticked needs a part
 
   const handleStartOnsite = () => {
     if (!canStart) return;
@@ -220,7 +230,7 @@ export default function JobDetailSheet({ visible, ticket, onClose, onOpenFull })
       `Job Ticket #${jobTicketNo.trim()}`,
       'Accounting Approval ✓',
       budget ? 'Budget Request ✓' : null,
-      `Back Up Part ✓ (${selectedParts.map(p => `${p.name} x${p.qty}`).join(', ')})`,
+      backupPart ? `Back Up Part ✓ (${selectedParts.map(p => `${p.name} x${p.qty}`).join(', ')})` : null,
     ].filter(Boolean).join(', ');
 
     updateTicket(
@@ -231,7 +241,7 @@ export default function JobDetailSheet({ visible, ticket, onClose, onOpenFull })
         jobTicketNo: jobTicketNo.trim(),
         checklist: {
           jobTicketNo: jobTicketNo.trim(),
-          accounting, budget, backupPart,
+          accounting: accountingOk, budget, backupPart,
           backupParts: selectedParts.map(p => ({ code: p.name, name: p.name, qty: p.qty })),
         },
         backupParts: selectedParts.map(p => ({ code: p.name, name: p.name, qty: p.qty })),
@@ -257,7 +267,7 @@ export default function JobDetailSheet({ visible, ticket, onClose, onOpenFull })
   const blue     = '#3B82F6';
   const blueTxt  = '#60A5FA';
   const blueBg   = isDark ? 'rgba(59,130,246,0.15)' : 'rgba(59,130,246,0.1)';
-  const statusLabel = getStatusLabel(ticket.status).toUpperCase();
+  const statusLabel = statusLabelOf(ticket).toUpperCase();
 
   return (
     <BlurBottomSheet visible={visible} onClose={onClose} maxHeight={0.92}>
@@ -273,7 +283,7 @@ export default function JobDetailSheet({ visible, ticket, onClose, onOpenFull })
               <Text style={[styles.badgeText, { color: blueTxt }]}>{statusLabel}</Text>
             </View>
             <Text style={[styles.title, { color: textMain }]}>{ticket.clientName}</Text>
-            <Text style={[styles.woId, { color: textMuted }]}>#{ticket.ticketNo}</Text>
+            <Text style={[styles.woId, { color: textMuted }]}>{ticket.ticketNo}</Text>
           </View>
           <TouchableOpacity
             onPress={onClose}
@@ -286,24 +296,33 @@ export default function JobDetailSheet({ visible, ticket, onClose, onOpenFull })
         {/* Ticket Details */}
         <View style={[styles.card, { backgroundColor: cardBg, borderColor: border }]}>
           <Text style={[styles.cardTitle, { color: blueTxt }]}>SITE & CONTACT INFORMATION</Text>
-          <InfoRow label="Facility"  value={ticket.clientName}             textMain={textMain} textMuted={textMuted} />
-          <InfoRow label="Address"   value={ticket.clientAddress || 'N/A'} textMain={textMain} textMuted={textMuted} />
+          <InfoRow label="Customer Name" value={ticket.clientName}             textMain={textMain} textMuted={textMuted} />
+          <InfoRow label="Location / Department" value={ticket.clientAddress || 'N/A'} textMain={textMain} textMuted={textMuted} />
           {ticket.contactPerson && <InfoRow label="Contact" value={ticket.contactPerson} textMain={textMain} textMuted={textMuted} />}
           <InfoRow label="Phone"     value={ticket.clientContact || 'N/A'} textMain={textMain} textMuted={textMuted} last />
         </View>
 
         <View style={[styles.card, { backgroundColor: cardBg, borderColor: border }]}>
           <Text style={[styles.cardTitle, { color: blueTxt }]}>CONCERN</Text>
-          <InfoRow label="Type"    value={ticket.concernType || 'N/A'}  textMain={textMain} textMuted={textMuted} />
-          <InfoRow label="Details" value={ticket.concern || 'N/A'}      textMain={textMain} textMuted={textMuted} />
-          <InfoRow label="Model"   value={ticket.productModel || 'N/A'} textMain={textMain} textMuted={textMuted} />
-          <InfoRow label="Serial"  value={ticket.serialNo || 'N/A'}     textMain={textMain} textMuted={textMuted} last />
+          <InfoRow label="Job Type" value={ticket.concernType || 'N/A'}  textMain={textMain} textMuted={textMuted} />
+          {/* Details: the client's concern from the case intake (a demo ticket's own); the Scheduler's note, when there is one */}
+          <InfoRow label="Details" value={ticket.clientConcern || (ticket.job ? '' : ticket.concern) || 'N/A'} textMain={textMain} textMuted={textMuted} />
+          {!!ticket.job && !!ticket.concern && <InfoRow label={NOTE_LABEL[ticket.portalStatus] || 'Note'} value={ticket.concern} textMain={textMain} textMuted={textMuted} />}
+          <InfoRow label="Machine Model" value={ticket.productModel || 'N/A'} textMain={textMain} textMuted={textMuted} />
+          <InfoRow label="Serial Number" value={ticket.serialNo || 'N/A'}     textMain={textMain} textMuted={textMuted} last />
         </View>
+
+        {msgs && (
+          <View style={[styles.card, { backgroundColor: cardBg, borderColor: border }]}>
+            <Text style={[styles.cardTitle, { color: blueTxt }]}>NETSUITE MESSAGES{msgs.messages?.length ? ` (${msgs.messages.length})` : ''}</Text>
+            <CaseMessageList {...msgs} />
+          </View>
+        )}
 
         {ticket.scheduledDate && (
           <View style={[styles.scheduleBanner, { backgroundColor: blueBg, borderColor: 'rgba(59,130,246,0.35)' }]}>
             <Ionicons name="calendar" size={18} color={blue} />
-            <Text style={[styles.scheduleText, { color: blueTxt }]}>Scheduled: {ticket.scheduledDate}</Text>
+            <Text style={[styles.scheduleText, { color: blueTxt }]}>Scheduled: {fullDateOf(ticket)}</Text>
           </View>
         )}
 
@@ -399,10 +418,21 @@ export default function JobDetailSheet({ visible, ticket, onClose, onOpenFull })
 
               {/* 2. Accounting Approval */}
               <CheckItem
-                checked={accounting} onToggle={() => setAccounting(v => !v)}
+                checked={accountingOk} onToggle={nsApproved === undefined ? () => setAccounting(v => !v) : undefined}
                 label="Accounting Approval" required
                 blue={blue} isDark={isDark} textMain={textMain} textMuted={textMuted}
-              />
+              >
+                {nsApproved !== undefined && (
+                  <View style={styles.partsHintRow}>
+                    <Ionicons name={nsApproved ? 'checkmark-circle-outline' : 'time-outline'} size={13} color={nsApproved ? '#34D399' : '#F87171'} />
+                    <Text style={[styles.partsHintText, nsApproved && { color: '#34D399' }]}>
+                      {nsApproved
+                        ? 'Approved by accounting in NetSuite'
+                        : `Waiting for accounting to approve it in NetSuite. ${Platform.OS === 'web' ? 'Press Refresh' : 'Pull down'} on Home to check again.`}
+                    </Text>
+                  </View>
+                )}
+              </CheckItem>
 
               {/* 3. Budget Request */}
               <CheckItem
@@ -419,7 +449,7 @@ export default function JobDetailSheet({ visible, ticket, onClose, onOpenFull })
                   setBackupPart(next);
                   if (!next) { setSelectedParts([]); setPartsSearch(''); setShowPartsDropdown(true); }
                 }}
-                label="Back Up Part" required
+                label="Back Up Part" required={false}
                 blue={blue} isDark={isDark} textMain={textMain} textMuted={textMuted}
               >
                 {backupPart && (
@@ -551,7 +581,7 @@ const styles = StyleSheet.create({
   cardTitle: { fontSize: 11, fontWeight: '800', letterSpacing: 0.7, marginBottom: 12 },
   infoRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, paddingVertical: 7 },
   infoRowBorder: { borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.06)' },
-  infoLabel: { fontSize: 13, fontWeight: '600', width: 76 },
+  infoLabel: { fontSize: 13, fontWeight: '600', width: 104 }, // fits the Scheduler's longer labels on two lines
   infoValue: { fontSize: 13, flex: 1, lineHeight: 18 },
   scheduleBanner: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderRadius: 12, padding: 12, marginBottom: 12 },
   scheduleText: { fontSize: 13, fontWeight: '700' },

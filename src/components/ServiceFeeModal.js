@@ -5,7 +5,7 @@
  */
 import React, { useState } from 'react';
 import {
-  View, Text, StyleSheet, TextInput, TouchableOpacity, Modal,
+  View, Text, StyleSheet, TextInput, TouchableOpacity, Modal, KeyboardAvoidingView,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
@@ -15,6 +15,15 @@ const OPTIONS = [
   { key: 'no_fee',   label: 'No Service Fee', icon: 'gift-outline',             desc: 'Free of charge' },
   { key: 'warranty', label: 'Warranty',       icon: 'shield-checkmark-outline', desc: 'Covered under warranty' },
 ];
+
+// Web lets any text into an amount field, and parseFloat('1,500') is 1. Commas or spaces may only group thousands
+// ('1,500.50', '1 500'); '1,50' may be a decimal comma, so it is refused, not read as 150. NaN if not a plain number.
+// BudgetRequestSheet uses it too.
+export const amountOf = (text) => {
+  const s = text.trim();
+  const n = /^(\d+|[1-9]\d{0,2}(,\d{3})+|[1-9]\d{0,2}(\s\d{3})+)(\.\d*)?$|^\.\d+$/.test(s) ? Number(s.replace(/[,\s]/g, '')) : NaN;
+  return Number.isFinite(n) ? n : NaN;
+};
 
 export default function ServiceFeeModal({ visible, onConfirm, onCancel }) {
   const { isDark } = useTheme();
@@ -34,14 +43,15 @@ export default function ServiceFeeModal({ visible, onConfirm, onCancel }) {
   const accentFor = (key) => key === 'fee' ? green : key === 'no_fee' ? blue : '#F59E0B';
 
   const handleConfirm = () => {
+    const amount = amountOf(fee); // never negative, so 0 and up pass as before
     if (selected === 'fee') {
-      if (!fee.trim() || isNaN(parseFloat(fee)) || parseFloat(fee) < 0) {
+      if (isNaN(amount)) {
         setFeeError('Please enter a valid amount.');
         return;
       }
     }
     setFeeError('');
-    const parsedFee = selected === 'fee' ? (parseFloat(fee) || 0) : 0;
+    const parsedFee = selected === 'fee' ? amount : 0;
     setFee('');
     setSelected('fee');
     onConfirm({ serviceFee: parsedFee, feeType: selected });
@@ -61,7 +71,8 @@ export default function ServiceFeeModal({ visible, onConfirm, onCancel }) {
       animationType="slide"
       onRequestClose={handleCancel}
     >
-      <View style={styles.overlay}>
+      {/* The modal draws edge to edge, so Android doesn't shrink it for the keyboard: lift the sheet here. */}
+      <KeyboardAvoidingView behavior="padding" style={styles.overlay}>
         <View style={[styles.sheet, { backgroundColor: bgSheet }]}>
           <View style={styles.handle} />
 
@@ -152,7 +163,7 @@ export default function ServiceFeeModal({ visible, onConfirm, onCancel }) {
 
           <View style={{ height: 28 }} />
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }

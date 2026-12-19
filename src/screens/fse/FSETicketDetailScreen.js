@@ -1,16 +1,19 @@
 import React, { useState } from 'react';
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity,
-  TextInput, ActivityIndicator
+  TextInput, ActivityIndicator, Platform
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Location from 'expo-location';
+import { captureLocation as captureLocationWith } from '../../utils/location';
 import { useAuth } from '../../context/AuthContext';
 import { useTickets } from '../../context/TicketContext';
 import { useTheme } from '../../context/ThemeContext';
-import { getStatusColor, getStatusBg, getStatusLabel } from '../../utils/ticketUtils';
+import { getStatusColor, getStatusBg, getStatusLabel, isDone, nsLabel, statusColorOf, statusLabelOf, fullDateOf, NOTE_LABEL } from '../../utils/ticketUtils';
 import { AnimatedCard, PressableScale, ConfirmModal, SuccessModal } from '../../components/Animated';
+import CloseCaseButton from '../../components/CloseCaseButton';
+import CaseMessageList, { useCaseMessages } from '../../components/CaseMessages';
 import PartsRequestSheet from '../../components/PartsRequestSheet';
 import BudgetRequestSheet from '../../components/BudgetRequestSheet';
 import ServiceFeeModal from '../../components/ServiceFeeModal';
@@ -24,7 +27,7 @@ export default function FSETicketDetailScreen({ route, navigation }) {
 
   const { ticketId } = route.params;
   const { user } = useAuth();
-  const { getTicket, updateTicket, addPartsRequest, addBudgetRequest } = useTickets();
+  const { getTicket, updateTicket, addPartsRequest, addBudgetRequest, loadingJobs } = useTickets();
 
   // Service state
   const [pendingReason, setPendingReason] = useState('');
@@ -50,48 +53,17 @@ export default function FSETicketDetailScreen({ route, navigation }) {
   const [showSummary, setShowSummary] = useState(false);
 
   const ticket = getTicket(ticketId);
+  const msgs = useCaseMessages(ticket?.jtNo);
 
-  if (!ticket) return <View style={styles.center}><Text style={{ color: colors.text }}>Ticket not found.</Text></View>;
+  if (!ticket) return <View style={styles.center}>{loadingJobs ? <ActivityIndicator size="large" color={colors.primary} /> : <Text style={{ color: colors.text }}>Ticket not found.</Text>}</View>;
 
   const update = (status, note, extra = {}) => {
     updateTicket(ticketId, { status, ...extra },
       { status, note, by: user.name, at: new Date().toISOString() });
   };
 
-  // ─── Location helper ─────────────────────────────────────────
-  const captureLocation = async () => {
-    let locationStr = 'Location not available';
-    try {
-      const { status } = await Location.requestForegroundPermissionsAsync();
-      if (status === 'granted') {
-        const loc = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
-        const [address] = await Location.reverseGeocodeAsync({
-          latitude: loc.coords.latitude,
-          longitude: loc.coords.longitude,
-        });
-        if (address) {
-          // Build readable location — try multiple field combinations
-          const parts = [
-            address.name,
-            address.street,
-            address.district,
-            address.city || address.subregion,
-            address.region,
-          ].filter(Boolean);
-          // Deduplicate consecutive identical parts
-          const unique = parts.filter((p, i) => p !== parts[i - 1]);
-          locationStr = unique.length > 0
-            ? unique.slice(0, 4).join(', ')
-            : address.formattedAddress || 'Unknown location';
-        } else {
-          locationStr = 'Location captured (address unavailable)';
-        }
-      }
-    } catch (e) {
-      locationStr = 'Could not get location';
-    }
-    return locationStr;
-  };
+  // ─── Location helper (time limits and fallbacks: src/utils/location.js) ───
+  const captureLocation = () => captureLocationWith(Location, Platform.OS === 'web');
 
   // ─── Service Actions ────────────────────────────────────────
   const handleStartOnsite = () => {
@@ -167,7 +139,7 @@ export default function FSETicketDetailScreen({ route, navigation }) {
   // Step 2: findings modal confirmed → close ticket, open summary
   const handleFindingsConfirm = ({ diagnosticDone, serviceFindings, recommendation }) => {
     setShowFindings(false);
-    update('CLOSED', `Service completed. Findings: ${serviceFindings}`, {
+    update('CLOSED', `Service completed. Action: ${serviceFindings}`, {
       closedBy: user.name,
       diagnosticDone,
       serviceFindings,
@@ -192,7 +164,7 @@ export default function FSETicketDetailScreen({ route, navigation }) {
   const isAssigned = ticket.status === 'ASSIGNED_FSE';
   const isOnsite = ticket.status === 'ONSITE';
   const isPending = ticket.status === 'SERVICE_PENDING';
-  const isClosed = ticket.status === 'CLOSED';
+  const isClosed = isDone(ticket.status);
   const canRequest = isOnsite || isPending;
 
   // ─── Service phase (drives sequential buttons) ───────────────
@@ -225,7 +197,7 @@ export default function FSETicketDetailScreen({ route, navigation }) {
     <View style={styles.container}>
       {/* Header */}
       <LinearGradient
-        colors={[getStatusColor(ticket.status), getStatusColor(ticket.status) + 'CC']}
+        colors={[statusColorOf(ticket), statusColorOf(ticket) + 'CC']}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
         style={styles.header}
@@ -236,7 +208,7 @@ export default function FSETicketDetailScreen({ route, navigation }) {
           </TouchableOpacity>
           <View style={styles.headerRight}>
             <View style={styles.headerBadge}>
-              <Text style={styles.headerBadgeText}>{getStatusLabel(ticket.status)}</Text>
+              <Text style={styles.headerBadgeText}>{statusLabelOf(ticket)}</Text>
             </View>
             <TouchableOpacity onPress={() => navigation.popToTop()} style={styles.homeBtn}>
               <Ionicons name="home" size={20} color="#fff" />
@@ -249,10 +221,11 @@ export default function FSETicketDetailScreen({ route, navigation }) {
           </Text>
         </View>
         <Text style={styles.headerClient}>{ticket.clientName}</Text>
-        <Text style={styles.headerTicketNo}>{ticket.ticketNo}</Text>
+        <Text style={styles.headerTicketNo}>{ticket.ticketNo}{nsLabel(ticket) ? `\n${nsLabel(ticket)}` : ''}</Text>
       </LinearGradient>
 
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+        <CloseCaseButton ticket={ticket} />
 
         {/* Scheduled Visit Banner */}
         {ticket.scheduledDate && !isClosed && (
@@ -260,7 +233,7 @@ export default function FSETicketDetailScreen({ route, navigation }) {
             <Ionicons name="calendar" size={20} color={colors.primary} />
             <View style={{ flex: 1 }}>
               <Text style={styles.scheduleBannerTitle}>Scheduled Visit</Text>
-              <Text style={styles.scheduleBannerDate}>{ticket.scheduledDate}</Text>
+              <Text style={styles.scheduleBannerDate}>{fullDateOf(ticket)}</Text>
             </View>
           </AnimatedCard>
         )}
@@ -560,16 +533,16 @@ export default function FSETicketDetailScreen({ route, navigation }) {
 
         {/* ── Site & Contact Information ── */}
         <Card styles={styles} colors={colors} icon="business-outline" title="Site & Contact Information" accent={ACCENT}>
-          <Row styles={styles} label="Facility" value={ticket.clientName} />
+          <Row styles={styles} label="Customer Name" value={ticket.clientName} />
           {ticket.contactPerson && <Row styles={styles} label="Contact Person" value={ticket.contactPerson} />}
           <Row styles={styles} label="Phone" value={ticket.clientContact} />
-          <Row styles={styles} label="Address" value={ticket.clientAddress || 'N/A'} last />
+          <Row styles={styles} label="Location / Department" value={ticket.clientAddress || 'N/A'} last />
         </Card>
 
         {/* ── Equipment ── */}
         <Card styles={styles} colors={colors} icon="hardware-chip-outline" title="Equipment" accent={ACCENT}>
-          <Row styles={styles} label="Model" value={ticket.productModel || 'N/A'} />
-          <Row styles={styles} label="Serial" value={ticket.serialNo || 'N/A'} last />
+          <Row styles={styles} label="Machine Model" value={ticket.productModel || 'N/A'} />
+          <Row styles={styles} label="Serial Number" value={ticket.serialNo || 'N/A'} last />
         </Card>
 
         {/* ── Concern ── */}
@@ -577,8 +550,19 @@ export default function FSETicketDetailScreen({ route, navigation }) {
           <View style={[styles.typeTag, { backgroundColor: colors.successBg }]}>
             <Text style={[styles.typeTagText, { color: ACCENT }]}>{ticket.concernType}</Text>
           </View>
-          <Text style={styles.concernDesc}>{ticket.concern}</Text>
+          <Text style={styles.concernDesc}>{ticket.clientConcern || ticket.concern}</Text>
+          {/* The client's concern took the Scheduler note's place: the note shows below it (a Pending reason has its banner) */}
+          {!!ticket.clientConcern && !!ticket.concern && ticket.concern !== ticket.pendingReason && (
+            <Row styles={styles} label={NOTE_LABEL[ticket.portalStatus] || 'Note'} value={ticket.concern} last />
+          )}
         </Card>
+
+        {/* ── NetSuite Messages (the web ticket's Report panel; the portal lets a technician read their own tickets') ── */}
+        {msgs && (
+          <Card styles={styles} colors={colors} icon="chatbubbles-outline" title={`NetSuite Messages${msgs.messages?.length ? ` (${msgs.messages.length})` : ''}`} accent={ACCENT}>
+            <CaseMessageList {...msgs} />
+          </Card>
+        )}
 
         {/* ── Banners ── */}
         {ticket.ongoingLocation && (
@@ -650,6 +634,7 @@ export default function FSETicketDetailScreen({ route, navigation }) {
 
       {/* ─── Service Findings form (shown before Mark as Done) ─── */}
       <ServiceFindingsModal
+        key={ticketId} // a kept draft (back / Escape) must not show on another job
         visible={showFindings}
         onConfirm={handleFindingsConfirm}
         onCancel={() => { setShowFindings(false); setPendingCloseLocation(''); }}

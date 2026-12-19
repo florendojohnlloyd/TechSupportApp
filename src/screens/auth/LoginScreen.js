@@ -2,11 +2,14 @@ import React, { useState, useRef, useEffect } from 'react';
 import {
   View, Text, StyleSheet, TouchableOpacity,
   KeyboardAvoidingView, Platform, ScrollView,
-  TextInput, Image, Animated, Easing, Dimensions,
+  TextInput, Image, Animated, Easing, Dimensions, Linking, Alert,
 } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../context/AuthContext';
 import { PressableScale } from '../../components/Animated';
+import UpdateBar from '../../components/UpdateBar';
+import { PORTAL_URL } from '../../utils/portal';
 
 const { width: W } = Dimensions.get('window');
 
@@ -17,14 +20,34 @@ const GRAY     = '#94A3B8';
 const INPUT_BG = '#F8FAFC';
 const BORDER   = '#E2E8F0';
 
+const REMEMBER_KEY = '@techsupport_remember_email';
+
 export default function LoginScreen() {
-  const { login } = useAuth();
+  const { login, saveNewPassword, sessionNotice } = useAuth();
 
   const [email,        setEmail]        = useState('');
   const [password,     setPassword]     = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [error,        setError]        = useState('');
+  const [remember,     setRemember]     = useState(false);
+  const [error,        setError]        = useState(sessionNotice || '');
   const [loading,      setLoading]      = useState(false);
+  const [slow,         setSlow]         = useState(false);
+  // The portal asked for a new password (first sign-in or an admin reset): its sign-in step, else null.
+  const [pwStep,       setPwStep]       = useState(null);
+  const [newPw,        setNewPw]        = useState('');
+  const [confirmPw,    setConfirmPw]    = useState('');
+
+  // "Remember me" keeps the email only, never the password.
+  useEffect(() => {
+    AsyncStorage.getItem(REMEMBER_KEY)
+      .then(saved => { if (saved) { setEmail(saved); setRemember(true); } })
+      .catch(() => {});
+  }, []);
+
+  const forgotPassword = () => {
+    if (PORTAL_URL) Linking.openURL(`${PORTAL_URL}/login`);
+    else Alert.alert('Demo accounts', 'Every demo account uses the password demo123.');
+  };
 
   const logoAnim = useRef(new Animated.Value(0)).current;
   const formAnim = useRef(new Animated.Value(0)).current;
@@ -43,10 +66,40 @@ export default function LoginScreen() {
     }
     setError('');
     setLoading(true);
+    // A sleeping server (staging) or weak signal can take up to a minute: say so instead of looking stuck.
+    const slowTimer = setTimeout(() => setSlow(true), 5000);
     const result = await login(email.trim(), password);
+    clearTimeout(slowTimer);
+    setSlow(false);
     setLoading(false);
-    if (!result.success) setError(result.message);
+    if (result.pwStep) { setPwStep(result.pwStep); setPassword(''); setNewPw(''); setConfirmPw(''); return; }
+    if (!result.success) { setError(result.message); return; }
+    rememberEmail();
   };
+
+  const rememberEmail = () =>
+    (remember ? AsyncStorage.setItem(REMEMBER_KEY, email.trim()) : AsyncStorage.removeItem(REMEMBER_KEY)).catch(() => {});
+
+  // Same checks and words as the portal's login page; the portal checks the full password rules.
+  const handleSetPassword = async () => {
+    if (newPw.length < 8) { setError('Password must be at least 8 characters.'); return; }
+    if (newPw !== confirmPw) { setError('Passwords do not match.'); return; }
+    setError('');
+    setLoading(true);
+    const slowTimer = setTimeout(() => setSlow(true), 5000);
+    const result = await saveNewPassword(pwStep, newPw);
+    clearTimeout(slowTimer);
+    setSlow(false);
+    setLoading(false);
+    if (result.success) { rememberEmail(); return; }
+    if (!result.retry) setPwStep(null); // the step expired, or the password is saved: sign in again
+    setError(result.message);
+  };
+
+  // The button and Enter in the last field (laptop or phone keyboard) both land here; skip while a request runs.
+  const submit = () => { if (!loading) (pwStep ? handleSetPassword : handleLogin)(); };
+
+  const backToSignIn = () => { setPwStep(null); setError(''); };
 
   const quickFill = (e) => { setEmail(e); setPassword('demo123'); setError(''); };
 
@@ -98,6 +151,33 @@ export default function LoginScreen() {
               { opacity: formAnim, transform: [{ translateY: formSlide }] },
             ]}
           >
+            {pwStep ? (
+              <>
+                <Text style={styles.stepTitle}>Set a new password</Text>
+                <Text style={styles.stepText}>Your password was set by an admin. Please choose your own password to continue.</Text>
+                {[['New password', newPw, setNewPw], ['Confirm new password', confirmPw, setConfirmPw, submit]].map(([label, value, onChange, onSubmit]) => (
+                  <View key={label} style={styles.inputWrap}>
+                    <Ionicons name="lock-closed-outline" size={20} color={GRAY} style={styles.inputIcon} />
+                    <TextInput
+                      placeholder={label}
+                      accessibilityLabel={label}
+                      placeholderTextColor={GRAY}
+                      value={value}
+                      onChangeText={onChange}
+                      onSubmitEditing={onSubmit}
+                      secureTextEntry={!showPassword}
+                      autoCapitalize="none"
+                      autoCorrect={false}
+                      style={styles.input}
+                    />
+                    <TouchableOpacity onPress={() => setShowPassword(!showPassword)} style={styles.eyeBtn}>
+                      <Ionicons name={showPassword ? 'eye-off-outline' : 'eye-outline'} size={20} color={GRAY} />
+                    </TouchableOpacity>
+                  </View>
+                ))}
+                <Text style={styles.hintText}>At least 8 characters, with uppercase, lowercase, a number, and a symbol.</Text>
+              </>
+            ) : (<>
             {/* Username */}
             <View style={styles.inputWrap}>
               <Ionicons name="person-outline" size={20} color={GRAY} style={styles.inputIcon} />
@@ -120,6 +200,7 @@ export default function LoginScreen() {
                 placeholderTextColor={GRAY}
                 value={password}
                 onChangeText={setPassword}
+                onSubmitEditing={submit}
                 secureTextEntry={!showPassword}
                 style={styles.input}
               />
@@ -130,14 +211,22 @@ export default function LoginScreen() {
 
             {/* Remember + Forgot */}
             <View style={styles.optionRow}>
-              <View style={styles.rememberRow}>
-                <View style={styles.checkbox} />
+              <TouchableOpacity
+                style={styles.rememberRow}
+                onPress={() => setRemember(r => !r)}
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: remember }}
+              >
+                <View style={[styles.checkbox, remember && styles.checkboxOn]}>
+                  {remember && <Ionicons name="checkmark" size={13} color={WHITE} />}
+                </View>
                 <Text style={styles.rememberText}>Remember me</Text>
-              </View>
-              <TouchableOpacity>
+              </TouchableOpacity>
+              <TouchableOpacity onPress={forgotPassword} accessibilityRole="link">
                 <Text style={styles.forgotText}>Forgot Password?</Text>
               </TouchableOpacity>
             </View>
+            </>)}
 
             {/* Error */}
             {!!error && (
@@ -148,15 +237,25 @@ export default function LoginScreen() {
             )}
 
             {/* Login button */}
-            <PressableScale onPress={handleLogin} disabled={loading}>
+            <PressableScale onPress={submit} disabled={loading}>
               <View style={[styles.loginBtn, loading && { opacity: 0.75 }]}>
-                <Text style={styles.loginBtnText}>{loading ? 'Signing in...' : 'Login'}</Text>
+                <Text style={styles.loginBtnText}>
+                  {pwStep ? (loading ? 'Saving...' : 'Save & Sign In') : (loading ? 'Signing in...' : 'Login')}
+                </Text>
                 {!loading && <Ionicons name="arrow-forward" size={18} color={WHITE} />}
               </View>
             </PressableScale>
+            {loading && slow && (
+              <Text style={styles.slowText}>Still signing in… The server may be waking up or the signal is weak. This can take up to a minute.</Text>
+            )}
+            {pwStep && !loading && (
+              <TouchableOpacity onPress={backToSignIn} accessibilityRole="button" style={styles.backBtn}>
+                <Text style={styles.forgotText}>Back to sign in</Text>
+              </TouchableOpacity>
+            )}
 
-            {/* Demo quick login */}
-            <View style={styles.demoWrap}>
+            {/* Demo quick login (demo data only; portal accounts type their own login) */}
+            {!PORTAL_URL && <View style={styles.demoWrap}>
               <Text style={styles.demoLabel}>Quick Login</Text>
               <View style={styles.demoRow}>
                 {DEMO_ACCOUNTS.map((acc) => (
@@ -171,7 +270,7 @@ export default function LoginScreen() {
                   </TouchableOpacity>
                 ))}
               </View>
-            </View>
+            </View>}
           </Animated.View>
 
           {/* ── Need Help ── */}
@@ -184,6 +283,8 @@ export default function LoginScreen() {
               <Text style={styles.helpSub}>Contact Technical Support</Text>
             </View>
           </View>
+
+          <UpdateBar />
 
         </ScrollView>
       </KeyboardAvoidingView>
@@ -242,10 +343,17 @@ const styles = StyleSheet.create({
   input:     { flex: 1, paddingVertical: 15, fontSize: 15, color: BLACK },
   eyeBtn:    { padding: 4 },
 
+  // Set a new password
+  stepTitle: { fontSize: 18, fontWeight: '800', color: BLACK, marginBottom: 6 },
+  stepText:  { fontSize: 13, color: '#64748B', lineHeight: 19, marginBottom: 16 },
+  hintText:  { fontSize: 12, color: GRAY, lineHeight: 17, marginTop: -4, marginBottom: 16 },
+  backBtn:   { alignSelf: 'center', paddingVertical: 4 },
+
   // Options
   optionRow:    { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 },
   rememberRow:  { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  checkbox:     { width: 18, height: 18, borderRadius: 4, borderWidth: 1.5, borderColor: BORDER },
+  checkbox:     { width: 18, height: 18, borderRadius: 4, borderWidth: 1.5, borderColor: BORDER, alignItems: 'center', justifyContent: 'center' },
+  checkboxOn:   { backgroundColor: RED, borderColor: RED },
   rememberText: { fontSize: 13, color: GRAY },
   forgotText:   { fontSize: 13, color: RED, fontWeight: '600' },
 
@@ -257,6 +365,7 @@ const styles = StyleSheet.create({
     borderWidth: 1, borderColor: '#FECACA',
   },
   errorText: { color: RED, fontSize: 13, flex: 1 },
+  slowText: { color: '#64748B', fontSize: 12, textAlign: 'center', marginTop: 10, lineHeight: 17 },
 
   // Login button
   loginBtn: {
