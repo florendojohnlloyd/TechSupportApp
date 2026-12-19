@@ -77,7 +77,9 @@ const PORTAL_ONLY = { rescheduled: { label: 'Rescheduled', color: '#0D9488', bg:
 // A leave or absence has no job status: it reads On Leave / Absent in the type's colour.
 const ABSENCE = { leave: { label: 'On Leave', color: '#B45309', bg: '#FEF3C7' }, absent: { label: 'Absent', color: '#DC2626', bg: '#FEE2E2' } };
 const absenceOf = (t) => (PORTAL_URL ? ABSENCE[t?.jobType] : undefined);
-const shownOf = (t) => absenceOf(t) || (PORTAL_URL ? PORTAL_ONLY[t?.portalStatus] : undefined);
+// The FSE's Done waiting for the Service Manager to close it (reports.js doneAwaitingClose): amber, not green yet.
+const AWAITING_CLOSE = { label: 'Done · for closing', color: '#B45309', bg: '#FEF3C7' };
+const shownOf = (t) => absenceOf(t) || (t?.awaitingClose ? AWAITING_CLOSE : undefined) || (PORTAL_URL ? PORTAL_ONLY[t?.portalStatus] : undefined);
 export const isAbsence = (t) => !!absenceOf(t);
 export const statusLabelOf = (t) => shownOf(t)?.label || getStatusLabel(t?.status);
 export const statusColorOf = (t) => shownOf(t)?.color || getStatusColor(t?.status);

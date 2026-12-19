@@ -1,13 +1,20 @@
 // Self-check: what an FSE filled in on a job comes back after a reload, what the portal has not taken yet is sent,
 // and old copies leave the phone but never recent work. Made-up data only. Run: node scripts/check-reports.mjs
 import assert from 'node:assert/strict';
-const { withReport, changedReport, unsentOf, afterSend, staleReportIds, netsuiteReportText, feeLabel, serviceStatusOf } = await import('../src/utils/reports.js');
+const { withReport, doneAwaitingClose, changedReport, unsentOf, afterSend, staleReportIds, netsuiteReportText, feeLabel, serviceStatusOf } = await import('../src/utils/reports.js');
 
 // The portal's job with the phone's details on top; keptAt and unsent stay out of the ticket.
 const job = { id: '7', status: 'CLOSED', history: [] };
 const kept = { serviceFindings: 'Replaced roller', serviceFee: '500', history: [{ note: 'Done' }], keptAt: 1, unsent: ['serviceFee'] };
 assert.deepEqual(withReport(job, kept), { id: '7', status: 'CLOSED', serviceFindings: 'Replaced roller', serviceFee: '500', history: [{ note: 'Done' }] });
 assert.equal(withReport(job, undefined), job);
+
+// The FSE's Done stays Ongoing on the portal (2026-12-19): with the Done report it reads as done, waiting for the close.
+const ongoing = { id: '8', status: 'ONSITE', portalStatus: 'ongoing', history: [] };
+assert.deepEqual(withReport(ongoing, { closedBy: 'Tech', serviceFindings: 'Roller', keptAt: 1 }),
+  { ...ongoing, closedBy: 'Tech', serviceFindings: 'Roller', status: 'CLOSED', awaitingClose: true });
+assert.equal(withReport(ongoing, { arrivalAt: 'a' }).status, 'ONSITE');               // arrived, not done yet
+assert.equal(doneAwaitingClose({ ...ongoing, portalStatus: 'success', closedBy: 'Tech' }).awaitingClose, undefined); // closed by the SM: plain done
 
 // A change marks its fields unsent; only those go to the portal.
 let r = changedReport(undefined, { arrivalAt: 'a', serviceFee: '500' }, 5);

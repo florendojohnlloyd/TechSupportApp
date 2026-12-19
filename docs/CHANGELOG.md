@@ -2,6 +2,10 @@
 
 Newest first. Add a line with every change to the app (and to the portal pieces the app depends on).
 
+## 2026-12-19
+
+- **An FSE's Done waits for the Service Manager (owner).** Before, Done made the Scheduler ticket Successful (green) at once, though the NetSuite case was still open. Now the app saves it as **Ongoing** (yellow); the report and Service Done still go to the case. On the phone it reads **Done · for closing** (amber; Home: *For closing*): an Ongoing job with the FSE's Done report (`closedBy`) counts as done (`doneAwaitingClose`, `src/utils/reports.js`; `scripts/check-reports.mjs`). The Service Manager closes it from the Scheduler's new **Ready to close** list, which also makes the ticket Successful (portal branch `feat/scheduler-ready-to-close` `9ff3eb1a`; staging `c2ceeaf3`). Not on phones until an app update is published.
+
 ## 2026-12-17
 
 - **Service Actions: no long "Getting location..." without signal (owner).** Ongoing, Arrival and Done now wait at most 15 seconds for a GPS fix (GPS itself, "High", which works without internet; was the Wi-Fi/cell "Balanced" fix with no time limit), then use the phone's last known place (up to 10 minutes old) or "Location not available", and at most 5 seconds for the street address (then the coordinates). Moved to `src/utils/location.js`; `scripts/check-location.mjs` checks it with a fake GPS. Not tried on a real phone without signal yet (the emulator's GPS is simulated).

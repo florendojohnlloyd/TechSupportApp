@@ -7,12 +7,20 @@ export const reportsKeyOf = (uid) => `@techsupport_reports:${uid}`;
 
 const META = ['keptAt', 'unsent'];
 
+/**
+ * The FSE's Done waits for the Service Manager (owner, 2026-12-19): the app saves the job as Ongoing on the portal
+ * (yellow), and the Service Manager makes it Successful when closing the case (Scheduler's Ready to close). On the
+ * phone the job still reads as done: Ongoing with the FSE's Done report (closedBy) is "Done · for closing".
+ * shortcut: a job the web sets back to Ongoing after a Done still reads as done; clear closedBy then if it matters.
+ */
+export const doneAwaitingClose = (t) => (t?.portalStatus === 'ongoing' && t.closedBy ? { ...t, status: 'CLOSED', awaitingClose: true } : t);
+
 /** The ticket with its kept details on top. */
 export const withReport = (t, r) => {
   if (!r) return t;
   const details = { ...r };
   META.forEach(k => delete details[k]);
-  return { ...t, ...details };
+  return doneAwaitingClose({ ...t, ...details });
 };
 
 /** The kept copy after a change: the fields on top, and marked as not sent yet. */

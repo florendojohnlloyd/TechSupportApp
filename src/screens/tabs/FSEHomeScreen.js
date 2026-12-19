@@ -40,6 +40,7 @@ export default function FSEHomeScreen({ navigation }) {
     // A day off (seen when viewing as someone) keeps its On Leave / Absent tag.
     if (isAbsence(job)) return { text: statusLabelOf(job), bg: statusBgOf(job), color: statusColorOf(job) };
     const b = bucketOf(job);
+    if (b === 'done' && job.awaitingClose) return { text: 'For closing', bg: statusBgOf(job), color: statusColorOf(job) };
     if (b === 'done') return { text: 'Done', bg: colors.successBg, color: colors.success };
     if (b === 'active') return { text: 'Active', bg: colors.infoBg, color: colors.info };
     return { text: 'Scheduled', bg: colors.surfaceAlt, color: colors.textMuted };

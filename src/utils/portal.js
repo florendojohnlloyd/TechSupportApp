@@ -2,6 +2,7 @@
 // EXPO_PUBLIC_PORTAL_URL empty = the app runs on its built-in demo data.
 // The web build is served by the portal itself (/fse): it calls the page's own address, so it shares the portal's
 // sign-in cookie with no CORS. (No react-native import here: the node check scripts load this file.)
+import { doneAwaitingClose } from './reports';
 export const IS_WEB = typeof document !== 'undefined';
 export const PORTAL_URL = IS_WEB && process.env.EXPO_PUBLIC_PORTAL_URL
   ? window.location.origin
@@ -151,6 +152,10 @@ export const JOB_TYPE_LABELS = JOB_TYPES;
 // A Scheduler job as an app ticket. `owner` is the signed-in FSE for their own jobs (/my-jobs);
 // null for the Support and Branch Manager lists (/team), where each job names its employee.
 export function ticketFromJob(j, owner) {
+  return doneAwaitingClose(jobAsTicket(j, owner));
+}
+
+function jobAsTicket(j, owner) {
   // A web Pending with a reason waits (parts, quotation…): Pending in the app's words, not Assigned to FSE.
   const waiting = pendingTextOf(j);
   const status = waiting ? 'SERVICE_PENDING' : STATUS_FROM_PORTAL[j.status] || 'ASSIGNED_FSE';

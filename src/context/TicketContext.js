@@ -473,7 +473,8 @@ export const TicketProvider = ({ children }) => {
 
   const updateTicket = (ticketId, updates, historyEntry) => {
     if (viewAs) { Alert.alert('View only', viewOnlyMessage()); return; }
-    const portalStatus = STATUS_TO_PORTAL[updates.status];
+    // An FSE's Done stays Ongoing (yellow) on the portal until the Service Manager closes it (doneAwaitingClose).
+    const portalStatus = updates.status === 'CLOSED' && userRole === 'fse' ? 'ongoing' : STATUS_TO_PORTAL[updates.status];
     if (PORTAL_URL && portalStatus && updates.status !== getTicket(ticketId)?.status) {
       const save = { id: ticketId, status: portalStatus, status_note: updates.pendingReason };
       sendSave(save)
@@ -518,6 +519,7 @@ export const TicketProvider = ({ children }) => {
       return {
         ...t,
         ...updates,
+        ...(portalStatus && { portalStatus, awaitingClose: portalStatus === 'ongoing' && updates.status === 'CLOSED' }),
         updatedAt: new Date(),
         history: historyEntry ? [...(t.history || []), historyEntry] : (t.history || []),
       };
