@@ -41,7 +41,7 @@ export default function ArrivalSheet({ visible, onConfirm, onCancel }) {
             <Text style={[styles.subtitle, { color: textMuted }]}>Add a note, then let the client sign below it</Text>
 
             <View style={[styles.box, { backgroundColor: boxBg, borderColor: border }]}>
-              <Text style={[styles.fieldLabel, { color: textMuted }]}>Notes (optional)</Text>
+              <Text style={[styles.fieldLabel, { color: textMuted }]}>SR 2</Text>
               <TextInput
                 value={note}
                 onChangeText={setNote}
@@ -51,7 +51,7 @@ export default function ArrivalSheet({ visible, onConfirm, onCancel }) {
                 maxLength={1000}
                 textAlignVertical="top"
                 style={[styles.note, { color: textMain }]}
-                accessibilityLabel="Arrival notes"
+                accessibilityLabel="SR 2"
               />
               <View style={[styles.divider, { borderColor: border }]} />
               <SignaturePad key={padKey} onChange={setSignature} borderColor={border} mutedColor={textMuted} label="Client signature" />
