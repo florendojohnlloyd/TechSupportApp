@@ -9,7 +9,7 @@ import { PORTAL_URL } from '../utils/portal';
 import { isDone } from '../utils/ticketUtils';
 
 /**
- * 🔒 Close the ticket's NetSuite case, as on the web Scheduler: only approved closers (a NetSuite token in the
+ * 🔒 Close the ticket's NetSuite case, as on the web Scheduler: only Service Managers and approved closers (a NetSuite token in the
  * portal) see it, only while the case is open in NetSuite. After the work is done it asks the question outright.
  */
 export default function CloseCaseButton({ ticket }) {
@@ -66,7 +66,7 @@ export default function CloseCaseButton({ ticket }) {
       <ConfirmModal
         visible={asking}
         title="Close NetSuite case?"
-        message={`Case ${caseNo} becomes CLOSED in NetSuite, signed with your own NetSuite token. The customer gets no email.`}
+        message={`Case ${caseNo} becomes CLOSED in NetSuite, with your name on it. The customer gets no email.`}
         confirmLabel="Close case"
         cancelLabel="Not now"
         variant="danger"

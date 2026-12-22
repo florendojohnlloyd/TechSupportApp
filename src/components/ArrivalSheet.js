@@ -1,15 +1,26 @@
 /**
- * ArrivalSheet — after On Arrival: the FSE's note and, in the same box under it, the client's signature that the
- * FSE arrived (owner, 2026-12-22: replaces the service fee). The note may be blank; the signature is required.
+ * ArrivalSheet — after On Arrival: the service charge (fee, no fee or warranty), the FSE's note (SR 2) and, in the same
+ * box under it, the client's signature that the FSE arrived (owner, 2026-12-22). The note may be blank; the charge and
+ * the signature are required.
  */
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, TextInput, TouchableOpacity, Modal, KeyboardAvoidingView, ScrollView } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
 import SignaturePad from './SignaturePad';
+import { amountOf } from './BudgetRequestSheet';
+
+const CHARGES = [
+  { key: 'fee', label: 'Service fee', icon: 'cash-outline' },
+  { key: 'no_fee', label: 'No fee', icon: 'gift-outline' },
+  { key: 'warranty', label: 'Warranty', icon: 'shield-checkmark-outline' },
+];
 
 export default function ArrivalSheet({ visible, onConfirm, onCancel }) {
   const { isDark } = useTheme();
+  const [feeType, setFeeType] = useState('fee');
+  const [fee, setFee] = useState('');
+  const [feeError, setFeeError] = useState('');
   const [note, setNote] = useState('');
   const [signature, setSignature] = useState(null);
   const [padKey, setPadKey] = useState(0); // a new key clears the pad for the next arrival
@@ -21,10 +32,12 @@ export default function ArrivalSheet({ visible, onConfirm, onCancel }) {
   const textMuted = isDark ? '#94A3B8' : '#64748B';
   const green = '#10B981';
 
-  const reset = () => { setNote(''); setSignature(null); setPadKey(k => k + 1); };
+  const reset = () => { setFeeType('fee'); setFee(''); setFeeError(''); setNote(''); setSignature(null); setPadKey(k => k + 1); };
   const confirm = () => {
     if (!signature) return;
-    onConfirm({ arrivalNote: note.trim(), arrivalSignature: signature });
+    const amount = feeType === 'fee' ? amountOf(fee) : 0;
+    if (isNaN(amount)) { setFeeError('Enter a valid amount, or pick No fee or Warranty.'); return; }
+    onConfirm({ serviceFee: amount, feeType, arrivalNote: note.trim(), arrivalSignature: signature });
     reset();
   };
   const cancel = () => { reset(); onCancel(); };
@@ -38,7 +51,43 @@ export default function ArrivalSheet({ visible, onConfirm, onCancel }) {
           {/* Signing must not scroll the sheet: the pad keeps the gesture (SignaturePad) and the sheet scrolls only on a small screen. */}
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
             <Text style={[styles.title, { color: textMain }]}>On Arrival</Text>
-            <Text style={[styles.subtitle, { color: textMuted }]}>Add a note, then let the client sign below it</Text>
+            <Text style={[styles.subtitle, { color: textMuted }]}>Set the service charge, add a note, then let the client sign</Text>
+
+            <View style={styles.charges} accessibilityRole="radiogroup">
+              {CHARGES.map(c => {
+                const on = feeType === c.key;
+                return (
+                  <TouchableOpacity
+                    key={c.key}
+                    style={[styles.charge, { borderColor: on ? green : border, backgroundColor: on ? `${green}18` : boxBg }]}
+                    onPress={() => { setFeeType(c.key); setFeeError(''); }}
+                    activeOpacity={0.8}
+                    accessibilityRole="radio"
+                    accessibilityState={{ checked: on }}
+                    accessibilityLabel={c.label}
+                  >
+                    <Ionicons name={c.icon} size={18} color={on ? green : textMuted} />
+                    <Text style={[styles.chargeText, { color: on ? green : textMain }]}>{c.label}</Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+            {/* No autoFocus: on the web it scrolls the sheet out of the phone frame. */}
+            {feeType === 'fee' && (
+              <View style={[styles.amountRow, { backgroundColor: boxBg, borderColor: feeError ? '#F87171' : border }]}>
+                <Text style={[styles.peso, { color: green }]}>₱</Text>
+                <TextInput
+                  value={fee}
+                  onChangeText={v => { setFee(v); setFeeError(''); }}
+                  placeholder="0.00"
+                  placeholderTextColor={textMuted}
+                  keyboardType="decimal-pad"
+                  style={[styles.amount, { color: textMain }]}
+                  accessibilityLabel="Service fee amount"
+                />
+              </View>
+            )}
+            {!!feeError && <Text style={styles.feeError} accessibilityRole="alert">{feeError}</Text>}
 
             <View style={[styles.box, { backgroundColor: boxBg, borderColor: border }]}>
               <Text style={[styles.fieldLabel, { color: textMuted }]}>SR 2</Text>
@@ -92,6 +141,13 @@ const styles = StyleSheet.create({
   content: { paddingHorizontal: 20, paddingBottom: 28 },
   title: { fontSize: 22, fontWeight: '800' },
   subtitle: { fontSize: 13, marginTop: 3, marginBottom: 16 },
+  charges: { flexDirection: 'row', gap: 8, marginBottom: 10 },
+  charge: { flex: 1, minHeight: 56, borderWidth: 1.5, borderRadius: 12, alignItems: 'center', justifyContent: 'center', gap: 3 },
+  chargeText: { fontSize: 12.5, fontWeight: '700' },
+  amountRow: { flexDirection: 'row', alignItems: 'center', borderWidth: 1.5, borderRadius: 12, paddingHorizontal: 12, marginBottom: 10 },
+  peso: { fontSize: 18, fontWeight: '800', marginRight: 8 },
+  amount: { flex: 1, minWidth: 0, fontSize: 18, fontWeight: '700', paddingVertical: 10 },
+  feeError: { color: '#F87171', fontSize: 12, marginTop: -4, marginBottom: 10 },
   box: { borderWidth: 1.5, borderRadius: 16, padding: 12 },
   fieldLabel: { fontSize: 12, fontWeight: '700', marginBottom: 6 },
   note: { minHeight: 90, maxHeight: 160, fontSize: 15, lineHeight: 21, padding: 0 },

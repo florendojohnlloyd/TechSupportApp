@@ -49,7 +49,7 @@ The login screen's Quick Login buttons fill these in. They are hidden in portal 
 ```
 src/
   components/    Sheets and modals: JobDetailSheet, ServiceSummarySheet (report + e-signature),
-                 SignaturePad (inline), ArrivalSheet (note + signature), PartsRequestSheet, BudgetRequestSheet, Findings modal
+                 SignaturePad (inline), ArrivalSheet (service charge, note, signature), PartsRequestSheet, BudgetRequestSheet, Findings modal
   context/       AuthContext (login), TicketContext (tickets: demo data or the portal), ThemeContext
   navigation/    AppNavigator: login, then bottom tabs per role (Home, Tickets or Routes, Notifications (demo mode only), Profile)
   screens/

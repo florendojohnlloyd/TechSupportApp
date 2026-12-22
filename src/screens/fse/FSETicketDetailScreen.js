@@ -113,7 +113,7 @@ export default function FSETicketDetailScreen({ route, navigation }) {
     });
   };
 
-  const handleArrivalConfirm = ({ arrivalNote, arrivalSignature }) => {
+  const handleArrivalConfirm = ({ serviceFee, feeType, arrivalNote, arrivalSignature }) => {
     setShowArrival(false);
     if (!pendingArrivalData) return;
     const { locationStr } = pendingArrivalData;
@@ -121,6 +121,8 @@ export default function FSETicketDetailScreen({ route, navigation }) {
     update('ONSITE', `${user.name} arrived at client site`, {
       arrivalLocation: locationStr,
       arrivalAt: new Date().toISOString(),
+      serviceFee,
+      feeType,
       arrivalNote,
       arrivalSignature,
     });
