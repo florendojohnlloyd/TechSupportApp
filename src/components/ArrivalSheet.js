@@ -45,7 +45,7 @@ export default function ArrivalSheet({ visible, onConfirm, onCancel }) {
               <TextInput
                 value={note}
                 onChangeText={setNote}
-                placeholder="e.g. Arrived 9:10, met Juan at the front desk. Printer shows a paper jam."
+                placeholder="Write the service report here…"
                 placeholderTextColor={textMuted}
                 multiline
                 maxLength={1000}

@@ -64,8 +64,8 @@ assert.ok(!/Service fee/.test(netsuiteReportText({ serviceFindings: 'x' })));
 assert.match(netsuiteReportText({ serviceFindings: 'x', feeType: 'no_fee' }), /Service fee: No Service Fee \(Free\)/);
 assert.ok(netsuiteReportText({ serviceFindings: 'x'.repeat(9000) }).length <= 3900);
 // The arrival note (it replaced the fee, 2026-12-22) comes after Arrived; no note, no line.
-assert.deepEqual(netsuiteReportText({ serviceFindings: 'x', arrivalAt: '2026-12-22T01:10:00Z', arrivalNote: 'Met Juan' }).split('\n').slice(2).map(l => l.split(':')[0]), ['Arrived', 'Arrival note']);
-assert.ok(!/Arrival note/.test(netsuiteReportText({ serviceFindings: 'x', arrivalNote: '' })));
+assert.deepEqual(netsuiteReportText({ serviceFindings: 'x', arrivalAt: '2026-12-22T01:10:00Z', arrivalNote: 'Met Juan' }).split('\n').slice(2).map(l => l.split(':')[0]), ['Arrived', 'SR 2']);
+assert.ok(!/SR 2/.test(netsuiteReportText({ serviceFindings: 'x', arrivalNote: '' })));
 assert.equal(hasFee({}), false);
 assert.equal(hasFee({ feeType: 'warranty' }), true);
 assert.equal(hasFee({ feeType: 'fee', serviceFee: '0' }), false);

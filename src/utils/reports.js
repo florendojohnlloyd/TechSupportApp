@@ -68,7 +68,7 @@ export const netsuiteReportText = (t) => {
     ['Machine', [t.productModel, t.serialNo && `Serial ${t.serialNo}`].filter(Boolean).join(' · ')],
     ['Diagnostic', t.diagnosticDone], ['Action done', t.serviceFindings], ['Recommendation', t.recommendation],
     ['Parts used', used], ['Service fee', hasFee(t) ? feeLabel(t) : ''],
-    ['Arrived', when(t.arrivalAt)], ['Arrival note', t.arrivalNote], ['Done', when(t.closedAt)],
+    ['Arrived', when(t.arrivalAt)], ['SR 2', t.arrivalNote], ['Done', when(t.closedAt)],
   ].filter(([, v]) => v).map(([k, v]) => (k ? `${k}: ${v}` : v)).join('\n').slice(0, 3900);
 };
 

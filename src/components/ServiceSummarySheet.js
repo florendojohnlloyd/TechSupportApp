@@ -162,7 +162,7 @@ function PrintPreviewModal({ visible, ticket, sigUri, onClose }) {
     const sigHtml = sigBlock(sigUri || sigBase64);
     const arrivalHtml = ticket.arrivalNote || ticket.arrivalSignature
       ? '<h2>On Arrival</h2>'
-        + (ticket.arrivalNote ? `<p style="white-space:pre-wrap;margin:8px 0 0 0">${esc(ticket.arrivalNote)}</p>` : '')
+        + (ticket.arrivalNote ? `<p style="margin:8px 0 0 0;font-size:11px;font-weight:600;color:#64748B">SR 2</p><p style="white-space:pre-wrap;margin:2px 0 0 0">${esc(ticket.arrivalNote)}</p>` : '')
         + (ticket.arrivalSignature ? `${sigBlock(ticket.arrivalSignature)}<p class="sig-label">× Client acknowledged the technician's arrival</p>` : '')
       : '';
 
@@ -364,6 +364,7 @@ ${sigHtml}
             {(!!ticket.arrivalNote || !!ticket.arrivalSignature) && (
               <View style={pStyles.infoCard}>
                 <Text style={pStyles.sectionTitle}>ON ARRIVAL</Text>
+                {!!ticket.arrivalNote && <Text style={pStyles.pLabel}>SR 2</Text>}
                 {!!ticket.arrivalNote && <Text style={pStyles.pValue}>{ticket.arrivalNote}</Text>}
                 {!!ticket.arrivalSignature && (
                   <View style={[pStyles.sigWrap, { marginTop: 10 }]}>
@@ -776,6 +777,7 @@ export default function ServiceSummarySheet({ visible, ticket, onClose }) {
 
               {(!!ticket.arrivalNote || !!ticket.arrivalSignature) && (
                 <SectionCard title="On Arrival" icon="location-outline" iconColor={blue} cardBg={cardBg} border={border} textMain={textMain}>
+                  {!!ticket.arrivalNote && <Text style={[styles.arrivalCaption, { color: textMuted, marginTop: 0, fontWeight: '600' }]}>SR 2</Text>}
                   {!!ticket.arrivalNote && <Text style={[styles.arrivalNote, { color: textMain }]}>{ticket.arrivalNote}</Text>}
                   {!!ticket.arrivalSignature && (
                     <View style={[styles.arrivalSig, { borderColor: border }]}>
