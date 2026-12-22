@@ -57,12 +57,11 @@ export default function ArrivalSheet({ visible, onConfirm, onCancel }) {
               <SignaturePad key={padKey} onChange={setSignature} borderColor={border} mutedColor={textMuted} label="Client signature" />
             </View>
 
-            {!signature && (
-              <View style={styles.hintRow}>
-                <Ionicons name="information-circle-outline" size={14} color={textMuted} />
-                <Text style={[styles.hint, { color: textMuted }]}>The client's signature is needed to confirm.</Text>
-              </View>
-            )}
+            {/* Kept in the layout once signed (hidden): removing it would move the pad under the client's finger. */}
+            <View style={[styles.hintRow, !!signature && { opacity: 0 }]} accessibilityElementsHidden={!!signature} importantForAccessibility={signature ? 'no-hide-descendants' : 'auto'}>
+              <Ionicons name="information-circle-outline" size={14} color={textMuted} />
+              <Text style={[styles.hint, { color: textMuted }]}>The client's signature is needed to confirm.</Text>
+            </View>
 
             <View style={styles.btnRow}>
               <TouchableOpacity style={[styles.cancelBtn, { borderColor: border }]} onPress={cancel} activeOpacity={0.75}>
