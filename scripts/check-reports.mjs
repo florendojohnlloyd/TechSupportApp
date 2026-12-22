@@ -1,7 +1,7 @@
 // Self-check: what an FSE filled in on a job comes back after a reload, what the portal has not taken yet is sent,
 // and old copies leave the phone but never recent work. Made-up data only. Run: node scripts/check-reports.mjs
 import assert from 'node:assert/strict';
-const { withReport, doneAwaitingClose, changedReport, unsentOf, afterSend, staleReportIds, netsuiteReportText, feeLabel, serviceStatusOf } = await import('../src/utils/reports.js');
+const { withReport, doneAwaitingClose, changedReport, unsentOf, afterSend, staleReportIds, netsuiteReportText, feeLabel, hasFee, serviceStatusOf } = await import('../src/utils/reports.js');
 
 // The portal's job with the phone's details on top; keptAt and unsent stay out of the ticket.
 const job = { id: '7', status: 'CLOSED', history: [] };
@@ -63,6 +63,12 @@ assert.ok(!/Service fee/.test(netsuiteReportText({ serviceFindings: 'x', service
 assert.ok(!/Service fee/.test(netsuiteReportText({ serviceFindings: 'x' })));
 assert.match(netsuiteReportText({ serviceFindings: 'x', feeType: 'no_fee' }), /Service fee: No Service Fee \(Free\)/);
 assert.ok(netsuiteReportText({ serviceFindings: 'x'.repeat(9000) }).length <= 3900);
+// The arrival note (it replaced the fee, 2026-12-22) comes after Arrived; no note, no line.
+assert.deepEqual(netsuiteReportText({ serviceFindings: 'x', arrivalAt: '2026-12-22T01:10:00Z', arrivalNote: 'Met Juan' }).split('\n').slice(2).map(l => l.split(':')[0]), ['Arrived', 'Arrival note']);
+assert.ok(!/Arrival note/.test(netsuiteReportText({ serviceFindings: 'x', arrivalNote: '' })));
+assert.equal(hasFee({}), false);
+assert.equal(hasFee({ feeType: 'warranty' }), true);
+assert.equal(hasFee({ feeType: 'fee', serviceFee: '0' }), false);
 
 // The case's Service Status on Done: Onsite is Service Done; by phone, a Remote job L2 Done, any other L1 Done.
 for (const [jobType, byPhone, onsite, none] of [

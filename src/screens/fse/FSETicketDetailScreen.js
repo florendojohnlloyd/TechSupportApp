@@ -16,7 +16,7 @@ import CloseCaseButton from '../../components/CloseCaseButton';
 import CaseMessageList, { useCaseMessages } from '../../components/CaseMessages';
 import PartsRequestSheet from '../../components/PartsRequestSheet';
 import BudgetRequestSheet from '../../components/BudgetRequestSheet';
-import ServiceFeeModal from '../../components/ServiceFeeModal';
+import ArrivalSheet from '../../components/ArrivalSheet';
 import ServiceFindingsModal from '../../components/ServiceFindingsModal';
 import ServiceSummarySheet from '../../components/ServiceSummarySheet';
 
@@ -42,7 +42,7 @@ export default function FSETicketDetailScreen({ route, navigation }) {
   const [showBudgetModal, setShowBudgetModal] = useState(false);
 
   // Service fee flow (triggered after arrival — no signature here anymore)
-  const [showServiceFee, setShowServiceFee] = useState(false);
+  const [showArrival, setShowArrival] = useState(false);
   const [pendingArrivalData, setPendingArrivalData] = useState(null);
 
   // Service findings modal (shown before Mark as Done)
@@ -106,23 +106,23 @@ export default function FSETicketDetailScreen({ route, navigation }) {
       confirmLabel: 'Confirm',
       onConfirm: () => {
         closeModal();
-        // Store location and open service fee + signature flow
+        // Store location, then the arrival note + client signature
         setPendingArrivalData({ locationStr });
-        setShowServiceFee(true);
+        setShowArrival(true);
       },
     });
   };
 
-  const handleServiceFeeConfirm = ({ serviceFee, feeType }) => {
-    setShowServiceFee(false);
+  const handleArrivalConfirm = ({ arrivalNote, arrivalSignature }) => {
+    setShowArrival(false);
     if (!pendingArrivalData) return;
     const { locationStr } = pendingArrivalData;
     setPendingArrivalData(null);
     update('ONSITE', `${user.name} arrived at client site`, {
       arrivalLocation: locationStr,
       arrivalAt: new Date().toISOString(),
-      serviceFee,
-      feeType,
+      arrivalNote,
+      arrivalSignature,
     });
   };
 
@@ -625,11 +625,11 @@ export default function FSETicketDetailScreen({ route, navigation }) {
         onClose={() => setShowBudgetModal(false)}
       />
 
-      {/* ─── Service Fee flow (triggered after arrival — no signature) ─── */}
-      <ServiceFeeModal
-        visible={showServiceFee}
-        onConfirm={handleServiceFeeConfirm}
-        onCancel={() => { setShowServiceFee(false); setPendingArrivalData(null); }}
+      {/* ─── After arrival: note + the client's signature ─── */}
+      <ArrivalSheet
+        visible={showArrival}
+        onConfirm={handleArrivalConfirm}
+        onCancel={() => { setShowArrival(false); setPendingArrivalData(null); }}
       />
 
       {/* ─── Service Findings form (shown before Mark as Done) ─── */}

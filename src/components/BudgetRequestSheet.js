@@ -8,13 +8,21 @@ import {
   ScrollView, Platform,
 } from 'react-native';
 import { SuccessModal } from './Animated';
-import { amountOf } from './ServiceFeeModal';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
 import { useTickets } from '../context/TicketContext';
 import BlurBottomSheet from './BlurBottomSheet';
 import { PressableScale } from './Animated';
+
+// Web lets any text into an amount field, and parseFloat('1,500') is 1. Commas or spaces may only group thousands
+// ('1,500.50', '1 500'); '1,50' may be a decimal comma, so it is refused, not read as 150. NaN if not a plain number.
+export const amountOf = (text) => {
+  const s = text.trim();
+  const n = /^(\d+|[1-9]\d{0,2}(,\d{3})+|[1-9]\d{0,2}(\s\d{3})+)(\.\d*)?$|^\.\d+$/.test(s) ? Number(s.replace(/[,\s]/g, '')) : NaN;
+  return Number.isFinite(n) ? n : NaN;
+};
+
 
 const CATEGORIES = [
   { value: 'hardware', label: '🔧 Local Hardware Purchase' },

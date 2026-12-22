@@ -17,7 +17,7 @@ import {
 // portal sends the email and keeps the signature (/api/scheduler/sign-requests).
 const ESIGN_BASE_URL = 'https://esign-server.vercel.app';
 import { PORTAL_URL, portalFetch } from '../utils/portal';
-import { feeLabel } from '../utils/reports';
+import { feeLabel, hasFee } from '../utils/reports';
 import { Ionicons } from '@expo/vector-icons';
 import { SvgXml } from 'react-native-svg';
 import * as Print from 'expo-print';
@@ -150,13 +150,21 @@ function PrintPreviewModal({ visible, ticket, sigUri, onClose }) {
 
     // On web the client's SVG goes in an <img>, where it can't run script; inlined it would run in the
     // app's origin. Phones keep it inline (expo-print's own WebView, JavaScript off, away from the session).
-    const rawSvg = Platform.OS !== 'web' && getRawSvg(sigUri || sigBase64);
-    const formattedSig = formatSigUri(sigUri || sigBase64);
-    const sigHtml = rawSvg
-      ? `<div style="width:280px;height:110px;border:1px solid #ccc;border-radius:6px;background:#fff;margin-top:8px;display:flex;align-items:center;justify-content:center;overflow:hidden">${rawSvg}</div>`
-      : formattedSig
-        ? `<img src="${esc(formattedSig)}" style="width:280px;height:110px;border:1px solid #ccc;border-radius:6px;object-fit:contain;background:#fff;margin-top:8px;display:block"/>`
-        : '<p style="color:#888;font-style:italic;margin-top:8px">No signature captured</p>';
+    const sigBlock = (uri) => {
+      const rawSvg = Platform.OS !== 'web' && getRawSvg(uri);
+      const formattedSig = formatSigUri(uri);
+      return rawSvg
+        ? `<div style="width:280px;height:110px;border:1px solid #ccc;border-radius:6px;background:#fff;margin-top:8px;display:flex;align-items:center;justify-content:center;overflow:hidden">${rawSvg}</div>`
+        : formattedSig
+          ? `<img src="${esc(formattedSig)}" style="width:280px;height:110px;border:1px solid #ccc;border-radius:6px;object-fit:contain;background:#fff;margin-top:8px;display:block"/>`
+          : '<p style="color:#888;font-style:italic;margin-top:8px">No signature captured</p>';
+    };
+    const sigHtml = sigBlock(sigUri || sigBase64);
+    const arrivalHtml = ticket.arrivalNote || ticket.arrivalSignature
+      ? '<h2>On Arrival</h2>'
+        + (ticket.arrivalNote ? `<p style="white-space:pre-wrap;margin:8px 0 0 0">${esc(ticket.arrivalNote)}</p>` : '')
+        + (ticket.arrivalSignature ? `${sigBlock(ticket.arrivalSignature)}<p class="sig-label">× Client acknowledged the technician's arrival</p>` : '')
+      : '';
 
     const feeDisplay = feeLabel(ticket);
     const feeNote = ticket.feeType === 'warranty' ? 'Covered under warranty'
@@ -206,8 +214,9 @@ td:first-child{color:#64748b;width:38%}
 <table><tr><th>Part Name</th><th style="text-align:center">Qty</th><th style="text-align:center">Used</th></tr>${allPartsRows}</table>
 <h2>Budget Requests</h2>
 <table><tr><th>Purpose</th><th>Amount</th><th>Status</th></tr>${budgetRows}</table>
-<h2>Service Fee</h2>
-<div class="fee-box"><div class="fee-amount">${esc(feeDisplay)}</div><div class="fee-note">${feeNote}</div></div>
+${hasFee(ticket) ? `<h2>Service Fee</h2>
+<div class="fee-box"><div class="fee-amount">${esc(feeDisplay)}</div><div class="fee-note">${feeNote}</div></div>` : ''}
+${arrivalHtml}
 <h2>Client Signature</h2>
 ${sigHtml}
 <p class="sig-label">× Client acknowledged service completion</p>
@@ -333,22 +342,37 @@ ${sigHtml}
               </View>
             )}
 
-            {/* Fee */}
-            <View style={pStyles.feeCard}>
-              <View>
-                <Text style={[pStyles.feeLabel, { color: green }]}>
-                  {ticket.feeType === 'warranty' ? 'WARRANTY' : ticket.feeType === 'no_fee' ? 'NO SERVICE FEE' : 'SERVICE FEE'}
-                </Text>
-                <Text style={pStyles.feeAmt}>
-                  {ticket.feeType === 'warranty' ? 'Warranty' : ticket.feeType === 'no_fee' ? 'Free'
-                    : `₱${parseFloat(ticket.serviceFee || 0).toLocaleString('en-PH', { minimumFractionDigits: 2 })}`}
-                </Text>
+            {/* Fee: only jobs from before the arrival note replaced it */}
+            {hasFee(ticket) && (
+              <View style={pStyles.feeCard}>
+                <View>
+                  <Text style={[pStyles.feeLabel, { color: green }]}>
+                    {ticket.feeType === 'warranty' ? 'WARRANTY' : ticket.feeType === 'no_fee' ? 'NO SERVICE FEE' : 'SERVICE FEE'}
+                  </Text>
+                  <Text style={pStyles.feeAmt}>
+                    {ticket.feeType === 'warranty' ? 'Warranty' : ticket.feeType === 'no_fee' ? 'Free'
+                      : `₱${parseFloat(ticket.serviceFee || 0).toLocaleString('en-PH', { minimumFractionDigits: 2 })}`}
+                  </Text>
+                </View>
+                <Ionicons
+                  name={ticket.feeType === 'warranty' ? 'shield-checkmark' : ticket.feeType === 'no_fee' ? 'gift' : 'cash'}
+                  size={28} color={green} style={{ opacity: 0.35 }}
+                />
               </View>
-              <Ionicons
-                name={ticket.feeType === 'warranty' ? 'shield-checkmark' : ticket.feeType === 'no_fee' ? 'gift' : 'cash'}
-                size={28} color={green} style={{ opacity: 0.35 }}
-              />
-            </View>
+            )}
+
+            {(!!ticket.arrivalNote || !!ticket.arrivalSignature) && (
+              <View style={pStyles.infoCard}>
+                <Text style={pStyles.sectionTitle}>ON ARRIVAL</Text>
+                {!!ticket.arrivalNote && <Text style={pStyles.pValue}>{ticket.arrivalNote}</Text>}
+                {!!ticket.arrivalSignature && (
+                  <View style={[pStyles.sigWrap, { marginTop: 10 }]}>
+                    <SignatureImage uri={ticket.arrivalSignature} style={pStyles.sigImage} />
+                  </View>
+                )}
+                {!!ticket.arrivalSignature && <Text style={pStyles.sigCaption}>× Client acknowledged the technician's arrival</Text>}
+              </View>
+            )}
 
             {/* Technician */}
             <View style={pStyles.infoCard}>
@@ -592,7 +616,7 @@ export default function ServiceSummarySheet({ visible, ticket, onClose }) {
                 action_done: ticket.serviceFindings,
                 recommendation: ticket.recommendation,
                 parts_used: allUsed.map(p => (p.qty ? `${p.name} × ${p.qty}` : p.name)).join(', '),
-                service_fee: feeDisplay,
+                service_fee: hasFee(ticket) ? feeDisplay : '',
                 technician: ticket.closedBy,
                 service_date: ticket.closedAt
                   ? new Date(ticket.closedAt).toLocaleDateString('en-PH', { year: 'numeric', month: 'long', day: 'numeric' }) : '',
@@ -734,19 +758,33 @@ export default function ServiceSummarySheet({ visible, ticket, onClose }) {
                 </SectionCard>
               )}
 
-              {/* Fee */}
-              <View style={[styles.feeCard, { backgroundColor: 'rgba(16,185,129,0.12)', borderColor: 'rgba(16,185,129,0.3)' }]}>
-                <View style={{ flex: 1 }}>
-                  <Text style={[styles.feeLabel, { color: green }]}>
-                    {ticket.feeType === 'warranty' ? 'WARRANTY' : ticket.feeType === 'no_fee' ? 'NO SERVICE FEE' : 'SERVICE FEE'}
-                  </Text>
-                  <Text style={[styles.feeAmount, { color: textMain }]}>
-                    {ticket.feeType === 'warranty' ? 'Warranty' : ticket.feeType === 'no_fee' ? 'Free of charge'
-                      : `₱${parseFloat(ticket.serviceFee || 0).toLocaleString('en-PH', { minimumFractionDigits: 2 })}`}
-                  </Text>
+              {/* Fee: only jobs from before the arrival note replaced it */}
+              {hasFee(ticket) && (
+                <View style={[styles.feeCard, { backgroundColor: 'rgba(16,185,129,0.12)', borderColor: 'rgba(16,185,129,0.3)' }]}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.feeLabel, { color: green }]}>
+                      {ticket.feeType === 'warranty' ? 'WARRANTY' : ticket.feeType === 'no_fee' ? 'NO SERVICE FEE' : 'SERVICE FEE'}
+                    </Text>
+                    <Text style={[styles.feeAmount, { color: textMain }]}>
+                      {ticket.feeType === 'warranty' ? 'Warranty' : ticket.feeType === 'no_fee' ? 'Free of charge'
+                        : `₱${parseFloat(ticket.serviceFee || 0).toLocaleString('en-PH', { minimumFractionDigits: 2 })}`}
+                    </Text>
+                  </View>
+                  <Ionicons name={ticket.feeType === 'warranty' ? 'shield-checkmark' : ticket.feeType === 'no_fee' ? 'gift' : 'cash'} size={32} color={green} style={{ opacity: 0.6 }} />
                 </View>
-                <Ionicons name={ticket.feeType === 'warranty' ? 'shield-checkmark' : ticket.feeType === 'no_fee' ? 'gift' : 'cash'} size={32} color={green} style={{ opacity: 0.6 }} />
-              </View>
+              )}
+
+              {(!!ticket.arrivalNote || !!ticket.arrivalSignature) && (
+                <SectionCard title="On Arrival" icon="location-outline" iconColor={blue} cardBg={cardBg} border={border} textMain={textMain}>
+                  {!!ticket.arrivalNote && <Text style={[styles.arrivalNote, { color: textMain }]}>{ticket.arrivalNote}</Text>}
+                  {!!ticket.arrivalSignature && (
+                    <View style={[styles.arrivalSig, { borderColor: border }]}>
+                      <SignatureImage uri={ticket.arrivalSignature} style={{ width: '100%', height: 110 }} />
+                    </View>
+                  )}
+                  {!!ticket.arrivalSignature && <Text style={[styles.arrivalCaption, { color: textMuted }]}>× Client acknowledged the technician's arrival</Text>}
+                </SectionCard>
+              )}
 
               {/* Technician */}
               <SectionCard title="Service Personnel" icon="person-outline" iconColor={blue} cardBg={cardBg} border={border} textMain={textMain}>
@@ -948,6 +986,9 @@ const styles = StyleSheet.create({
   budgetAmt:     { fontSize: 15, fontWeight: '800' },
   feeCard:   { flexDirection: 'row', alignItems: 'center', borderRadius: 14, padding: 16, marginBottom: 12, borderWidth: 1 },
   feeLabel:  { fontSize: 10, fontWeight: '800', letterSpacing: 0.7, marginBottom: 4 },
+  arrivalNote:    { fontSize: 14, lineHeight: 20 },
+  arrivalSig:     { borderWidth: 1, borderRadius: 10, overflow: 'hidden', backgroundColor: '#fff', marginTop: 10 },
+  arrivalCaption: { fontSize: 11, marginTop: 6 },
   feeAmount: { fontSize: 30, fontWeight: '800' },
   footer:        { flexDirection: 'row', gap: 10, paddingHorizontal: 20, paddingVertical: 14, borderTopWidth: 1 },
   doneBtn:       { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, borderRadius: 12, borderWidth: 1.5, paddingVertical: 14 },

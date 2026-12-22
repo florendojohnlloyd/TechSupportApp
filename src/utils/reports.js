@@ -1,4 +1,4 @@
-// What is filled in on a job (findings, fee, arrival, parts, the ticket's notes). The portal keeps it per job
+// What is filled in on a job (findings, arrival note and signature, parts, the ticket's notes). The portal keeps it per job
 // (/api/scheduler/my-jobs, `service_report`); the app also keeps a copy on the phone per person, put back on the job
 // after every load, so nothing is lost offline or before the portal has it. `unsent` lists the fields the portal
 // has not taken yet. Kept through sign-out and session end (else lost).
@@ -46,6 +46,10 @@ export const afterSend = (r, sent) => ({
     .filter(k => !(k in sent) || JSON.stringify(r[k]) !== JSON.stringify(sent[k])),
 });
 
+/** A fee was entered: only jobs from before the arrival note replaced the fee (owner, 2026-12-22) have one. No fee
+ *  entered gets no fee line (owner, 2026-12-15; "₱0.00" read as free). */
+export const hasFee = (t) => (t.feeType && t.feeType !== 'fee') || parseFloat(t.serviceFee) > 0;
+
 /** The service fee as the report shows it. */
 export const feeLabel = (t) => (t.feeType === 'warranty' ? 'Warranty'
   : t.feeType === 'no_fee' ? 'No Service Fee (Free)'
@@ -63,8 +67,8 @@ export const netsuiteReportText = (t) => {
     ['', 'Service report (FSE app, Done)'],
     ['Machine', [t.productModel, t.serialNo && `Serial ${t.serialNo}`].filter(Boolean).join(' · ')],
     ['Diagnostic', t.diagnosticDone], ['Action done', t.serviceFindings], ['Recommendation', t.recommendation],
-    ['Parts used', used], // No fee entered: no line (owner, 2026-12-15; "₱0.00" read as free).
-    ['Service fee', (t.feeType && t.feeType !== 'fee') || parseFloat(t.serviceFee) > 0 ? feeLabel(t) : ''], ['Arrived', when(t.arrivalAt)], ['Done', when(t.closedAt)],
+    ['Parts used', used], ['Service fee', hasFee(t) ? feeLabel(t) : ''],
+    ['Arrived', when(t.arrivalAt)], ['Arrival note', t.arrivalNote], ['Done', when(t.closedAt)],
   ].filter(([, v]) => v).map(([k, v]) => (k ? `${k}: ${v}` : v)).join('\n').slice(0, 3900);
 };
 

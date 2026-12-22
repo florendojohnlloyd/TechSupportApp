@@ -1,362 +1,105 @@
 /**
- * SignaturePad — finger-draw signature capture.
- *
- * Fix history:
- *  v3 — Removed ViewShot (SVG native layer not captured on Android).
- *       Removed btoa SVG export (fails on Android with Unicode).
- *       Now stores all paths in a ref (avoids stale-closure in PanResponder)
- *       and syncs to state only for re-render.
- *       On confirm, builds a minimal HTML page and uses expo-print's
- *       printToFileAsync to produce a PNG-equivalent via PDF, OR simply
- *       serialises the SVG as a data URI using only ASCII-safe characters.
- *
- *  The exported URI is:  data:image/svg+xml,...   (URL-encoded, not base64)
- *  This works in:
- *    - React Native <Image source={{ uri }} />
- *    - HTML <img src="...">  (for expo-print PDF)
+ * SignaturePad — an inline finger/mouse-draw box (used under the arrival note, ArrivalSheet).
+ * Strokes live in refs (a PanResponder's handlers would see stale state) and render through a tick.
+ * onChange gets a data:image/svg+xml;base64 URI after each stroke, or null after Clear.
  */
-import React, { useRef, useState, useCallback } from 'react';
-import {
-  View, Text, StyleSheet, TouchableOpacity, PanResponder,
-  Modal, ActivityIndicator,
-} from 'react-native';
-import Svg, { Path, Rect } from 'react-native-svg';
+import React, { useRef, useState } from 'react';
+import { View, Text, StyleSheet, TouchableOpacity, PanResponder } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
 import { Ionicons } from '@expo/vector-icons';
-import { useTheme } from '../context/ThemeContext';
 
-/** Build a Base64-encoded SVG data URI from path strings (safe for React Native Web & HTML img/CSS). */
-function buildSvgUri(pathStrings, w, h) {
-  const pathEls = pathStrings
-    .map(
-      d =>
-        `<path d="${d}" stroke="#0F172A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none"/>`,
-    )
-    .join('');
-
-  const svg =
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">` +
-    `<rect width="${w}" height="${h}" fill="white"/>` +
-    pathEls +
-    `</svg>`;
-
-  try {
-    let b64;
-    if (typeof btoa === 'function') {
-      b64 = btoa(unescape(encodeURIComponent(svg)));
-    } else if (typeof Buffer !== 'undefined') {
-      b64 = Buffer.from(svg).toString('base64');
-    }
-    if (b64) {
-      return 'data:image/svg+xml;base64,' + b64;
-    }
-  } catch (e) {
-    console.warn('SignaturePad base64 encoding failed:', e);
-  }
-
-  // Fallback: replace '#' with '%23' so CSS url() does not break
-  return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg).replace(/#/g, '%23');
+/** The strokes as an SVG data URI (white background), the form <Image>, <img> and print pages all read. */
+export function buildSvgUri(paths, w, h) {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">`
+    + `<rect width="${w}" height="${h}" fill="white"/>`
+    + paths.map(d => `<path d="${d}" stroke="#0F172A" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>`).join('')
+    + '</svg>';
+  const b64 = typeof btoa === 'function' ? btoa(svg) : Buffer.from(svg).toString('base64'); // the SVG is ASCII only
+  return `data:image/svg+xml;base64,${b64}`;
 }
 
-export default function SignaturePad({ visible, onConfirm, onCancel }) {
-  const { isDark } = useTheme();
+export default function SignaturePad({ onChange, borderColor, mutedColor, label = 'Client signature' }) {
+  const [, setTick] = useState(0);
+  const paths = useRef([]);
+  const current = useRef('');
+  const last = useRef(null);
+  const size = useRef({ w: 320, h: 150 });
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
 
-  // ── State (drives re-render / display only) ──────────────────
-  const [renderTick, setRenderTick] = useState(0); // increment to force re-render
-  const [capturing, setCapturing]   = useState(false);
+  const point = (evt) => [Math.round(evt.nativeEvent.locationX), Math.round(evt.nativeEvent.locationY)];
+  const pan = useRef(PanResponder.create({
+    onStartShouldSetPanResponder: () => true,
+    onMoveShouldSetPanResponder: () => true,
+    onPanResponderTerminationRequest: () => false, // a sheet or scroll view must not take the stroke midway
+    onPanResponderGrant: (evt) => {
+      const [x, y] = point(evt);
+      last.current = [x, y];
+      current.current = `M${x},${y} L${x},${y}`; // a tap leaves a dot
+      setTick(t => t + 1);
+    },
+    onPanResponderMove: (evt) => {
+      const [x, y] = point(evt);
+      const [lx, ly] = last.current || [x, y];
+      if (Math.abs(x - lx) + Math.abs(y - ly) < 2) return; // whole pixels, every 2 px: keeps the saved report small
+      last.current = [x, y];
+      current.current += ` L${x},${y}`;
+      setTick(t => t + 1);
+    },
+    onPanResponderRelease: () => {
+      if (!current.current) return;
+      paths.current = [...paths.current, current.current];
+      current.current = '';
+      setTick(t => t + 1);
+      onChangeRef.current?.(buildSvgUri(paths.current, size.current.w, size.current.h));
+    },
+  })).current;
 
-  // ── Refs (source of truth — never stale inside PanResponder) ─
-  const pathsRef   = useRef([]); // completed path strings
-  const currentRef = useRef(''); // active path string being drawn
-  const layoutRef  = useRef({ width: 360, height: 220 });
+  const clear = () => {
+    paths.current = [];
+    current.current = '';
+    setTick(t => t + 1);
+    onChange?.(null);
+  };
 
-  // ── Theme colours ─────────────────────────────────────────────
-  const borderColor = isDark ? 'rgba(255,255,255,0.18)' : 'rgba(0,0,0,0.18)';
-  const textMain    = isDark ? '#F8FAFC' : '#0F172A';
-  const textMuted   = isDark ? '#94A3B8' : '#64748B';
-
-  // ── PanResponder ─────────────────────────────────────────────
-  const panResponder = useRef(
-    PanResponder.create({
-      onStartShouldSetPanResponder: () => true,
-      onMoveShouldSetPanResponder:  () => true,
-
-      onPanResponderGrant: evt => {
-        const { locationX, locationY } = evt.nativeEvent;
-        currentRef.current = `M${locationX.toFixed(1)},${locationY.toFixed(1)}`;
-        setRenderTick(t => t + 1); // trigger re-render to show start point
-      },
-
-      onPanResponderMove: evt => {
-        const { locationX, locationY } = evt.nativeEvent;
-        currentRef.current += ` L${locationX.toFixed(1)},${locationY.toFixed(1)}`;
-        setRenderTick(t => t + 1); // re-render to show stroke progress
-      },
-
-      onPanResponderRelease: () => {
-        if (currentRef.current) {
-          pathsRef.current = [...pathsRef.current, currentRef.current];
-          currentRef.current = '';
-          setRenderTick(t => t + 1);
-        }
-      },
-    }),
-  ).current;
-
-  // ── Actions ───────────────────────────────────────────────────
-  const clearSignature = useCallback(() => {
-    pathsRef.current   = [];
-    currentRef.current = '';
-    setRenderTick(t => t + 1);
-  }, []);
-
-  const confirmSignature = useCallback(() => {
-    const paths = pathsRef.current;
-    if (paths.length === 0) return;
-    setCapturing(true);
-    try {
-      const { width, height } = layoutRef.current;
-      const uri = buildSvgUri(paths, Math.round(width), Math.round(height));
-      onConfirm(uri);
-    } catch (e) {
-      console.warn('SignaturePad export error:', e);
-      onConfirm(null);
-    } finally {
-      setCapturing(false);
-    }
-  }, [onConfirm]);
-
-  const handleCancel = useCallback(() => {
-    pathsRef.current   = [];
-    currentRef.current = '';
-    setRenderTick(0);
-    onCancel();
-  }, [onCancel]);
-
-  // Derived display values (read from refs, keyed off renderTick)
-  const displayPaths   = pathsRef.current;
-  const displayCurrent = currentRef.current;
-  const hasStrokes     = displayPaths.length > 0 || displayCurrent.length > 0;
-
+  const empty = !paths.current.length && !current.current;
   return (
-    <Modal
-      visible={visible}
-      transparent
-      animationType="slide"
-      onRequestClose={handleCancel}
-    >
-      <View style={styles.overlay}>
-        <View style={[styles.sheet, { backgroundColor: isDark ? '#141F33' : '#FFFFFF' }]}>
-
-          {/* Handle */}
-          <View style={styles.handle} />
-
-          {/* Header */}
-          <View style={styles.header}>
-            <View>
-              <Text style={[styles.title, { color: textMain }]}>Client Signature</Text>
-              <Text style={[styles.subtitle, { color: textMuted }]}>
-                Draw signature in the box below
-              </Text>
-            </View>
-            <TouchableOpacity
-              onPress={handleCancel}
-              style={[
-                styles.closeBtn,
-                { backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)' },
-              ]}
-            >
-              <Ionicons name="close" size={18} color={textMuted} />
-            </TouchableOpacity>
+    <View>
+      <View
+        style={[styles.canvas, { borderColor }]}
+        onLayout={e => { size.current = { w: Math.round(e.nativeEvent.layout.width), h: Math.round(e.nativeEvent.layout.height) }; }}
+        {...pan.panHandlers}
+      >
+        <Svg width="100%" height="100%" style={StyleSheet.absoluteFill} pointerEvents="none">
+          {[...paths.current, current.current].filter(Boolean).map((d, i) => (
+            <Path key={i} d={d} stroke="#0F172A" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+          ))}
+        </Svg>
+        {empty && (
+          <View style={styles.hint} pointerEvents="none">
+            <Ionicons name="create-outline" size={22} color="rgba(0,0,0,0.18)" />
+            <Text style={styles.hintText}>Sign here</Text>
           </View>
-
-          {/* Drawing canvas — PanResponder on the wrapping View */}
-          <View
-            style={[styles.canvasWrap, { borderColor, backgroundColor: '#FFFFFF' }]}
-            onLayout={e => {
-              layoutRef.current = {
-                width:  e.nativeEvent.layout.width,
-                height: e.nativeEvent.layout.height,
-              };
-            }}
-            {...panResponder.panHandlers}
-          >
-            <Svg
-              width="100%"
-              height="100%"
-              style={StyleSheet.absoluteFill}
-            >
-              {/* Explicit white background so SVG export always has white bg */}
-              <Rect x="0" y="0" width="100%" height="100%" fill="white" />
-
-              {/* Completed strokes */}
-              {displayPaths.map((d, i) => (
-                <Path
-                  key={i}
-                  d={d}
-                  stroke="#0F172A"
-                  strokeWidth={2.5}
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  fill="none"
-                />
-              ))}
-
-              {/* Active stroke */}
-              {displayCurrent.length > 0 && (
-                <Path
-                  d={displayCurrent}
-                  stroke="#0F172A"
-                  strokeWidth={2.5}
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  fill="none"
-                />
-              )}
-            </Svg>
-
-            {/* Placeholder hint shown only before first stroke */}
-            {!hasStrokes && (
-              <View style={styles.placeholder} pointerEvents="none">
-                <Ionicons name="create-outline" size={30} color="rgba(0,0,0,0.13)" />
-                <Text style={styles.placeholderText}>Sign here</Text>
-              </View>
-            )}
-          </View>
-
-          {/* Signature line */}
-          <View
-            style={[
-              styles.signLine,
-              { borderColor: isDark ? 'rgba(255,255,255,0.15)' : 'rgba(0,0,0,0.15)' },
-            ]}
-          >
-            <Text style={[styles.signLineLabel, { color: textMuted }]}>
-              × Signature above
-            </Text>
-          </View>
-
-          {/* Buttons */}
-          <View style={styles.actions}>
-            <TouchableOpacity
-              style={[
-                styles.clearBtn,
-                {
-                  borderColor,
-                  backgroundColor: isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.04)',
-                },
-              ]}
-              onPress={clearSignature}
-              activeOpacity={0.7}
-            >
-              <Ionicons name="refresh" size={16} color={textMuted} />
-              <Text style={[styles.clearBtnText, { color: textMuted }]}>Clear</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={[styles.confirmBtn, (!hasStrokes || capturing) && { opacity: 0.45 }]}
-              onPress={confirmSignature}
-              disabled={!hasStrokes || capturing}
-              activeOpacity={0.82}
-            >
-              {capturing ? (
-                <ActivityIndicator size="small" color="#fff" />
-              ) : (
-                <Ionicons name="checkmark" size={18} color="#fff" />
-              )}
-              <Text style={styles.confirmBtnText}>Confirm Signature</Text>
-            </TouchableOpacity>
-          </View>
-
-          <View style={{ height: 24 }} />
-        </View>
+        )}
       </View>
-    </Modal>
+      <View style={styles.footer}>
+        <Text style={[styles.label, { color: mutedColor }]}>× {label}</Text>
+        <TouchableOpacity onPress={clear} disabled={empty} style={[styles.clear, empty && { opacity: 0.4 }]} accessibilityRole="button" accessibilityLabel="Clear signature">
+          <Ionicons name="refresh" size={14} color={mutedColor} />
+          <Text style={[styles.clearText, { color: mutedColor }]}>Clear</Text>
+        </TouchableOpacity>
+      </View>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.6)',
-    justifyContent: 'flex-end',
-  },
-  sheet: {
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    paddingHorizontal: 20,
-    paddingTop: 12,
-  },
-  handle: {
-    width: 40,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: 'rgba(150,150,150,0.4)',
-    alignSelf: 'center',
-    marginBottom: 16,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    marginBottom: 16,
-  },
-  title:    { fontSize: 20, fontWeight: '800' },
-  subtitle: { fontSize: 13, marginTop: 3 },
-  closeBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  canvasWrap: {
-    borderWidth: 1.5,
-    borderRadius: 14,
-    height: 220,
-    overflow: 'hidden',
-  },
-  placeholder: {
-    ...StyleSheet.absoluteFillObject,
-    justifyContent: 'center',
-    alignItems: 'center',
-    gap: 6,
-  },
-  placeholderText: {
-    fontSize: 14,
-    fontWeight: '500',
-    color: 'rgba(0,0,0,0.18)',
-  },
-  signLine: {
-    borderTopWidth: 1,
-    marginTop: 8,
-    paddingTop: 6,
-    alignItems: 'flex-start',
-  },
-  signLineLabel: { fontSize: 11, fontWeight: '500', marginLeft: 4 },
-  actions: {
-    flexDirection: 'row',
-    gap: 12,
-    marginTop: 16,
-  },
-  clearBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    borderWidth: 1,
-    borderRadius: 12,
-    paddingVertical: 13,
-    paddingHorizontal: 18,
-  },
-  clearBtnText: { fontSize: 14, fontWeight: '600' },
-  confirmBtn: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    backgroundColor: '#10B981',
-    borderRadius: 12,
-    paddingVertical: 14,
-  },
-  confirmBtnText: { color: '#fff', fontSize: 15, fontWeight: '800' },
+  // White in dark mode too: the saved signature is dark ink on white.
+  canvas: { height: 150, borderWidth: 1, borderStyle: 'dashed', borderRadius: 12, backgroundColor: '#FFFFFF', overflow: 'hidden', userSelect: 'none', touchAction: 'none' },
+  hint: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center', gap: 4 },
+  hintText: { fontSize: 13, fontWeight: '500', color: 'rgba(0,0,0,0.22)' },
+  footer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 6 },
+  label: { fontSize: 11, fontWeight: '600' },
+  clear: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 4, paddingHorizontal: 6 },
+  clearText: { fontSize: 12, fontWeight: '600' },
 });

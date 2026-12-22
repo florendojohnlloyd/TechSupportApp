@@ -2,6 +2,11 @@
 
 Newest first. Add a line with every change to the app (and to the portal pieces the app depends on).
 
+## 2026-12-22
+
+- **On Arrival: a note and the client's signature instead of the service fee (owner).** After *On Arrival* the FSE gets one box: *Notes* (optional) on top and, under it in the same box, the client's signature (required; *Confirm* stays off until they sign; *Clear* redraws). Saved in the service report as `arrivalNote` and `arrivalSignature` (an SVG picture, whole-pixel strokes). The summary, the print/PDF report and the NetSuite *Add report* text show *On Arrival* (note, signature: "Client acknowledged the technician's arrival"); the service fee shows only on older jobs that have one, and the client's e-sign email leaves it out otherwise. New `src/components/ArrivalSheet.js`; `SignaturePad.js` is now an inline pad (the old pop-up was unused); `ServiceFeeModal.js` removed (`amountOf` moved to `BudgetRequestSheet.js`); `hasFee` in `src/utils/reports.js`; `scripts/check-reports.mjs`. Portal side: the service report keeps the two fields (signature: image data URL only, up to 60,000 characters), branch `feat/fse-arrival-note`.
+- **Web build: the Service Charge sheet was cut off on the left.** Its amount field focused itself, and the browser scrolled the whole sheet inside the phone frame to show it. Gone with the fee; the new sheet focuses nothing by itself. Tried on the local web build (demo login): the sheet sits inside the frame, the note and signature save and show in the summary.
+
 ## 2026-12-19
 
 - **An FSE's Done waits for the Service Manager (owner).** Before, Done made the Scheduler ticket Successful (green) at once, though the NetSuite case was still open. Now the app saves it as **Ongoing** (yellow); the report and Service Done still go to the case. On the phone it reads **Done · for closing** (amber; Home: *For closing*): an Ongoing job with the FSE's Done report (`closedBy`) counts as done (`doneAwaitingClose`, `src/utils/reports.js`; `scripts/check-reports.mjs`). The Service Manager closes it from the Scheduler's new **Ready to close** list, which also makes the ticket Successful (portal branch `feat/scheduler-ready-to-close` `9ff3eb1a`; staging `c2ceeaf3`). On phones with app update `dab69c8c` (below).
