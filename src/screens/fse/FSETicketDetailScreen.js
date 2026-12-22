@@ -72,7 +72,13 @@ export default function FSETicketDetailScreen({ route, navigation }) {
       title: 'Start Onsite',
       message: 'Begin onsite service for this ticket?',
       confirmLabel: 'Start',
-      onConfirm: () => { closeModal(); update('ONSITE', `${user.name} started onsite service`); },
+      onConfirm: () => {
+        closeModal();
+        // A new visit does its own steps: an earlier visit's times would skip them (they stay in the history).
+        update('ONSITE', `${user.name} started onsite service`, {
+          ongoingAt: null, ongoingLocation: null, arrivalAt: null, arrivalLocation: null, closedBy: null, closedAt: null, closedLocation: null,
+        });
+      },
     });
   };
 
@@ -171,11 +177,12 @@ export default function FSETicketDetailScreen({ route, navigation }) {
 
   // ─── Service phase (drives sequential buttons) ───────────────
   // Phone support skips all onsite steps → goes directly to done
-  const isPhoneSupport = ticket.serviceType === 'phone_support';
+  const isPhoneSupport = ticket.serviceType === 'phone_support'
+    || (!ticket.serviceType && ticket.portalStatus === 'support'); // a call assigned to them
 
   // ASSIGNED → start | onsite w/o ongoing → ongoing | ongoing w/o arrival → arrival | arrival → done
   let phase = null;
-  if (isPhoneSupport && isAssigned) phase = 'done';  // skip all onsite steps
+  if (isPhoneSupport && (isAssigned || isOnsite)) phase = 'done';  // skip all onsite steps
   else if (isAssigned) phase = 'start';
   else if (isOnsite && !ticket.ongoingAt) phase = 'ongoing';
   else if (isOnsite && ticket.ongoingAt && !ticket.arrivalAt) phase = 'arrival';

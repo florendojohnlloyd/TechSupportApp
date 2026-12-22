@@ -8,19 +8,18 @@ export const reportsKeyOf = (uid) => `@techsupport_reports:${uid}`;
 const META = ['keptAt', 'unsent'];
 
 /**
- * The FSE's Done waits for the Service Manager (owner, 2026-12-19): the app saves the job as Ongoing on the portal
- * (yellow), and the Service Manager makes it Successful when closing the case (Scheduler's Ready to close). On the
- * phone the job still reads as done: Ongoing with the FSE's Done report (closedBy) is "Done · for closing".
- * shortcut: a job the web sets back to Ongoing after a Done still reads as done; clear closedBy then if it matters.
+ * Until 2026-12-22 an FSE's Done stayed Ongoing on the portal until the case was closed. Those jobs (Ongoing with the
+ * Done report) still read as done, so nobody does the visit again. Done now saves its own status (portalStatusFor), so
+ * a job set back to Ongoing Repair after a newer Done is open again.
  */
-export const doneAwaitingClose = (t) => (t?.portalStatus === 'ongoing' && t.closedBy ? { ...t, status: 'CLOSED', awaitingClose: true } : t);
+export const oldDone = (t) => (t?.portalStatus === 'ongoing' && t.closedBy && t.closedAt < '2026-12-23' ? { ...t, status: 'CLOSED', portalStatus: 'success' } : t);
 
 /** The ticket with its kept details on top. */
 export const withReport = (t, r) => {
   if (!r) return t;
   const details = { ...r };
   META.forEach(k => delete details[k]);
-  return doneAwaitingClose({ ...t, ...details });
+  return oldDone({ ...t, ...details });
 };
 
 /** The kept copy after a change: the fields on top, and marked as not sent yet. */
@@ -72,11 +71,25 @@ export const netsuiteReportText = (t) => {
   ].filter(([, v]) => v).map(([k, v]) => (k ? `${k}: ${v}` : v)).join('\n').slice(0, 3900);
 };
 
-/** The NetSuite case's Service Status on Done, by how the FSE finished (owner, 2026-12-15): Onsite "Service Done";
- *  without going onsite, a Remote Support job "L2 Done", any other "L1 Done". No service type: by the job's type. */
-export const serviceStatusOf = (t) => (t.serviceType === 'onsite' ? 'Service Done'
-  : t.jobType === 'remote' ? 'L2 Done'
-  : t.serviceType === 'phone_support' || t.jobType === 'hotline' ? 'L1 Done' : 'Service Done');
+const BY_PHONE = ['hotline', 'remote'];
+/** What a new ticket starts as (the portal's newTicketStatus): a call being taken, or a visit to make. */
+export const newTicketStatus = (type) => (BY_PHONE.includes(type) ? 'support' : 'scheduled');
+
+/**
+ * The Scheduler status a step in the app saves (owner's list, 2026-12-22); the portal writes the same on the NetSuite
+ * case. `t` = the ticket with the step's changes on top. undefined = the step changes no status.
+ */
+export const portalStatusFor = (status, t, role) => {
+  if (status === 'ASSIGNED_FSE') return newTicketStatus(t.jobType);
+  if (status === 'ONSITE') return t.arrivalAt ? 'ongoing' : 'toclient';
+  // Support's is a call that needs a visit.
+  if (status === 'SERVICE_PENDING') return role === 'fse' ? 'pending' : 'fail';
+  if (status !== 'CLOSED') return undefined;
+  // Done onsite: Service Done. Without going onsite: a Remote Support job L2 Done, any other L1 Done. Not said: by the job's type.
+  if (t.serviceType === 'onsite') return 'success';
+  if (t.jobType === 'remote') return 'l2done';
+  return t.serviceType === 'phone_support' || t.jobType === 'hotline' ? 'l1done' : 'success';
+};
 
 /** Copies to drop: the job left the person's list and the copy was last changed over 45 days ago (the portal lists
  *  30 days), so a list that comes back short never drops recent work. */

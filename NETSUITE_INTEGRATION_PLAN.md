@@ -72,12 +72,12 @@ Two commits: the my-jobs API and the 403 without Scheduler access. On 2026-11-26
 
 | Scheduler | App | App → Scheduler |
 |---|---|---|
-| `pending`, `scheduled`, `noupdate` | `ASSIGNED_FSE` (shown as Pending, Scheduled, No update) | `pending` |
-| `ongoing` | `ONSITE` (started, on the way, arrived) | `ongoing` |
-| `fail` (Proceed to Onsite) | `SERVICE_PENDING`, note = pending reason | `fail` + note |
-| `success` | `CLOSED` | `success` |
-| `cancel` | `CANCELLED` | — |
-| `rescheduled` (moved to another day, web only) | `CANCELLED` (shown as Rescheduled) | — |
+| `scheduled`, `noupdate`, `pending` with no reason | `ASSIGNED_FSE` | `scheduled` |
+| `support`, `toclient`, `ongoing` | `ONSITE` | `support` (call), `toclient` (Start, Ongoing), `ongoing` (Arrival) |
+| `pending` with a reason | `SERVICE_PENDING` | `pending` + `pending_reason: others` + note (FSE) |
+| `fail` (Proceed to Onsite) | `SERVICE_PENDING`, note = reason | `fail` + note (Support) |
+| `l1done`, `l2done`, `success` (Service Done) | `CLOSED` | by how it was solved |
+| `cancel`, `rescheduled` | `CANCELLED` | — |
 
 ### Field mapping
 
@@ -279,7 +279,7 @@ Found on the emulator (owner): a ticket closed on a phone showed an empty servic
 - **Next:** a new app web release is a portal change (publish, PR, merge).
 - **Close Case for Service Managers (owner, 2026-12-22):** the role Service Manager closes without an own token, through the shared connection: portal branch `feat/scheduler-sm-close` `23a10bd5` (no PR; staging `sandbox` `f69ee4cc`, 2026-12-22; closing a case with that role not tried yet). To check there: ONSITE SUPPORT cases were locked in the sandbox on 2026-12-02.
 - **Service charge back on On Arrival (owner, 2026-12-22):** with the SR 2 note and signature; staging `f69ee4cc`, phones app update `b6b88b87`.
-- **Service Status by hand (owner, 2026-12-22):** the 2-way status sync is on hold, not released (local branches only: portal `feat/scheduler-service-status`, app `feat/status-sync`). The review's findings must be fixed first.
+- **One status list, set by the app (owner, 2026-12-22, later the same day; replaces "by hand"):** app/Scheduler → NetSuite only; Ready to close follows the ticket's L1/L2/Service Done. 7 names added to the sandbox list "FSE Service Status" (`customlist1469`): Ongoing Support, Proceed to Onsite, Scheduled, Going to Client, Ongoing Repair, Pending, Canceled Service; old values left. Portal branch `feat/scheduler-service-status` `0d27f0b0`, merged into the local staging branch; **not deployed yet**, and a real write to the sandbox is not tried yet. Production untouched: its NetSuite list needs the 7 names first.
 - **To check:** portal #252 (`ea0f2cb8`) made the Scheduler's Close treat an "Ink User?" refusal as not an error; whether the app's *Close NetSuite case* should mirror it.
 
 ## Decisions still needed

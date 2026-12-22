@@ -33,12 +33,12 @@ Support can also close any open ticket as solved by phone or remote.
 ### FSE steps on an assigned job
 
 1. **Service type:** Phone Support (goes straight to Done) or Onsite. Onsite needs the checklist: job ticket # and accounting approval (budget request and backup part optional; a ticked backup part needs at least one part). Accounting approval is read from the NetSuite case (`custevent2`, ticked by AR); onsite stays locked until it is ticked (the FSE ticks it only when the portal can't tell).
-2. **Start Onsite:** the ticket becomes **Onsite**.
-3. **Mark as Ongoing:** on the way, with GPS.
-4. **On Arrival:** GPS, then the service charge (*Service fee* with an amount, *No fee* or *Warranty*), then one box: the FSE's note (labelled *SR 2*, Service Report 2, optional; "SR 2" in the summary and the NetSuite report text too) and, under it, the client's signature (required) that the FSE arrived (since 2026-12-22). All show in the summary and the report.
+2. **Start Onsite:** the ticket becomes **Going to Client** (**Onsite** in the demo). A second visit starts its steps over (since 2026-12-22).
+3. **Mark as Ongoing:** on the way, with GPS; still *Going to Client*.
+4. **On Arrival:** the ticket becomes **Ongoing Repair**. GPS, then the service charge (*Service fee* with an amount, *No fee* or *Warranty*), then one box: the FSE's note (labelled *SR 2*, Service Report 2, optional; "SR 2" in the summary and the NetSuite report text too) and, under it, the client's signature (required) that the FSE arrived (since 2026-12-22). All show in the summary and the report.
 
    Each GPS step saves the street address; when none comes back (offline phones, and always on the web build), the coordinates are saved instead. *Getting location...* waits at most 15 seconds for a GPS fix (then the phone's last known place, up to 10 minutes old, or "Location not available") and 5 seconds for the address (since 2026-12-17; before, without signal it could wait very long), e.g. "14.55432, 121.02441" (since 2026-12-15; before, "Location captured (address unavailable)").
-5. **Done:** GPS and the service findings (*Diagnostic Done*, *Action*, *Recommendation*); the ticket is **Closed** on the phone (*Done · for closing* until the Service Manager closes it: since 2026-12-19 the portal keeps it **Ongoing** (yellow) and it turns Successful when the case is closed from the Scheduler's *Ready to close*) and the service summary opens (report PDF, print or share, client e-signature by email: with a portal, the portal emails the client the report's details (Diagnostic, Action done, Recommendation, parts, the fee on older jobs, technician, date) and a one-time link to its `/sign` page, which shows the same details, valid 72 hours, and the summary shows the signature once the client signs (while it is open it checks every 30 seconds for 15 minutes, since 2026-12-15, so it does not keep the portal session alive; then *Check Now*); on a portal without the e-sign, *Send Email* says "Client e-sign by email isn't on this server yet"). With a portal that allows the FSE *Add report*, the Done report (machine, Diagnostic, Action done, Recommendation, parts used, the fee on older jobs, arrival time and note, done time) also goes on the NetSuite case as an internal report (never sent to the customer), shown under NetSuite Messages as "Report by *FSE* (via Portal)", and its Diagnostic, Action done and Recommendation fill the case's Service Report fields (Diagnostic Done, Action Done, Recommendation; shown in its System Notes too); the case's Service Status follows how the FSE finished (since 2026-12-15, with a portal that has it): "Service Done" when the FSE went Onsite; by Phone Support, "L2 Done" for a Remote Support job and "L1 Done" for any other; a job with no service type goes by its type; without signal it goes once the phone is back online; if the portal refuses (e.g. a locked case), the app says so once and the FSE adds it by hand.
+5. **Done:** GPS and the service findings (*Diagnostic Done*, *Action*, *Recommendation*); the ticket is **Closed** on the phone (*Done · for closing* until the Service Manager closes it: since 2026-12-22 the portal ticket is L1 Done, L2 Done or Service Done right away and waits in the Scheduler's *Ready to close*) and the service summary opens (report PDF, print or share, client e-signature by email: with a portal, the portal emails the client the report's details (Diagnostic, Action done, Recommendation, parts, the fee on older jobs, technician, date) and a one-time link to its `/sign` page, which shows the same details, valid 72 hours, and the summary shows the signature once the client signs (while it is open it checks every 30 seconds for 15 minutes, since 2026-12-15, so it does not keep the portal session alive; then *Check Now*); on a portal without the e-sign, *Send Email* says "Client e-sign by email isn't on this server yet"). With a portal that allows the FSE *Add report*, the Done report (machine, Diagnostic, Action done, Recommendation, parts used, the fee on older jobs, arrival time and note, done time) also goes on the NetSuite case as an internal report (never sent to the customer), shown under NetSuite Messages as "Report by *FSE* (via Portal)", and its Diagnostic, Action done and Recommendation fill the case's Service Report fields (Diagnostic Done, Action Done, Recommendation; shown in its System Notes too); the case's Service Status follows how the FSE finished (since 2026-12-15, with a portal that has it): "Service Done" when the FSE went Onsite; by Phone Support, "L2 Done" for a Remote Support job and "L1 Done" for any other; a job with no service type goes by its type; without signal it goes once the phone is back online; if the portal refuses (e.g. a locked case), the app says so once and the FSE adds it by hand.
 6. Or **Pending:** a reason is required; the ticket becomes **Pending**.
 
 Parts and budget requests can be made while the job is Onsite or Pending.
@@ -93,18 +93,24 @@ Support takes the call ─► Phone Support ticket (assigned to them, from the N
 
 **Set a new password** (since 2026-12-15, as the web's login page): when the portal answers a sign-in with "New password required." (a first sign-in with the shared default password, an account an admin made with a temporary password, or, on production, a Scheduler admin's reset, portal #198), the login card asks for *New password* and *Confirm new password* (at least 8 characters with uppercase, lowercase, a number and a symbol). *Save & Sign In* sends it to the portal (`/api/auth/set-password`), which saves it and signs the person in; then the same access check and screens as any sign-in. A password the portal refuses can be typed again; when the step has expired (the portal allows only a few minutes) or anything else fails, the card goes back to sign-in with the portal's message. *Back to sign in* leaves the step. The app and the website share one sign-in, so the new password works on both.
 
-In portal mode the app shows its own words and colours, as in the requesters' FSM process document (since 2026-12-09), whatever the Scheduler calls the status:
+In portal mode the app shows the Scheduler's own status words (one list for the app, the Scheduler and the NetSuite case's Service Status, owner 2026-12-22) with the app's colours. The app sets them by itself at each step (`portalStatusFor` in `src/utils/reports.js`); the portal writes the same status on the NetSuite case. One way: a change in NetSuite never changes the ticket. Not on production yet:
 
-| Scheduler status | App status (code) | Shown as | App sends back |
+| Shown as (Scheduler key) | App status (code) | Set by the app when | Ready to close |
 |---|---|---|---|
-| Pending (no Why pending), Scheduled, No update | `ASSIGNED_FSE` | Assigned to FSE (sky blue) | `pending` |
-| Ongoing | `ONSITE` | Onsite (orange) | `ongoing` (on Start) |
-| Proceed to Onsite | `SERVICE_PENDING` | Pending (red), the note is the reason | `fail` + note |
-| Pending with Why pending (portal #159) | `SERVICE_PENDING` | Pending (red): the reason, its note and the Next visit date | — (set on the web; the app keeps them) |
-| Ongoing + the FSE's Done report (since 2026-12-19) | `CLOSED` | Done · for closing (amber); Home: *For closing* | `ongoing` (an FSE's Done) |
-| Successful | `CLOSED` | Closed (green) | `success` (on Solved; an FSE's Done before 2026-12-19) |
-| Cancelled | `CANCELLED` | Cancelled (gray) | — |
-| Rescheduled | `CANCELLED` | Rescheduled (teal): moved to another day | — |
+| Ongoing Support (`support`) | `ONSITE` | Support creates a Phone or Remote ticket | no |
+| L1 Done (`l1done`) | `CLOSED` | solved, Phone Support | yes |
+| L2 Done (`l2done`) | `CLOSED` | solved, Remote Support job | yes |
+| Proceed to Onsite (`fail`) | `SERVICE_PENDING` | Support: the call needs a visit (with a note) | no |
+| Scheduled (`scheduled`) | `ASSIGNED_FSE` | a visit is assigned to an FSE | no |
+| Going to Client (`toclient`) | `ONSITE` | Start Onsite and Ongoing | no |
+| Ongoing Repair (`ongoing`) | `ONSITE` | On Arrival | no |
+| Service Done (`success`) | `CLOSED` | Mark as Service Done after going onsite | yes |
+| Pending (`pending`) | `SERVICE_PENDING` with a reason, else `ASSIGNED_FSE` | Mark as Service Pending: "Others" on the web, with the reason as the note | no |
+| No Update (`noupdate`) | `ASSIGNED_FSE` | by hand in the Scheduler | no |
+| Canceled Service (`cancel`) | `CANCELLED` | by hand in the Scheduler | no |
+| Rescheduled (`rescheduled`) | `CANCELLED` | the web's Reschedule; never written to NetSuite | no |
+
+A done ticket whose NetSuite case is still open reads e.g. *Service Done · for closing* (amber; FSE Home: *For closing*) until the Service Manager closes the case. Jobs an older app marked Done before 2026-12-22 stayed Ongoing on the portal and still read as done (`oldDone`).
 
 **View as** (Branch Manager screens only): Profile › *View as…* shows the app as one of your people see it (Hotline Staff and Service Coordinators get the Support screens, the field roles the FSE screens with their own jobs). View only: nothing can be saved; *Exit* on the dark strip above the tabs, or Profile › *Exit View as*, returns to your own screens. Managers and BSMs are not listed.
 

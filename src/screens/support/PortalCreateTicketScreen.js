@@ -5,7 +5,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useTickets } from '../../context/TicketContext';
 import { useAuth } from '../../context/AuthContext';
-import { isoDay, dayLoad, NOTE_LABEL } from '../../utils/ticketUtils';
+import { isoDay, dayLoad, NOTE_LABEL, PORTAL_STATUSES } from '../../utils/ticketUtils';
+import { newTicketStatus, portalStatusFor } from '../../utils/reports';
 import { pendingTextOf } from '../../utils/portal';
 import { useTheme } from '../../context/ThemeContext';
 import { PressableScale, SuccessModal, ConfirmModal } from '../../components/Animated';
@@ -28,10 +29,6 @@ const MANAGER_TYPES = [
   { key: 'others', label: 'Others', icon: 'ellipsis-horizontal' },
   { key: 'leave', label: 'On Leave', icon: 'umbrella' },
   { key: 'absent', label: 'Mark Absent', icon: 'close-circle' },
-];
-const STATUSES = [
-  { key: 'pending', label: 'Assigned to FSE' }, { key: 'scheduled', label: 'Scheduled' }, { key: 'ongoing', label: 'Onsite' }, { key: 'success', label: 'Closed' },
-  { key: 'fail', label: 'Pending' }, { key: 'noupdate', label: 'No update' }, { key: 'cancel', label: 'Cancelled' },
 ];
 const MAX_INSTALL_DAYS = 14; // as the web's job-days rule
 
@@ -58,9 +55,7 @@ export function jobError(f, staffIds) {
     if (daysBetween(f.date, f.end_date) + 1 > MAX_INSTALL_DAYS) return `An installation can cover up to ${MAX_INSTALL_DAYS} days.`;
   }
   if (!absence && NOTE_LABEL[f.status] && !f.status_note.trim()) {
-    if (f.status === 'fail') return 'Please add the reason for Pending.';
-    if (f.status === 'cancel') return 'Please provide a reason for cancellation.';
-    return 'Please provide an ongoing note.';
+    return f.status === 'fail' ? 'Please add a note for Proceed to Onsite.' : 'Please provide a reason for cancellation.';
   }
   return null;
 }
@@ -77,13 +72,15 @@ export default function PortalCreateTicketScreen({ navigation, route }) {
   // A Branch Manager opening an existing ticket edits it (the web's Edit Job Ticket).
   // Kept from the first render, so the screen stays the Edit form while the list reloads (e.g. after Delete).
   const [editing] = useState(() => (manager && route?.params?.ticketId ? getTicket(route.params.ticketId)?.job || null : null));
-  const [form, setForm] = useState(() => ({
+  const [rawForm, setForm] = useState(() => ({
     jt_no: editing?.jt_no || '', customer: editing?.customer || '', location: editing?.location || '',
     machine: editing?.machine || '', serial_no: editing?.serial_no || '', branch_id: editing?.branch_id || '',
     type: editing?.type || (manager ? 'onsite' : 'hotline'), type_other: editing?.type_other || '',
-    status: editing?.status || 'pending', status_note: editing?.status_note || '',
+    status: editing?.status || '', status_note: editing?.status_note || '',
     jt_url: editing?.jt_url || '', end_date: editing?.end_date || '',
   }));
+  // Until one is picked, a new ticket's status goes by its job type.
+  const form = { ...rawForm, status: rawForm.status || newTicketStatus(rawForm.type) };
   const [day, setDay] = useState(dateOf(editing?.date) || new Date());
   const [pickDay, setPickDay] = useState(false);
   const [pickEnd, setPickEnd] = useState(false);
@@ -165,7 +162,7 @@ export default function PortalCreateTicketScreen({ navigation, route }) {
     setError(''); setSaving(true);
     try {
       await createTicket({ ...form, status, date: todayIso() });
-      setDone(status === 'success' ? 'Saved as Done: solved on the call.' : 'Saved as Pending in the Scheduler.');
+      setDone(status === 'support' ? 'Saved as Ongoing Support in the Scheduler.' : 'Saved as Done: solved on the call.');
     } catch (e) {
       setError(e.message);
     } finally {
@@ -181,7 +178,7 @@ export default function PortalCreateTicketScreen({ navigation, route }) {
     setError(''); setSaving(true);
     try {
       await saveJob({
-        ...(editing ? { id: editing.id } : {}),
+        ...(editing ? { id: editing.id, status_was: editing.status } : {}),
         date: iso,
         end_date: f.type === 'installation' && f.end_date > iso ? f.end_date : null,
         jt_no: absence ? '' : f.jt_no.trim(),
@@ -192,8 +189,8 @@ export default function PortalCreateTicketScreen({ navigation, route }) {
         type: f.type,
         type_other: f.type === 'others' ? f.type_other.trim() : '',
         status: absence ? 'pending' : f.status,
-        // Pending keeps its note, Why pending and Next visit date (web #159): the app has no fields for the last two.
-        status_note: !absence && (NOTE_LABEL[f.status] || f.status === 'pending') ? f.status_note.trim() : '',
+        // Pending and the ongoing ones keep their note; Pending also its Why pending and Next visit date (web #159): the app has no fields for the last two.
+        status_note: !absence && (NOTE_LABEL[f.status] || ['pending', 'support', 'toclient', 'ongoing'].includes(f.status)) ? f.status_note.trim() : '',
         ...(editing && !absence && f.status === 'pending' ? { pending_reason: editing.pending_reason || null, next_visit_date: editing.next_visit_date || null } : {}),
         ...(absence ? {} : { location: f.location.trim(), machine: f.machine.trim(), serial_no: f.serial_no.trim(), jt_url: f.jt_url }),
       });
@@ -410,7 +407,7 @@ export default function PortalCreateTicketScreen({ navigation, route }) {
               <Text style={styles.found}>↻ Rescheduled{form.status_note ? `\n${form.status_note}` : ''}</Text>
             ) : (
             <View style={styles.chips}>
-              {STATUSES.map(s => {
+              {PORTAL_STATUSES.map(s => {
                 const on = form.status === s.key;
                 return (
                   <TouchableOpacity key={s.key} style={[styles.chip, on && styles.chipOn]} onPress={() => set('status', s.key)} accessibilityRole="radio" accessibilityState={{ selected: on }}>
@@ -438,12 +435,12 @@ export default function PortalCreateTicketScreen({ navigation, route }) {
 
         <View style={styles.actions}>
           {!manager && (
-            <PressableScale style={[styles.btn, styles.btnOutline]} onPress={() => saveSupport('success')} disabled={saving}>
+            <PressableScale style={[styles.btn, styles.btnOutline]} onPress={() => saveSupport(portalStatusFor('CLOSED', { jobType: form.type }))} disabled={saving}>
               <Ionicons name="checkmark-done" size={18} color={colors.success} />
               <Text style={[styles.btnText, { color: colors.success }]}>Solved by phone</Text>
             </PressableScale>
           )}
-          <PressableScale style={[styles.btn, { backgroundColor: colors.primary }]} onPress={() => (manager ? saveManager() : saveSupport('pending'))} disabled={saving}>
+          <PressableScale style={[styles.btn, { backgroundColor: colors.primary }]} onPress={() => (manager ? saveManager() : saveSupport('support'))} disabled={saving}>
             {saving ? <ActivityIndicator color="#fff" /> : <Ionicons name={editing ? 'save-outline' : 'add-circle'} size={18} color="#fff" />}
             <Text style={[styles.btnText, { color: '#fff' }]}>{editing ? 'Save changes' : manager ? 'Create and assign' : 'Create Ticket'}</Text>
           </PressableScale>

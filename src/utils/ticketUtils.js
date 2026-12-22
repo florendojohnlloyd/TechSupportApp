@@ -14,8 +14,8 @@ export const TICKET_STATUSES = {
   CANCELLED: 'CANCELLED',
 };
 
-// The label of a job's status note, by its Scheduler status, in the app's words (fail = Pending, ongoing = Onsite).
-export const NOTE_LABEL = { fail: 'Pending reason', ongoing: 'Onsite note', cancel: 'Reason for cancellation' };
+// The label of a job's status note, by its Scheduler status, in the list's words.
+export const NOTE_LABEL = { fail: 'Proceed to Onsite note', cancel: 'Reason for cancellation' };
 
 export const getStatusLabel = (status) => {
   const labels = {
@@ -71,15 +71,27 @@ export const getStatusBg = (status) => {
 /** Nothing left to do on the ticket. */
 export const isDone = (status) => status === 'CLOSED' || status === 'CANCELLED';
 
-// Every ticket reads in the app's own words (the FSM process document, 2026-12-09), whatever the Scheduler calls it.
-// Only Rescheduled keeps its word: it flows like Cancelled (portal.js) but was moved to another day, not called off.
+// The Scheduler's status list, in its order (owner, 2026-12-22): the same words in the app, the Scheduler and the
+// NetSuite case's Service Status. The colours stay the app's own, by the ticket's app status.
+export const PORTAL_STATUSES = [
+  { key: 'support', label: 'Ongoing Support' }, { key: 'noupdate', label: 'No Update' }, { key: 'l1done', label: 'L1 Done' },
+  { key: 'l2done', label: 'L2 Done' }, { key: 'fail', label: 'Proceed to Onsite' }, { key: 'scheduled', label: 'Scheduled' },
+  { key: 'cancel', label: 'Canceled Service' }, { key: 'toclient', label: 'Going to Client' }, { key: 'ongoing', label: 'Ongoing Repair' },
+  { key: 'success', label: 'Service Done' }, { key: 'pending', label: 'Pending' },
+];
+const PORTAL_LABEL = Object.fromEntries(PORTAL_STATUSES.map(s => [s.key, s.label]));
+// Rescheduled flows like Canceled (portal.js) but was moved to another day, not called off.
 const PORTAL_ONLY = { rescheduled: { label: 'Rescheduled', color: '#0D9488', bg: '#CCFBF1' } };
 // A leave or absence has no job status: it reads On Leave / Absent in the type's colour.
 const ABSENCE = { leave: { label: 'On Leave', color: '#B45309', bg: '#FEF3C7' }, absent: { label: 'Absent', color: '#DC2626', bg: '#FEE2E2' } };
 const absenceOf = (t) => (PORTAL_URL ? ABSENCE[t?.jobType] : undefined);
-// The FSE's Done waiting for the Service Manager to close it (reports.js doneAwaitingClose): amber, not green yet.
-const AWAITING_CLOSE = { label: 'Done · for closing', color: '#B45309', bg: '#FEF3C7' };
-const shownOf = (t) => absenceOf(t) || (t?.awaitingClose ? AWAITING_CLOSE : undefined) || (PORTAL_URL ? PORTAL_ONLY[t?.portalStatus] : undefined);
+/** Done, and its NetSuite case still waits for the Service Manager to close it: amber, not green yet. */
+export const awaitsClose = (t) => t?.status === 'CLOSED' && !!t.nsStatus && !t.nsStatus.closed;
+const shownOf = (t) => absenceOf(t) || (PORTAL_URL && (PORTAL_ONLY[t?.portalStatus]
+  || (PORTAL_LABEL[t?.portalStatus] && {
+    label: `${PORTAL_LABEL[t.portalStatus]}${awaitsClose(t) ? ' · for closing' : ''}`,
+    ...(awaitsClose(t) && { color: '#B45309', bg: '#FEF3C7' }),
+  }))) || undefined;
 export const isAbsence = (t) => !!absenceOf(t);
 export const statusLabelOf = (t) => shownOf(t)?.label || getStatusLabel(t?.status);
 export const statusColorOf = (t) => shownOf(t)?.color || getStatusColor(t?.status);
@@ -114,7 +126,7 @@ export const daysOf = (t) => {
 // Onsite, leave and absence never carry over.
 // shortcut: older than the portal sends (14 days for /team, 30 for /my-jobs) is not shown; and a NetSuite case re-opened
 // after the ticket's last save still counts as done (the web compares the case's changedAt); add both if it matters.
-const CARRY_OVER = new Set(['pending', 'scheduled', 'ongoing', 'noupdate']);
+const CARRY_OVER = new Set(['pending', 'scheduled', 'support', 'toclient', 'ongoing', 'noupdate']);
 const NS_DONE = new Set(['SERVICE DONE', 'L1 DONE', 'L2 DONE']);
 /** "Not closed – from Nov 26" (one-day ticket) or "Past EST end" (multi-day Installation) on a ticket carried over to today; else ''. */
 export const notClosedTag = (t) => {

@@ -2,8 +2,8 @@ import React, { createContext, useState, useContext, useEffect, useRef } from 'r
 import { Alert, AppState } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAuth } from './AuthContext';
-import { PORTAL_URL, IS_WEB, portalFetch, ticketFromJob, STATUS_TO_PORTAL, intakeOf } from '../utils/portal';
-import { reportsKeyOf, withReport, staleReportIds, changedReport, unsentOf, afterSend, netsuiteReportText, serviceStatusOf } from '../utils/reports';
+import { PORTAL_URL, IS_WEB, portalFetch, ticketFromJob, intakeOf } from '../utils/portal';
+import { reportsKeyOf, withReport, staleReportIds, changedReport, unsentOf, afterSend, netsuiteReportText, portalStatusFor } from '../utils/reports';
 
 // Offline (an FSE on site without signal): their last jobs list and the case messages read are kept on the phone, so
 // tickets, notes and client details still open. Per person; removed when they sign out or their session ends.
@@ -248,6 +248,8 @@ export const TicketProvider = ({ children }) => {
       const pending = await readPending();
       const sent = [];
       for (const save of Object.values(pending)) {
+        // Changed or sent meanwhile: this older status must not land on top.
+        if (JSON.stringify((await readPending())[save.id]) !== JSON.stringify(save)) continue;
         try {
           await sendSave(save);
           sent.push(save);
@@ -346,7 +348,7 @@ export const TicketProvider = ({ children }) => {
     const pending = await readPending().catch(() => ({}));
     const withPending = kept.jobs.map(j => {
       const p = pending[j.id];
-      return p ? { ...j, status: p.status, status_note: p.status_note || j.status_note } : j;
+      return p ? { ...j, status: p.status, status_note: p.status_note || j.status_note, pending_reason: p.pending_reason || j.pending_reason } : j;
     });
     const msgs = await readKeptMessages();
     const list = await withReports(withPending.map(j => ticketFromJob(j, user)).map(t => withIntake(t, msgs[caseOf(t)]))
@@ -473,10 +475,12 @@ export const TicketProvider = ({ children }) => {
 
   const updateTicket = (ticketId, updates, historyEntry) => {
     if (viewAs) { Alert.alert('View only', viewOnlyMessage()); return; }
-    // An FSE's Done stays Ongoing (yellow) on the portal until the Service Manager closes it (doneAwaitingClose).
-    const portalStatus = updates.status === 'CLOSED' && userRole === 'fse' ? 'ongoing' : STATUS_TO_PORTAL[updates.status];
-    if (PORTAL_URL && portalStatus && updates.status !== getTicket(ticketId)?.status) {
-      const save = { id: ticketId, status: portalStatus, status_note: updates.pendingReason };
+    const current = getTicket(ticketId);
+    const portalStatus = portalStatusFor(updates.status, { ...current, ...updates }, userRole);
+    // A new reason is sent too: a job not started yet can already be Pending.
+    if (PORTAL_URL && portalStatus && (portalStatus !== current?.portalStatus || updates.pendingReason)) {
+      // An FSE's reason is its own words: "Others" on the web, with the reason as the note.
+      const save = { id: ticketId, status: portalStatus, status_note: updates.pendingReason, ...(portalStatus === 'pending' && { pending_reason: 'others' }) };
       sendSave(save)
         .then(async () => {
           // An older failed save for this job must not overwrite this one later.
@@ -505,11 +509,10 @@ export const TicketProvider = ({ children }) => {
       details.netsuiteReport = {
         caseNo,
         text: netsuiteReportText({ ...getTicket(ticketId), ...updates }),
-        // The case's Service Report fields (portal 2026-12-14; an older portal ignores them), and its Service Status.
+        // The case's Service Report fields (portal 2026-12-14; an older portal ignores them).
         fields: {
           diagnostic: details.diagnosticDone, action_done: details.serviceFindings,
           recommendation: details.recommendation || '',  // '' clears an earlier visit's
-          service_status: serviceStatusOf(getTicket(ticketId) || {}),
         },
       };
     }
@@ -519,7 +522,7 @@ export const TicketProvider = ({ children }) => {
       return {
         ...t,
         ...updates,
-        ...(portalStatus && { portalStatus, awaitingClose: portalStatus === 'ongoing' && updates.status === 'CLOSED' }),
+        ...(portalStatus && { portalStatus }),
         updatedAt: new Date(),
         history: historyEntry ? [...(t.history || []), historyEntry] : (t.history || []),
       };

@@ -2,7 +2,7 @@
 // EXPO_PUBLIC_PORTAL_URL empty = the app runs on its built-in demo data.
 // The web build is served by the portal itself (/fse): it calls the page's own address, so it shares the portal's
 // sign-in cookie with no CORS. (No react-native import here: the node check scripts load this file.)
-import { doneAwaitingClose } from './reports';
+import { oldDone } from './reports';
 export const IS_WEB = typeof document !== 'undefined';
 export const PORTAL_URL = IS_WEB && process.env.EXPO_PUBLIC_PORTAL_URL
   ? window.location.origin
@@ -92,11 +92,9 @@ export async function portalFetch(path, { method = 'GET', body } = {}) {
 // Scheduler job status <-> app ticket status (labels in portal mode: see ticketUtils). Scheduled is open like
 // Pending; Rescheduled is closed (the ticket moved to another day), so nothing is left to do on it.
 export const STATUS_FROM_PORTAL = {
-  pending: 'ASSIGNED_FSE', scheduled: 'ASSIGNED_FSE', noupdate: 'ASSIGNED_FSE', ongoing: 'ONSITE',
-  fail: 'SERVICE_PENDING', success: 'CLOSED', cancel: 'CANCELLED', rescheduled: 'CANCELLED',
-};
-export const STATUS_TO_PORTAL = {
-  ASSIGNED_FSE: 'pending', ONSITE: 'ongoing', SERVICE_PENDING: 'fail', CLOSED: 'success',
+  pending: 'ASSIGNED_FSE', scheduled: 'ASSIGNED_FSE', noupdate: 'ASSIGNED_FSE',
+  support: 'ONSITE', toclient: 'ONSITE', ongoing: 'ONSITE',
+  fail: 'SERVICE_PENDING', success: 'CLOSED', l1done: 'CLOSED', l2done: 'CLOSED', cancel: 'CANCELLED', rescheduled: 'CANCELLED',
 };
 
 // The web's Pending with "Why pending" and a "Next visit date" (portal #159, 2026-12-09, utils/pending-visit.ts):
@@ -113,6 +111,8 @@ export const pendingTextOf = (j) => {
   if (!waitsAsPending(j) || !j.pending_reason) return '';
   const visit = visitDateOf(j);
   const when = visit ? ` · Next visit ${new Date(`${visit}T00:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}` : '';
+  // "Others" (also an FSE's own Pending) says nothing by itself: the note is the reason.
+  if (j.pending_reason === 'others' && j.status_note) return `${j.status_note}${when}`;
   return `${PENDING_REASONS[j.pending_reason] || 'Pending'}${j.status_note ? `: ${j.status_note}` : ''}${when}`;
 };
 
@@ -152,7 +152,7 @@ export const JOB_TYPE_LABELS = JOB_TYPES;
 // A Scheduler job as an app ticket. `owner` is the signed-in FSE for their own jobs (/my-jobs);
 // null for the Support and Branch Manager lists (/team), where each job names its employee.
 export function ticketFromJob(j, owner) {
-  return doneAwaitingClose(jobAsTicket(j, owner));
+  return oldDone(jobAsTicket(j, owner));
 }
 
 function jobAsTicket(j, owner) {

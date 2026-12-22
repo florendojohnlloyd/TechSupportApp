@@ -1,7 +1,7 @@
 // Self-check: what an FSE filled in on a job comes back after a reload, what the portal has not taken yet is sent,
 // and old copies leave the phone but never recent work. Made-up data only. Run: node scripts/check-reports.mjs
 import assert from 'node:assert/strict';
-const { withReport, doneAwaitingClose, changedReport, unsentOf, afterSend, staleReportIds, netsuiteReportText, feeLabel, hasFee, serviceStatusOf } = await import('../src/utils/reports.js');
+const { withReport, oldDone, changedReport, unsentOf, afterSend, staleReportIds, netsuiteReportText, feeLabel, hasFee, portalStatusFor, newTicketStatus } = await import('../src/utils/reports.js');
 
 // The portal's job with the phone's details on top; keptAt and unsent stay out of the ticket.
 const job = { id: '7', status: 'CLOSED', history: [] };
@@ -9,12 +9,13 @@ const kept = { serviceFindings: 'Replaced roller', serviceFee: '500', history: [
 assert.deepEqual(withReport(job, kept), { id: '7', status: 'CLOSED', serviceFindings: 'Replaced roller', serviceFee: '500', history: [{ note: 'Done' }] });
 assert.equal(withReport(job, undefined), job);
 
-// The FSE's Done stays Ongoing on the portal (2026-12-19): with the Done report it reads as done, waiting for the close.
+// A Done from before 2026-12-22 stayed Ongoing on the portal: it still reads as done. After it, Ongoing Repair is open work.
 const ongoing = { id: '8', status: 'ONSITE', portalStatus: 'ongoing', history: [] };
-assert.deepEqual(withReport(ongoing, { closedBy: 'Tech', serviceFindings: 'Roller', keptAt: 1 }),
-  { ...ongoing, closedBy: 'Tech', serviceFindings: 'Roller', status: 'CLOSED', awaitingClose: true });
-assert.equal(withReport(ongoing, { arrivalAt: 'a' }).status, 'ONSITE');               // arrived, not done yet
-assert.equal(doneAwaitingClose({ ...ongoing, portalStatus: 'success', closedBy: 'Tech' }).awaitingClose, undefined); // closed by the SM: plain done
+const old = withReport(ongoing, { closedBy: 'Tech', closedAt: '2026-12-19T03:00:00.000Z', keptAt: 1 });
+assert.deepEqual([old.status, old.portalStatus], ['CLOSED', 'success']);
+assert.equal(withReport(ongoing, { closedBy: 'Tech', closedAt: '2026-12-24T03:00:00.000Z' }).status, 'ONSITE');
+assert.equal(withReport(ongoing, { arrivalAt: 'a' }).status, 'ONSITE');
+assert.equal(oldDone(undefined), undefined);
 
 // A change marks its fields unsent; only those go to the portal.
 let r = changedReport(undefined, { arrivalAt: 'a', serviceFee: '500' }, 5);
@@ -70,14 +71,22 @@ assert.equal(hasFee({}), false);
 assert.equal(hasFee({ feeType: 'warranty' }), true);
 assert.equal(hasFee({ feeType: 'fee', serviceFee: '0' }), false);
 
-// The case's Service Status on Done: Onsite is Service Done; by phone, a Remote job L2 Done, any other L1 Done.
-for (const [jobType, byPhone, onsite, none] of [
-  ['hotline', 'L1 Done', 'Service Done', 'L1 Done'], ['remote', 'L2 Done', 'Service Done', 'L2 Done'],
-  ['installation', 'L1 Done', 'Service Done', 'Service Done'], ['onsite', 'L1 Done', 'Service Done', 'Service Done'],
-  ['others', 'L1 Done', 'Service Done', 'Service Done'], [undefined, 'L1 Done', 'Service Done', 'Service Done'],
+// Each step's status (owner's list, 2026-12-22).
+const visit = { jobType: 'onsite', serviceType: 'onsite' };
+assert.equal(portalStatusFor('ONSITE', visit, 'fse'), 'toclient');                                      // Start Onsite
+assert.equal(portalStatusFor('ONSITE', { ...visit, ongoingAt: 'a' }, 'fse'), 'toclient');               // Ongoing
+assert.equal(portalStatusFor('ONSITE', { ...visit, ongoingAt: 'a', arrivalAt: 'b' }, 'fse'), 'ongoing'); // On Arrival
+assert.equal(portalStatusFor('ONSITE', { ...visit, arrivalAt: null }, 'fse'), 'toclient');               // a second visit starts over
+assert.equal(portalStatusFor('SERVICE_PENDING', visit, 'fse'), 'pending');
+assert.equal(portalStatusFor('SERVICE_PENDING', { jobType: 'hotline' }, 'support'), 'fail');            // needs a visit
+assert.equal(portalStatusFor(undefined, visit, 'fse'), undefined);                                      // a note, parts…
+for (const [jobType, byPhone, onsite, none, fresh] of [
+  ['hotline', 'l1done', 'success', 'l1done', 'support'], ['remote', 'l2done', 'success', 'l2done', 'support'],
+  ['installation', 'l1done', 'success', 'success', 'scheduled'], ['onsite', 'l1done', 'success', 'success', 'scheduled'],
 ]) {
-  assert.equal(serviceStatusOf({ jobType, serviceType: 'phone_support' }), byPhone, `${jobType} by phone`);
-  assert.equal(serviceStatusOf({ jobType, serviceType: 'onsite' }), onsite, `${jobType} onsite`);
-  assert.equal(serviceStatusOf({ jobType }), none, `${jobType} with no service type`);
+  assert.equal(portalStatusFor('CLOSED', { jobType, serviceType: 'phone_support' }, 'fse'), byPhone, `${jobType} by phone`);
+  assert.equal(portalStatusFor('CLOSED', { jobType, serviceType: 'onsite' }, 'fse'), onsite, `${jobType} onsite`);
+  assert.equal(portalStatusFor('CLOSED', { jobType }, 'support'), none, `${jobType} with no service type`);
+  assert.equal(newTicketStatus(jobType), fresh);
 }
 console.log('reports ok');

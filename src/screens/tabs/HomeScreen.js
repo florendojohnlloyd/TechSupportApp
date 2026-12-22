@@ -73,7 +73,7 @@ export default function HomeScreen({ navigation }) {
     const b = bucketOf(t);
     if (b === 'done') return { text: 'Done', bg: colors.successBg, color: colors.success };
     if (b === 'active') return { text: 'Active', bg: colors.infoBg, color: colors.info };
-    return { text: getStatusLabel(s), bg: colors.surfaceAlt, color: colors.textMuted };
+    return { text: statusLabelOf(t), bg: colors.surfaceAlt, color: colors.textMuted };
   };
 
   const hour = new Date().getHours();
