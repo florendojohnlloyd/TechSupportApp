@@ -5,7 +5,7 @@
 import React, { useState } from 'react';
 import {
   View, Text, StyleSheet, TextInput, TouchableOpacity,
-  ScrollView,
+  ScrollView, Platform,
 } from 'react-native';
 import { SuccessModal } from './Animated';
 import { Ionicons } from '@expo/vector-icons';
@@ -14,6 +14,15 @@ import { useAuth } from '../context/AuthContext';
 import { useTickets } from '../context/TicketContext';
 import BlurBottomSheet from './BlurBottomSheet';
 import { PressableScale } from './Animated';
+
+// Web lets any text into an amount field, and parseFloat('1,500') is 1. Commas or spaces may only group thousands
+// ('1,500.50', '1 500'); '1,50' may be a decimal comma, so it is refused, not read as 150. NaN if not a plain number.
+export const amountOf = (text) => {
+  const s = text.trim();
+  const n = /^(\d+|[1-9]\d{0,2}(,\d{3})+|[1-9]\d{0,2}(\s\d{3})+)(\.\d*)?$|^\.\d+$/.test(s) ? Number(s.replace(/[,\s]/g, '')) : NaN;
+  return Number.isFinite(n) ? n : NaN;
+};
+
 
 const CATEGORIES = [
   { value: 'hardware', label: '🔧 Local Hardware Purchase' },
@@ -50,7 +59,8 @@ export default function BudgetRequestSheet({ visible, ticket, onClose }) {
   const selectedCatLabel = CATEGORIES.find(c => c.value === category)?.label ?? '';
 
   const submit = () => {
-    if (!amount.trim() || isNaN(parseFloat(amount))) {
+    const value = amountOf(amount);
+    if (!(value > 0)) { // NaN fails too
       setSuccessModal({ visible: true, message: '', isWarning: true, warningMsg: 'Please enter a valid amount.' });
       return;
     }
@@ -64,7 +74,7 @@ export default function BudgetRequestSheet({ visible, ticket, onClose }) {
       requestingOfficer: user.name,
       clientName: ticket.clientName,
       purpose: purpose.trim(),
-      amount: parseFloat(amount),
+      amount: value,
       category,
       requestedBy: user.name,
       requestedAt: new Date().toISOString(),
@@ -72,7 +82,7 @@ export default function BudgetRequestSheet({ visible, ticket, onClose }) {
     };
     addBudgetRequest(ticket.id, req);
     setSubmitting(false);
-    const submittedAmount = parseFloat(amount).toFixed(2);
+    const submittedAmount = value.toFixed(2);
     setAmount(''); setPurpose(''); setCategory('hardware');
     onClose();
     setSuccessModal({
@@ -197,13 +207,16 @@ export default function BudgetRequestSheet({ visible, ticket, onClose }) {
       </ScrollView>
     </BlurBottomSheet>
 
-    <SuccessModal
-      visible={successModal.visible}
-      title={successModal.isWarning ? 'Required' : 'Budget Submitted'}
-      message={successModal.isWarning ? successModal.warningMsg : `Budget request of ${successModal.message}`}
-      onClose={() => setSuccessModal({ visible: false, message: '', isWarning: false, warningMsg: '' })}
-      variant={successModal.isWarning ? 'warning' : 'success'}
-    />
+    {/* Web stacks modals in mount order: mounted with the page, the warning opened behind the sheet and took its focus. */}
+    {(Platform.OS !== 'web' || successModal.visible) && (
+      <SuccessModal
+        visible={successModal.visible}
+        title={successModal.isWarning ? 'Required' : 'Budget Submitted'}
+        message={successModal.isWarning ? successModal.warningMsg : `Budget request of ${successModal.message}`}
+        onClose={() => setSuccessModal({ visible: false, message: '', isWarning: false, warningMsg: '' })}
+        variant={successModal.isWarning ? 'warning' : 'success'}
+      />
+    )}
     </>
   );
 }

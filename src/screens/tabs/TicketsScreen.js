@@ -1,18 +1,18 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, FlatList, TouchableOpacity, TextInput, ScrollView } from 'react-native';
+import { View, Text, StyleSheet, FlatList, TouchableOpacity, TextInput, ScrollView, ActivityIndicator } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useAuth } from '../../context/AuthContext';
 import { useTickets } from '../../context/TicketContext';
 import { useTheme } from '../../context/ThemeContext';
-import { getStatusColor, getStatusBg, getStatusLabel } from '../../utils/ticketUtils';
+import { getStatusColor, getStatusBg, getStatusLabel, statusColorOf, statusBgOf, statusLabelOf, fullDateOf } from '../../utils/ticketUtils';
 import { AnimatedCard, PressableScale } from '../../components/Animated';
 import { getRoleConfig } from './roleConfig';
 
 export default function TicketsScreen({ navigation }) {
   const { colors, spacing, radius, shadow } = useTheme();
   const { user } = useAuth();
-  const { tickets, getTicketsByFSE } = useTickets();
+  const { tickets, getTicketsByFSE, loadingJobs } = useTickets();
   const cfg = getRoleConfig(user?.role, colors);
   const styles = React.useMemo(() => makeStyles(colors, spacing, radius, shadow, cfg.accent), [colors, cfg.accent]);
 
@@ -40,16 +40,16 @@ export default function TicketsScreen({ navigation }) {
       <AnimatedCard index={index}>
         <View style={styles.card}>
           <View style={styles.cardRow}>
-            <View style={[styles.tIcon, { backgroundColor: getStatusColor(item.status) + '1A' }]}>
-              <Ionicons name="document-text" size={20} color={getStatusColor(item.status)} />
+            <View style={[styles.tIcon, { backgroundColor: statusColorOf(item) + '1A' }]}>
+              <Ionicons name="document-text" size={20} color={statusColorOf(item)} />
             </View>
             <View style={{ flex: 1 }}>
               <Text style={styles.clientName} numberOfLines={1}>{item.clientName}</Text>
-              <Text style={styles.ticketNo}>{item.ticketNo}</Text>
+              <Text style={styles.ticketNo}>{item.ticketNo}{item.nsStatus?.closed ? ' 🔒' : ''}</Text>
             </View>
-            <View style={[styles.statusPill, { backgroundColor: getStatusBg(item.status) }]}>
-              <View style={[styles.statusDot, { backgroundColor: getStatusColor(item.status) }]} />
-              <Text style={[styles.statusPillText, { color: getStatusColor(item.status) }]}>{getStatusLabel(item.status)}</Text>
+            <View style={[styles.statusPill, { backgroundColor: statusBgOf(item) }]}>
+              <View style={[styles.statusDot, { backgroundColor: statusColorOf(item) }]} />
+              <Text style={[styles.statusPillText, { color: statusColorOf(item) }]}>{statusLabelOf(item)}</Text>
             </View>
             <TouchableOpacity
               onPress={() => setExpandedId(expanded ? null : item.id)}
@@ -63,7 +63,7 @@ export default function TicketsScreen({ navigation }) {
           {expanded && (
             <View style={styles.details}>
               <Text style={styles.detailLabel}>Concern</Text>
-              <Text style={styles.concern}>{item.concern}</Text>
+              <Text style={styles.concern}>{item.clientConcern || item.concern}</Text>
               <View style={styles.metaRow}>
                 <View style={styles.metaItem}>
                   <Ionicons name="pricetag-outline" size={13} color={colors.textLight} />
@@ -72,7 +72,7 @@ export default function TicketsScreen({ navigation }) {
                 {item.scheduledDate ? (
                   <View style={styles.metaItem}>
                     <Ionicons name="calendar-outline" size={13} color={colors.textLight} />
-                    <Text style={styles.metaText}>{item.scheduledDate}</Text>
+                    <Text style={styles.metaText}>{fullDateOf(item)}</Text>
                   </View>
                 ) : null}
               </View>
@@ -141,9 +141,6 @@ export default function TicketsScreen({ navigation }) {
   return (
     <View style={styles.container}>
       <LinearGradient colors={cfg.gradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.header}>
-        <TouchableOpacity onPress={() => navigation?.openDrawer()} style={styles.menuBtn} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
-          <Ionicons name="menu" size={24} color="#fff" />
-        </TouchableOpacity>
         <Text style={styles.headerTitle}>{cfg.scope === 'mine' ? 'My Jobs' : 'Tickets'}</Text>
         <Text style={styles.headerSub}>{cfg.portal}</Text>
       </LinearGradient>
@@ -157,8 +154,8 @@ export default function TicketsScreen({ navigation }) {
         showsVerticalScrollIndicator={false}
         ListEmptyComponent={
           <View style={styles.empty}>
-            <Ionicons name="file-tray-outline" size={56} color={colors.textLight} />
-            <Text style={styles.emptyText}>No tickets found</Text>
+            {loadingJobs ? <ActivityIndicator size="large" color={colors.primary} /> : <Ionicons name="file-tray-outline" size={56} color={colors.textLight} />}
+            <Text style={styles.emptyText}>{loadingJobs ? 'Loading…' : 'No tickets found'}</Text>
           </View>
         }
       />
@@ -169,7 +166,6 @@ export default function TicketsScreen({ navigation }) {
 const makeStyles = (colors, spacing, radius, shadow, accent) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
   header: { paddingTop: 54, paddingHorizontal: spacing.xl, paddingBottom: spacing.lg, borderBottomLeftRadius: radius.xl, borderBottomRightRadius: radius.xl },
-  menuBtn: { marginBottom: spacing.md },
   headerTitle: { fontSize: 22, fontWeight: '800', color: '#fff' },
   headerSub: { fontSize: 13, color: 'rgba(255,255,255,0.75)', marginTop: 2 },
   listContent: { padding: spacing.lg, paddingBottom: 30 },

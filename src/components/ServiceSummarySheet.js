@@ -13,8 +13,11 @@ import {
   Modal, Image, ActivityIndicator, Platform, Alert, TextInput,
 } from 'react-native';
 
-// ── Vercel deployment URL ──────────────────────────────────────
+// The first demo's e-sign server, used only in the demo without a portal. With a portal the
+// portal sends the email and keeps the signature (/api/scheduler/sign-requests).
 const ESIGN_BASE_URL = 'https://esign-server.vercel.app';
+import { PORTAL_URL, portalFetch } from '../utils/portal';
+import { feeLabel, hasFee } from '../utils/reports';
 import { Ionicons } from '@expo/vector-icons';
 import { SvgXml } from 'react-native-svg';
 import * as Print from 'expo-print';
@@ -67,6 +70,10 @@ function getRawSvg(uri) {
   }
   return null;
 }
+
+/** Ticket text made safe for the report HTML: on web that HTML is written into a same-origin iframe,
+ *  so markup in a field must show as text, not run with the portal session. */
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 /** Signature display component — renders SVG natively using SvgXml or falls back to <Image> */
 function SignatureImage({ uri, style, resizeMode = 'contain' }) {
@@ -122,36 +129,44 @@ function PrintPreviewModal({ visible, ticket, sigUri, onClose }) {
     const closedAt = ticket.closedAt
       ? new Date(ticket.closedAt).toLocaleString('en-PH', { year:'numeric', month:'long', day:'numeric', hour:'2-digit', minute:'2-digit' }) : '—';
     const diagRow = ticket.diagnosticDone
-      ? `<tr><td>Diagnostic Done</td><td>${ticket.diagnosticDone}</td></tr>` : '';
-    const findingsRow = `<tr><td>Findings</td><td>${ticket.serviceFindings || 'No findings recorded.'}</td></tr>`;
+      ? `<tr><td>Diagnostic Done</td><td>${esc(ticket.diagnosticDone)}</td></tr>` : '';
+    const findingsRow = `<tr><td>Action</td><td>${esc(ticket.serviceFindings || 'No action recorded.')}</td></tr>`;
     const recRow = ticket.recommendation
-      ? `<tr><td>Recommendation</td><td>${ticket.recommendation}</td></tr>` : '';
+      ? `<tr><td>Recommendation</td><td>${esc(ticket.recommendation)}</td></tr>` : '';
 
     const partsRows = allUsed.length > 0
-      ? allUsed.map(p => `<tr><td>${p.name}</td><td style="text-align:center">${p.qty || '—'}</td></tr>`).join('')
+      ? allUsed.map(p => `<tr><td>${esc(p.name)}</td><td style="text-align:center">${esc(p.qty || '—')}</td></tr>`).join('')
       : '<tr><td colspan="2" style="text-align:center;color:#888">No parts used</td></tr>';
     const allBackupRows = (ticket.backupParts || []).map(p =>
-      `<tr><td>${p.name}</td><td style="text-align:center">—</td><td style="text-align:center">${p.usedOnSite ? '✓' : '—'}</td></tr>`
+      `<tr><td>${esc(p.name)}</td><td style="text-align:center">—</td><td style="text-align:center">${p.usedOnSite ? '✓' : '—'}</td></tr>`
     ).join('');
     const allReqRows = (ticket.partsRequests || []).flatMap(r => r.parts || []).map(p =>
-      `<tr><td>${p.name}</td><td style="text-align:center">${p.qty}</td><td style="text-align:center">${p.usedOnSite ? '✓' : '—'}</td></tr>`
+      `<tr><td>${esc(p.name)}</td><td style="text-align:center">${esc(p.qty)}</td><td style="text-align:center">${p.usedOnSite ? '✓' : '—'}</td></tr>`
     ).join('');
     const allPartsRows = (allBackupRows + allReqRows) || '<tr><td colspan="3" style="text-align:center;color:#888">No parts requested</td></tr>';
     const budgetRows = (ticket.budgetRequests || []).length > 0
-      ? ticket.budgetRequests.map(b => `<tr><td>${b.purpose}</td><td>₱${parseFloat(b.amount).toFixed(2)}</td><td>${b.status}</td></tr>`).join('')
+      ? ticket.budgetRequests.map(b => `<tr><td>${esc(b.purpose)}</td><td>₱${parseFloat(b.amount).toFixed(2)}</td><td>${esc(b.status)}</td></tr>`).join('')
       : '<tr><td colspan="3" style="text-align:center;color:#888">No budget requests</td></tr>';
-    
-    const rawSvg = getRawSvg(sigUri || sigBase64);
-    const formattedSig = formatSigUri(sigUri || sigBase64);
-    const sigHtml = rawSvg
-      ? `<div style="width:280px;height:110px;border:1px solid #ccc;border-radius:6px;background:#fff;margin-top:8px;display:flex;align-items:center;justify-content:center;overflow:hidden">${rawSvg}</div>`
-      : formattedSig
-        ? `<img src="${formattedSig}" style="width:280px;height:110px;border:1px solid #ccc;border-radius:6px;object-fit:contain;background:#fff;margin-top:8px;display:block"/>`
-        : '<p style="color:#888;font-style:italic;margin-top:8px">No signature captured</p>';
 
-    const feeDisplay = ticket.feeType === 'warranty' ? 'Warranty'
-      : ticket.feeType === 'no_fee' ? 'No Service Fee (Free)'
-      : `₱${parseFloat(ticket.serviceFee || 0).toLocaleString('en-PH', { minimumFractionDigits: 2 })}`;
+    // On web the client's SVG goes in an <img>, where it can't run script; inlined it would run in the
+    // app's origin. Phones keep it inline (expo-print's own WebView, JavaScript off, away from the session).
+    const sigBlock = (uri) => {
+      const rawSvg = Platform.OS !== 'web' && getRawSvg(uri);
+      const formattedSig = formatSigUri(uri);
+      return rawSvg
+        ? `<div style="width:280px;height:110px;border:1px solid #ccc;border-radius:6px;background:#fff;margin-top:8px;display:flex;align-items:center;justify-content:center;overflow:hidden">${rawSvg}</div>`
+        : formattedSig
+          ? `<img src="${esc(formattedSig)}" style="width:280px;height:110px;border:1px solid #ccc;border-radius:6px;object-fit:contain;background:#fff;margin-top:8px;display:block"/>`
+          : '<p style="color:#888;font-style:italic;margin-top:8px">No signature captured</p>';
+    };
+    const sigHtml = sigBlock(sigUri || sigBase64);
+    const arrivalHtml = ticket.arrivalNote || ticket.arrivalSignature
+      ? '<h2>On Arrival</h2>'
+        + (ticket.arrivalNote ? `<p style="margin:8px 0 0 0;font-size:11px;font-weight:600;color:#64748B">SR 2</p><p style="white-space:pre-wrap;margin:2px 0 0 0">${esc(ticket.arrivalNote)}</p>` : '')
+        + (ticket.arrivalSignature ? `${sigBlock(ticket.arrivalSignature)}<p class="sig-label">× Client acknowledged the technician's arrival</p>` : '')
+      : '';
+
+    const feeDisplay = feeLabel(ticket);
     const feeNote = ticket.feeType === 'warranty' ? 'Covered under warranty'
       : ticket.feeType === 'no_fee' ? 'No charge applied' : 'Total service charge';
     return `<!DOCTYPE html><html><head><meta charset="utf-8"/>
@@ -177,15 +192,15 @@ td:first-child{color:#64748b;width:38%}
 </style></head><body>
 <h1>SERVICE REPORT</h1>
 <span class="badge">COMPLETED</span>
-<p class="meta">Ticket: <strong>${ticket.ticketNo}</strong> &nbsp;|&nbsp; Closed: ${closedAt}</p>
+<p class="meta">Ticket: <strong>${esc(ticket.ticketNo)}</strong> &nbsp;|&nbsp; Closed: ${closedAt}</p>
 <h2>Client Information</h2>
 <table>
-  <tr><td>Client</td><td><strong>${ticket.clientName}</strong></td></tr>
-  ${ticket.contactPerson ? `<tr><td>Contact Person</td><td>${ticket.contactPerson}</td></tr>` : ''}
-  <tr><td>Phone</td><td>${ticket.clientContact || '—'}</td></tr>
-  <tr><td>Address</td><td>${ticket.clientAddress || '—'}</td></tr>
-  <tr><td>Equipment</td><td>${ticket.productModel || '—'} S/N: ${ticket.serialNo || '—'}</td></tr>
-  <tr><td>Concern</td><td>${ticket.concernType || '—'}</td></tr>
+  <tr><td>Client</td><td><strong>${esc(ticket.clientName)}</strong></td></tr>
+  ${ticket.contactPerson ? `<tr><td>Contact Person</td><td>${esc(ticket.contactPerson)}</td></tr>` : ''}
+  <tr><td>Phone</td><td>${esc(ticket.clientContact || '—')}</td></tr>
+  <tr><td>Address</td><td>${esc(ticket.clientAddress || '—')}</td></tr>
+  <tr><td>Equipment</td><td>${esc(ticket.productModel || '—')} S/N: ${esc(ticket.serialNo || '—')}</td></tr>
+  <tr><td>Concern</td><td>${esc(ticket.concernType || '—')}</td></tr>
 </table>
 <h2>Service Findings</h2>
 <table>
@@ -199,16 +214,17 @@ td:first-child{color:#64748b;width:38%}
 <table><tr><th>Part Name</th><th style="text-align:center">Qty</th><th style="text-align:center">Used</th></tr>${allPartsRows}</table>
 <h2>Budget Requests</h2>
 <table><tr><th>Purpose</th><th>Amount</th><th>Status</th></tr>${budgetRows}</table>
-<h2>Service Fee</h2>
-<div class="fee-box"><div class="fee-amount">${feeDisplay}</div><div class="fee-note">${feeNote}</div></div>
+${hasFee(ticket) ? `<h2>Service Fee</h2>
+<div class="fee-box"><div class="fee-amount">${esc(feeDisplay)}</div><div class="fee-note">${feeNote}</div></div>` : ''}
+${arrivalHtml}
 <h2>Client Signature</h2>
 ${sigHtml}
 <p class="sig-label">× Client acknowledged service completion</p>
 <h2>Service Personnel</h2>
 <table>
-  <tr><td>Technician</td><td>${ticket.closedBy || '—'}</td></tr>
-  <tr><td>Arrival Location</td><td>${ticket.arrivalLocation || '—'}</td></tr>
-  <tr><td>Closed Location</td><td>${ticket.closedLocation || '—'}</td></tr>
+  <tr><td>Technician</td><td>${esc(ticket.closedBy || '—')}</td></tr>
+  <tr><td>Arrival Location</td><td>${esc(ticket.arrivalLocation || '—')}</td></tr>
+  <tr><td>Closed Location</td><td>${esc(ticket.closedLocation || '—')}</td></tr>
 </table>
 <div class="doc-footer">ES PRINT Technical Support | Report generated ${new Date().toLocaleString('en-PH')}</div>
 </body></html>`;
@@ -306,7 +322,7 @@ ${sigHtml}
             <View style={pStyles.infoCard}>
               <Text style={pStyles.sectionTitle}>SERVICE FINDINGS</Text>
               {ticket.diagnosticDone ? <PRow label="Diagnostic" value={ticket.diagnosticDone} /> : null}
-              <PRow label="Findings" value={ticket.serviceFindings || '—'} multiline />
+              <PRow label="Action" value={ticket.serviceFindings || '—'} multiline />
               {ticket.recommendation
                 ? <PRow label="Recommendation" value={ticket.recommendation} multiline last />
                 : null}
@@ -326,22 +342,38 @@ ${sigHtml}
               </View>
             )}
 
-            {/* Fee */}
-            <View style={pStyles.feeCard}>
-              <View>
-                <Text style={[pStyles.feeLabel, { color: green }]}>
-                  {ticket.feeType === 'warranty' ? 'WARRANTY' : ticket.feeType === 'no_fee' ? 'NO SERVICE FEE' : 'SERVICE FEE'}
-                </Text>
-                <Text style={pStyles.feeAmt}>
-                  {ticket.feeType === 'warranty' ? 'Warranty' : ticket.feeType === 'no_fee' ? 'Free'
-                    : `₱${parseFloat(ticket.serviceFee || 0).toLocaleString('en-PH', { minimumFractionDigits: 2 })}`}
-                </Text>
+            {/* Fee: only jobs from before the arrival note replaced it */}
+            {hasFee(ticket) && (
+              <View style={pStyles.feeCard}>
+                <View>
+                  <Text style={[pStyles.feeLabel, { color: green }]}>
+                    {ticket.feeType === 'warranty' ? 'WARRANTY' : ticket.feeType === 'no_fee' ? 'NO SERVICE FEE' : 'SERVICE FEE'}
+                  </Text>
+                  <Text style={pStyles.feeAmt}>
+                    {ticket.feeType === 'warranty' ? 'Warranty' : ticket.feeType === 'no_fee' ? 'Free'
+                      : `₱${parseFloat(ticket.serviceFee || 0).toLocaleString('en-PH', { minimumFractionDigits: 2 })}`}
+                  </Text>
+                </View>
+                <Ionicons
+                  name={ticket.feeType === 'warranty' ? 'shield-checkmark' : ticket.feeType === 'no_fee' ? 'gift' : 'cash'}
+                  size={28} color={green} style={{ opacity: 0.35 }}
+                />
               </View>
-              <Ionicons
-                name={ticket.feeType === 'warranty' ? 'shield-checkmark' : ticket.feeType === 'no_fee' ? 'gift' : 'cash'}
-                size={28} color={green} style={{ opacity: 0.35 }}
-              />
-            </View>
+            )}
+
+            {(!!ticket.arrivalNote || !!ticket.arrivalSignature) && (
+              <View style={pStyles.infoCard}>
+                <Text style={pStyles.sectionTitle}>ON ARRIVAL</Text>
+                {!!ticket.arrivalNote && <Text style={pStyles.pLabel}>SR 2</Text>}
+                {!!ticket.arrivalNote && <Text style={pStyles.pValue}>{ticket.arrivalNote}</Text>}
+                {!!ticket.arrivalSignature && (
+                  <View style={[pStyles.sigWrap, { marginTop: 10 }]}>
+                    <SignatureImage uri={ticket.arrivalSignature} style={pStyles.sigImage} />
+                  </View>
+                )}
+                {!!ticket.arrivalSignature && <Text style={pStyles.sigCaption}>× Client acknowledged the technician's arrival</Text>}
+              </View>
+            )}
 
             {/* Technician */}
             <View style={pStyles.infoCard}>
@@ -372,18 +404,23 @@ ${sigHtml}
 
           {/* Footer buttons INSIDE the modal sheet — always visible */}
           <View style={pStyles.footer}>
-            <TouchableOpacity style={pStyles.emailBtn} onPress={handleEmail} disabled={emailing} activeOpacity={0.8}>
-              {emailing
-                ? <ActivityIndicator size="small" color="#10B981" />
-                : <Ionicons name="mail-outline" size={18} color="#10B981" />}
-              <Text style={pStyles.emailBtnText}>Send Email</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={pStyles.shareBtn} onPress={handleShare} disabled={sharing} activeOpacity={0.8}>
-              {sharing
-                ? <ActivityIndicator size="small" color="#3B82F6" />
-                : <Ionicons name="share-outline" size={18} color="#3B82F6" />}
-              <Text style={pStyles.shareBtnText}>Share PDF</Text>
-            </TouchableOpacity>
+            {/* On web expo-print makes no PDF file (it prints the app page), so only Print: its dialog has Save as PDF. */}
+            {Platform.OS !== 'web' && (
+              <>
+                <TouchableOpacity style={pStyles.emailBtn} onPress={handleEmail} disabled={emailing} activeOpacity={0.8}>
+                  {emailing
+                    ? <ActivityIndicator size="small" color="#10B981" />
+                    : <Ionicons name="mail-outline" size={18} color="#10B981" />}
+                  <Text style={pStyles.emailBtnText}>Send Email</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={pStyles.shareBtn} onPress={handleShare} disabled={sharing} activeOpacity={0.8}>
+                  {sharing
+                    ? <ActivityIndicator size="small" color="#3B82F6" />
+                    : <Ionicons name="share-outline" size={18} color="#3B82F6" />}
+                  <Text style={pStyles.shareBtnText}>Share PDF</Text>
+                </TouchableOpacity>
+              </>
+            )}
             <TouchableOpacity style={pStyles.printBtn} onPress={handlePrint} disabled={printing} activeOpacity={0.85}>
               {printing
                 ? <ActivityIndicator size="small" color="#fff" />
@@ -470,22 +507,37 @@ export default function ServiceSummarySheet({ visible, ticket, onClose }) {
     }
   }, [visible, ticket?.signatureUri, ticket?.esignToken]);
 
+  // The client's signature as a data URL once they signed, else null.
+  const fetchSignature = async (token) => {
+    if (PORTAL_URL) {
+      const data = await portalFetch(`/api/scheduler/sign-requests?job_id=${encodeURIComponent(ticket.id)}`);
+      return data.request?.signature || null;
+    }
+    const data = await (await fetch(`${ESIGN_BASE_URL}/api/get-signature?token=${token}`)).json();
+    return data.signed && data.signatureDataUrl ? data.signatureDataUrl : null;
+  };
+
   // ── Poll for client signature every 30 seconds ────────────────
   React.useEffect(() => {
-    if (!pendingToken || signedByClient) return;
+    // Only while the sheet is open: each opening starts a new 15-minute window (closing stops it).
+    if (!visible || !pendingToken || signedByClient) return;
+    // Each poll can renew the portal session, so an open sheet would keep the account signed in past the
+    // portal's 60-minute idle rule: stop after 15 minutes (Check Now still works) and skip hidden web tabs.
+    const stopAt = Date.now() + 15 * 60 * 1000;
 
     const poll = async () => {
+      if (Date.now() > stopAt) { clearInterval(pollRef.current); pollRef.current = null; return; }
+      if (Platform.OS === 'web' && document.hidden) return;
       try {
-        const res  = await fetch(`${ESIGN_BASE_URL}/api/get-signature?token=${pendingToken}`);
-        const data = await res.json();
-        if (data.signed && data.signatureDataUrl) {
+        const signature = await fetchSignature(pendingToken);
+        if (signature) {
           // Client has signed — save to ticket and update UI
           clearInterval(pollRef.current);
           pollRef.current = null;
-          setSigUri(data.signatureDataUrl);
+          setSigUri(signature);
           setSignedByClient(true);
           if (ticket?.id) {
-            updateTicket(ticket.id, { signatureUri: data.signatureDataUrl }, null);
+            updateTicket(ticket.id, { signatureUri: signature }, null);
           }
           Alert.alert(
             '✅ Client Signed!',
@@ -502,7 +554,7 @@ export default function ServiceSummarySheet({ visible, ticket, onClose }) {
     poll();
     pollRef.current = setInterval(poll, 30000);
     return () => { if (pollRef.current) { clearInterval(pollRef.current); pollRef.current = null; } };
-  }, [pendingToken, signedByClient]);
+  }, [visible, pendingToken, signedByClient]);
 
   if (!ticket) return null;
 
@@ -514,13 +566,12 @@ export default function ServiceSummarySheet({ visible, ticket, onClose }) {
     const token = pendingToken || ticket?.esignToken;
     if (!token) return;
     try {
-      const res  = await fetch(`${ESIGN_BASE_URL}/api/get-signature?token=${token}`);
-      const data = await res.json();
-      if (data.signed && data.signatureDataUrl) {
-        setSigUri(data.signatureDataUrl);
+      const signature = await fetchSignature(token);
+      if (signature) {
+        setSigUri(signature);
         setSignedByClient(true);
         setPendingToken(null);
-        updateTicket(ticket.id, { signatureUri: data.signatureDataUrl }, null);
+        updateTicket(ticket.id, { signatureUri: signature }, null);
         Alert.alert('✅ Client Signed!', `${ticket.clientName} has signed the service report.`, [{ text: 'Great!' }]);
       } else {
         Alert.alert('Not Yet Signed', 'The client has not signed yet. Try again later.', [{ text: 'OK' }]);
@@ -530,6 +581,11 @@ export default function ServiceSummarySheet({ visible, ticket, onClose }) {
     }
   };
   const handleSendEmail = () => {
+    // The client signs what is sent: never a report with nothing in it.
+    if (PORTAL_URL && !ticket.serviceFindings?.trim()) {
+      Alert.alert('No action recorded', `This report has no Action, so the client would sign an empty report. Send it from the phone that closed this ticket, or ${Platform.OS === 'web' ? 'press Refresh on Home' : 'pull down to refresh'} once that phone is online.`, [{ text: 'OK' }]);
+      return;
+    }
     // Pre-fill with existing email if available
     setEmailInput(ticket.clientEmail || '');
     setShowEmailModal(true);
@@ -544,25 +600,43 @@ export default function ServiceSummarySheet({ visible, ticket, onClose }) {
     setShowEmailModal(false);
     setSendingEmail(true);
     try {
-      const feeDisplay = ticket.feeType === 'warranty' ? 'Warranty'
-        : ticket.feeType === 'no_fee' ? 'No Service Fee (Free)'
-        : `₱${parseFloat(ticket.serviceFee || 0).toLocaleString('en-PH', { minimumFractionDigits: 2 })}`;
+      const feeDisplay = feeLabel(ticket);
 
-      const res = await fetch(`${ESIGN_BASE_URL}/api/send-sign-request`, {
-        method:  'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          ticketNo:    ticket.ticketNo,
-          clientName:  ticket.clientName,
-          clientEmail: email,
-          techName:    ticket.closedBy,
-          findings:    ticket.serviceFindings || 'See service report.',
-          closedAt:    ticket.closedAt,
-          feeDisplay,
-        }),
-      });
-
-      const data = await res.json();
+      // With a portal: the portal emails the client from ES Print and keeps the signature (the
+      // request id stands in for the old token, so polling resumes when the sheet is reopened).
+      const data = PORTAL_URL
+        ? await portalFetch('/api/scheduler/sign-requests', {
+            method: 'POST',
+            body: {
+              job_id: ticket.id,
+              client_email: email,
+              details: {
+                machine: ticket.productModel,
+                serial_no: ticket.serialNo,
+                diagnostic: ticket.diagnosticDone,
+                action_done: ticket.serviceFindings,
+                recommendation: ticket.recommendation,
+                parts_used: allUsed.map(p => (p.qty ? `${p.name} × ${p.qty}` : p.name)).join(', '),
+                service_fee: hasFee(ticket) ? feeDisplay : '',
+                technician: ticket.closedBy,
+                service_date: ticket.closedAt
+                  ? new Date(ticket.closedAt).toLocaleDateString('en-PH', { year: 'numeric', month: 'long', day: 'numeric' }) : '',
+              },
+            },
+          }).then(d => ({ success: true, token: d.request.id }))
+        : await (await fetch(`${ESIGN_BASE_URL}/api/send-sign-request`, {
+            method:  'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              ticketNo:    ticket.ticketNo,
+              clientName:  ticket.clientName,
+              clientEmail: email,
+              techName:    ticket.closedBy,
+              findings:    ticket.serviceFindings || 'See service report.',
+              closedAt:    ticket.closedAt,
+              feeDisplay,
+            }),
+          })).json();
 
       if (data.success) {
         setEmailSent(true);
@@ -573,14 +647,20 @@ export default function ServiceSummarySheet({ visible, ticket, onClose }) {
         }
         Alert.alert(
           '📧 Email Sent!',
-          `Signing request sent to:\n${email}\n\nThe client will receive a link to sign the service report. This screen will update automatically when they sign.`,
+          `Signing request sent to:\n${email}\n\nThe client will receive a link to sign the service report. This screen checks for their signature for 15 minutes while it is open; after that, tap Check Now.`,
           [{ text: 'OK' }]
         );
       } else {
         throw new Error(data.error || 'Failed to send email.');
       }
     } catch (err) {
-      Alert.alert('Send Failed', err.message || 'Could not send the signing email. Please check your connection.', [{ text: 'OK' }]);
+      // A portal without the e-sign (portal PR #151, not on staging yet) answers a bare 404; the e-sign's
+      // own 404 ("Job not found…") carries an error message and is shown as it is.
+      if (err.status === 404 && !err.data?.error) {
+        Alert.alert('Not available yet', "Client e-sign by email isn't on this server yet. The ticket is already closed; only the client's signature is missing.", [{ text: 'OK' }]);
+      } else {
+        Alert.alert('Send Failed', err.message || 'Could not send the signing email. Please check your connection.', [{ text: 'OK' }]);
+      }
     } finally {
       setSendingEmail(false);
     }
@@ -638,8 +718,8 @@ export default function ServiceSummarySheet({ visible, ticket, onClose }) {
                     </View>
                   </View>
                 ) : null}
-                <Text style={[styles.findingsLabel, { color: textMuted }]}>Findings</Text>
-                <Text style={[styles.findingsText, { color: textMain }]}>{ticket.serviceFindings || 'No findings recorded.'}</Text>
+                <Text style={[styles.findingsLabel, { color: textMuted }]}>Action</Text>
+                <Text style={[styles.findingsText, { color: textMain }]}>{ticket.serviceFindings || 'No action recorded.'}</Text>
                 {!!ticket.recommendation && (
                   <>
                     <Text style={[styles.findingsLabel, { color: amber, marginTop: 10 }]}>Recommendation</Text>
@@ -679,19 +759,34 @@ export default function ServiceSummarySheet({ visible, ticket, onClose }) {
                 </SectionCard>
               )}
 
-              {/* Fee */}
-              <View style={[styles.feeCard, { backgroundColor: 'rgba(16,185,129,0.12)', borderColor: 'rgba(16,185,129,0.3)' }]}>
-                <View style={{ flex: 1 }}>
-                  <Text style={[styles.feeLabel, { color: green }]}>
-                    {ticket.feeType === 'warranty' ? 'WARRANTY' : ticket.feeType === 'no_fee' ? 'NO SERVICE FEE' : 'SERVICE FEE'}
-                  </Text>
-                  <Text style={[styles.feeAmount, { color: textMain }]}>
-                    {ticket.feeType === 'warranty' ? 'Warranty' : ticket.feeType === 'no_fee' ? 'Free of charge'
-                      : `₱${parseFloat(ticket.serviceFee || 0).toLocaleString('en-PH', { minimumFractionDigits: 2 })}`}
-                  </Text>
+              {/* Fee: only jobs from before the arrival note replaced it */}
+              {hasFee(ticket) && (
+                <View style={[styles.feeCard, { backgroundColor: 'rgba(16,185,129,0.12)', borderColor: 'rgba(16,185,129,0.3)' }]}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.feeLabel, { color: green }]}>
+                      {ticket.feeType === 'warranty' ? 'WARRANTY' : ticket.feeType === 'no_fee' ? 'NO SERVICE FEE' : 'SERVICE FEE'}
+                    </Text>
+                    <Text style={[styles.feeAmount, { color: textMain }]}>
+                      {ticket.feeType === 'warranty' ? 'Warranty' : ticket.feeType === 'no_fee' ? 'Free of charge'
+                        : `₱${parseFloat(ticket.serviceFee || 0).toLocaleString('en-PH', { minimumFractionDigits: 2 })}`}
+                    </Text>
+                  </View>
+                  <Ionicons name={ticket.feeType === 'warranty' ? 'shield-checkmark' : ticket.feeType === 'no_fee' ? 'gift' : 'cash'} size={32} color={green} style={{ opacity: 0.6 }} />
                 </View>
-                <Ionicons name={ticket.feeType === 'warranty' ? 'shield-checkmark' : ticket.feeType === 'no_fee' ? 'gift' : 'cash'} size={32} color={green} style={{ opacity: 0.6 }} />
-              </View>
+              )}
+
+              {(!!ticket.arrivalNote || !!ticket.arrivalSignature) && (
+                <SectionCard title="On Arrival" icon="location-outline" iconColor={blue} cardBg={cardBg} border={border} textMain={textMain}>
+                  {!!ticket.arrivalNote && <Text style={[styles.arrivalCaption, { color: textMuted, marginTop: 0, fontWeight: '600' }]}>SR 2</Text>}
+                  {!!ticket.arrivalNote && <Text style={[styles.arrivalNote, { color: textMain }]}>{ticket.arrivalNote}</Text>}
+                  {!!ticket.arrivalSignature && (
+                    <View style={[styles.arrivalSig, { borderColor: border }]}>
+                      <SignatureImage uri={ticket.arrivalSignature} style={{ width: '100%', height: 110 }} />
+                    </View>
+                  )}
+                  {!!ticket.arrivalSignature && <Text style={[styles.arrivalCaption, { color: textMuted }]}>× Client acknowledged the technician's arrival</Text>}
+                </SectionCard>
+              )}
 
               {/* Technician */}
               <SectionCard title="Service Personnel" icon="person-outline" iconColor={blue} cardBg={cardBg} border={border} textMain={textMain}>
@@ -715,7 +810,7 @@ export default function ServiceSummarySheet({ visible, ticket, onClose }) {
                     {signedByClient
                       ? `✅ ${ticket.clientName} has signed the service report.`
                       : emailSent
-                      ? 'Waiting for client signature... Polling every 30s.'
+                      ? 'Waiting for client signature... Checking every 30s for 15 minutes, then tap Check Now.'
                       : 'Send a signing link to the client via email.'
                     }
                   </Text>
@@ -893,6 +988,9 @@ const styles = StyleSheet.create({
   budgetAmt:     { fontSize: 15, fontWeight: '800' },
   feeCard:   { flexDirection: 'row', alignItems: 'center', borderRadius: 14, padding: 16, marginBottom: 12, borderWidth: 1 },
   feeLabel:  { fontSize: 10, fontWeight: '800', letterSpacing: 0.7, marginBottom: 4 },
+  arrivalNote:    { fontSize: 14, lineHeight: 20 },
+  arrivalSig:     { borderWidth: 1, borderRadius: 10, overflow: 'hidden', backgroundColor: '#fff', marginTop: 10 },
+  arrivalCaption: { fontSize: 11, marginTop: 6 },
   feeAmount: { fontSize: 30, fontWeight: '800' },
   footer:        { flexDirection: 'row', gap: 10, paddingHorizontal: 20, paddingVertical: 14, borderTopWidth: 1 },
   doneBtn:       { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, borderRadius: 12, borderWidth: 1.5, paddingVertical: 14 },
