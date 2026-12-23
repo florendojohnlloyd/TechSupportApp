@@ -2,6 +2,11 @@
 
 Newest first. Add a line with every change to the app (and to the portal pieces the app depends on).
 
+## 2026-12-23
+
+- **App update published:** EAS Update group `0f1385ad-3d79-4ddc-80b6-45a8eb006691` (channel `main`, Android, runtime 1.1.0, app `0347acb`): one status list, set at each step. Its bundle has the staging address and the new status words.
+- **Pending passed on staging (`655f0e26`, case 8418):** the whole visit on the emulator: NetSuite followed to Going to Client, Pending Service (the active name of Pending) and Service Done.
+
 ## 2026-12-22
 
 - **One status list, set by the app at each step (owner).** Ongoing Support, No Update, L1 Done, L2 Done, Proceed to Onsite, Scheduled, Canceled Service, Going to Client, Ongoing Repair, Service Done, Pending: the same words in the app, the Scheduler and the NetSuite case's Service Status (table in APP_FLOW.md). Done is L1/L2/Service Done right away instead of staying Ongoing; an FSE's Pending is now *Pending* with its reason, not *Proceed to Onsite*; Start Onsite on a second visit starts the steps over. The Done report no longer sends `service_status`: the portal writes it from the ticket. An older kept offline save can no longer overwrite a newer one. This replaces the "stays by hand" line below. Code: `portalStatusFor` in `src/utils/reports.js`; checks in `check-reports.mjs` and `check-pending-visit.mjs`. The portal and the app update must go out together.
