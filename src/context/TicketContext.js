@@ -2,7 +2,8 @@ import React, { createContext, useState, useContext, useEffect, useRef } from 'r
 import { Alert, AppState } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAuth } from './AuthContext';
-import { PORTAL_URL, IS_WEB, portalFetch, ticketFromJob, intakeOf } from '../utils/portal';
+import { PORTAL_URL, IS_WEB, REPORT_API, portalFetch, ticketFromJob, intakeOf } from '../utils/portal';
+import { photosOf } from '../utils/pricing';
 import { reportsKeyOf, withReport, staleReportIds, trimReport, changedReport, unsentOf, afterSend, netsuiteReportText, portalStatusFor } from '../utils/reports';
 
 // Offline (an FSE on site without signal): their last jobs list and the case messages read are kept on the phone, so
@@ -201,15 +202,29 @@ export const TicketProvider = ({ children }) => {
         const todo = Object.entries(await readReports()).filter(([, r]) => r.notOn !== true).map(([id, r]) => [id, unsentOf(r), r]).filter(([, sent]) => sent);
         if (!todo.length) break;
         for (const [id, sent, r] of todo) {
-          let error = null;
+          let error = null, refused = null;
           try {
-            await portalFetch('/api/scheduler/my-jobs', { method: 'PATCH', body: { id, report: sent } });
+            const answer = await portalFetch('/api/scheduler/my-jobs', { method: 'PATCH', body: { id, report: sent } });
+            if (answer.priceRefused) refused = answer;
           } catch (e) {
             if (!isPermanent(e)) return;   // no signal or session ended: next time
             error = e;
           }
           const notOn = !!error && isOutdated(error);
-          await changeReports((all) => { if (!all[id]) return false; all[id] = notOn ? { ...all[id], notOn } : afterSend(all[id], sent, !!error); });
+          // The portal kept other prices: those go back on the ticket, unless they were changed here again while sending.
+          const keptPrices = (x) => (refused && x.pricing?.at === sent.pricing.at ? { ...x, pricing: refused.pricing, esignToken: refused.esignToken } : x);
+          await changeReports((all) => {
+            if (!all[id]) return false;
+            all[id] = notOn ? { ...all[id], notOn } : keptPrices(afterSend(all[id], sent, !!error));
+            const ns = all[id].netsuiteReport;
+            if (refused && ns && !ns.sentAt) all[id].netsuiteReport = { ...ns, text: netsuiteReportText({ ...getTicket(id), ...all[id] }) };
+          });
+          if (refused) {
+            setTickets(prev => prev.map(t => (t.id === id ? keptPrices(t) : t)));
+            Alert.alert('Prices not changed', `${r.label || 'A ticket'}: ${refused.priceRefused === 'signed'
+              ? 'the client already signed this report, so its prices stay as they were signed.'
+              : 'a newer price check was saved from another phone. Please check the prices.'}`);
+          }
           if (error && !r.notOn && userRole === 'fse') {
             Alert.alert('Report not saved to the portal', `${r.label || 'A ticket'}: ${error.message}\n\nWhat you filled in stays on this phone${notOn ? ' and is sent once you are on the ticket again' : ''}. Please tell the office.`);
           }
@@ -589,12 +604,24 @@ export const TicketProvider = ({ children }) => {
     }));
   };
 
+  // The report's pictures go straight to the portal (never kept to send later): without signal the error says so, and the
+  // picture is still in the phone's gallery. The portal answers with the ticket's pictures as they are now.
+  const changePhotos = async (ticketId, path, options, demoPhotos) => {
+    if (viewAs) throw new Error(viewOnlyMessage());
+    const photos = PORTAL_URL ? (await portalFetch(path, options)).photos : demoPhotos(photosOf(getTicket(ticketId) || {}));
+    setTickets(prev => prev.map(t => (t.id === ticketId ? { ...t, photos } : t)));
+  };
+  const addReportPhoto = (ticketId, kind, image) => changePhotos(ticketId, REPORT_API, { method: 'POST', body: { job_id: ticketId, kind, image } },
+    (now) => [...now, { id: String(Date.now()), kind, by: user.name, uri: image }]);
+  const removeReportPhoto = (ticketId, photoId) => changePhotos(ticketId, `${REPORT_API}?job_id=${encodeURIComponent(ticketId)}&photo=${encodeURIComponent(photoId)}`,
+    { method: 'DELETE' }, (now) => now.filter(p => p.id !== photoId));
+
   const getTicket = (ticketId) => tickets.find(t => t.id === ticketId);
 
   const getTicketsByFSE = (fseUid) => tickets.filter(t => t.assignedFSE === fseUid);
 
   return (
-    <TicketContext.Provider value={{ tickets, loadingJobs, addTicket, updateTicket, getTicket, getTicketsByFSE, addPartsRequest, addBudgetRequest, refreshJobs: PORTAL_URL ? loadJobs : null, portalNotice, offlineSince, team, createTicket, assignTicket, lookupCase, searchCases, closeNetsuiteCase, addCaseReport, saveJob, deleteJob, caseMessages }}>
+    <TicketContext.Provider value={{ tickets, loadingJobs, addTicket, updateTicket, getTicket, getTicketsByFSE, addPartsRequest, addBudgetRequest, addReportPhoto, removeReportPhoto, refreshJobs: PORTAL_URL ? loadJobs : null, portalNotice, offlineSince, team, createTicket, assignTicket, lookupCase, searchCases, closeNetsuiteCase, addCaseReport, saveJob, deleteJob, caseMessages }}>
       {children}
     </TicketContext.Provider>
   );

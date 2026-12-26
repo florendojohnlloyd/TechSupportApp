@@ -20,6 +20,7 @@ import BudgetRequestSheet from '../../components/BudgetRequestSheet';
 import ArrivalSheet from '../../components/ArrivalSheet';
 import ServiceFindingsModal from '../../components/ServiceFindingsModal';
 import ServiceSummarySheet from '../../components/ServiceSummarySheet';
+import Sr2Card from '../../components/Sr2Card';
 
 export default function FSETicketDetailScreen({ route, navigation }) {
   const { colors, spacing, radius, shadow, isDark } = useTheme();
@@ -529,6 +530,9 @@ export default function FSETicketDetailScreen({ route, navigation }) {
             )}
           </View>
         )}
+
+        {/* ── SR 2: final prices and pictures, from the arrival on ── */}
+        {(!!ticket.arrivalAt || isPending || isClosed) && <Sr2Card ticket={ticket} />}
 
         {/* ── Budget Requests List ── */}
         {(ticket.budgetRequests?.length > 0) && (

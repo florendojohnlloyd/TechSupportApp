@@ -2,6 +2,7 @@
 // EXPO_PUBLIC_PORTAL_URL empty = the app runs on its built-in demo data.
 // The web build is served by the portal itself (/fse): it calls the page's own address, so it shares the portal's
 // sign-in cookie with no CORS. (No react-native import here: the node check scripts load this file.)
+import { within } from './location';
 import { oldDone } from './reports';
 export const IS_WEB = typeof document !== 'undefined';
 export const PORTAL_URL = IS_WEB && process.env.EXPO_PUBLIC_PORTAL_URL
@@ -88,6 +89,14 @@ export async function portalFetch(path, { method = 'GET', body } = {}) {
   }
   return data;
 }
+
+// The report's pictures: the portal keeps the files, the report only lists them (`photos`). <Image> sends the session cookie too.
+export const REPORT_API = '/api/scheduler/service-report';
+const photoPath = (ticketId, photo) => `${REPORT_API}?job_id=${encodeURIComponent(ticketId)}&photo=${encodeURIComponent(photo.id)}`;
+export const photoUri = (ticketId, photo) => photo.uri || PORTAL_URL + photoPath(ticketId, photo); // `uri`: the demo without a portal
+/** The pictures with their JPEG inside (`image`, a data URL), for the print and the PDF; without it when one can't be loaded (in 20 seconds). */
+export const photosWithImages = (ticketId, photos) => Promise.all(photos.map(async (p) => (
+  { ...p, image: p.uri || await within(portalFetch(`${photoPath(ticketId, p)}&as=data`), 20000).then(d => d.image, () => null) })));
 
 // Scheduler job status <-> app ticket status (labels in portal mode: see ticketUtils). Scheduled is open like
 // Pending; Rescheduled is closed (the ticket moved to another day), so nothing is left to do on it.

@@ -16,8 +16,10 @@ import {
 // The first demo's e-sign server, used only in the demo without a portal. With a portal the
 // portal sends the email and keeps the signature (/api/scheduler/sign-requests).
 const ESIGN_BASE_URL = 'https://esign-server.vercel.app';
-import { PORTAL_URL, portalFetch } from '../utils/portal';
-import { feeLabel, hasFee, backupPartsOf } from '../utils/reports';
+import { PORTAL_URL, photosWithImages, portalFetch } from '../utils/portal';
+import { PHOTO_LABEL, peso, photosOf, priceLabel, priceRows, pricesOutdated, pricingOf, totalText } from '../utils/pricing';
+import Sr2Card from './Sr2Card';
+import { feeLabel, hasFee, serviceText, backupPartsOf } from '../utils/reports';
 import { Ionicons } from '@expo/vector-icons';
 import { SvgXml } from 'react-native-svg';
 import * as Print from 'expo-print';
@@ -99,6 +101,15 @@ function PrintPreviewModal({ visible, ticket, sigUri, onClose }) {
   const [sharing,   setSharing]   = useState(false);
   const [emailing,  setEmailing]  = useState(false);
   const [sigBase64, setSigBase64] = useState(null);
+  const [pics,      setPics]      = useState([]); // the report's pictures with their JPEG inside, loaded when it opens
+  const photoIds = photosOf(ticket || {}).map(p => p.id).join();
+  useEffect(() => {
+    if (!visible) return undefined;
+    let open = true;
+    setPics(null);
+    photosWithImages(ticket.id, photosOf(ticket)).then(list => { if (open) setPics(list); });
+    return () => { open = false; };
+  }, [visible, photoIds]);
 
   // Convert local file URI → base64 data URL so it renders in web/print
   useEffect(() => {
@@ -166,6 +177,18 @@ function PrintPreviewModal({ visible, ticket, sigUri, onClose }) {
         + (ticket.arrivalSignature ? `${sigBlock(ticket.arrivalSignature)}<p class="sig-label">× Client acknowledged the technician's arrival</p>` : '')
       : '';
 
+    // The final prices (SR 2) take the place of the parts used and the service fee.
+    const pricing = pricingOf(ticket);
+    const right = (v) => `<td style="text-align:right">${esc(v)}</td>`;
+    const pricesHtml = pricing ? `<h2>Parts and Service</h2>
+<table><tr><th>Description</th><th style="text-align:right">Qty</th><th style="text-align:right">Unit Price</th><th style="text-align:right">Amount</th></tr>
+${pricing.lines.map(l => `<tr><td>${esc(l.name)}</td>${right(l.qty)}${right(peso(l.price))}${right(peso(l.qty * l.price))}</tr>`).join('')}
+<tr><td>Service${pricing.service || !serviceText(ticket) ? '' : ` (${esc(serviceText(ticket))})`}</td>${right('')}${right('')}${right(peso(pricing.service))}</tr>
+${priceRows(pricing).map(([k, v], i) => `<tr><td colspan="3" style="text-align:right${i === 2 ? ';font-weight:700;color:#0f172a' : ''}">${esc(k)}</td><td style="text-align:right${i === 2 ? ';font-weight:700;font-size:15px' : ''}">${esc(v)}</td></tr>`).join('')}
+</table><p class="sig-label">${esc(priceLabel(pricing))}</p>` : '';
+    const picsHtml = pics?.length ? `<h2 style="page-break-before:always">Attachments</h2>${pics.map(p => `<div class="pic"><p class="sig-label">${esc(PHOTO_LABEL[p.kind])}${p.by ? ` · ${esc(p.by)}` : ''}</p>
+${p.image ? `<img src="${esc(p.image)}"/>` : '<p style="color:#888;font-style:italic">This picture could not be loaded.</p>'}</div>`).join('')}` : '';
+
     const feeDisplay = feeLabel(ticket);
     const feeNote = ticket.feeType === 'warranty' ? 'Covered under warranty'
       : ticket.feeType === 'no_fee' ? 'No charge applied' : 'Total service charge';
@@ -177,7 +200,7 @@ function PrintPreviewModal({ visible, ticket, sigUri, onClose }) {
 }
 body{font-family:Arial,sans-serif;font-size:13px;color:#1a1a2e;margin:0;padding:24px;background:#fff}
 h1{font-size:20px;color:#0f172a;margin:0 0 4px 0}
-h2{font-size:12px;color:#3B82F6;border-bottom:2px solid #e2e8f0;padding-bottom:4px;margin-top:22px;margin-bottom:0;text-transform:uppercase;letter-spacing:0.5px}
+h2{font-size:12px;color:#3B82F6;border-bottom:2px solid #e2e8f0;padding-bottom:4px;margin-top:22px;margin-bottom:0;text-transform:uppercase;letter-spacing:0.5px;page-break-after:avoid}
 .badge{display:inline-block;background:#dcfce7;color:#166534;border-radius:20px;padding:2px 12px;font-size:11px;font-weight:700;margin-bottom:4px}
 .meta{color:#64748b;font-size:12px;margin:2px 0 16px 0}
 table{width:100%;border-collapse:collapse;margin-top:8px}
@@ -188,6 +211,8 @@ td:first-child{color:#64748b;width:38%}
 .fee-amount{font-size:28px;font-weight:800;color:#166534}
 .fee-note{color:#166534;font-size:12px;margin-top:2px}
 .sig-label{font-size:11px;color:#94a3b8;margin-top:6px}
+.pic{page-break-inside:avoid;margin-top:10px}
+.pic img{display:block;max-width:100%;max-height:225mm;border:1px solid #e2e8f0;border-radius:6px}
 .doc-footer{margin-top:36px;border-top:1px solid #e2e8f0;padding-top:12px;color:#94a3b8;font-size:11px;text-align:center}
 </style></head><body>
 <h1>SERVICE REPORT</h1>
@@ -208,13 +233,13 @@ td:first-child{color:#64748b;width:38%}
   ${findingsRow}
   ${recRow}
 </table>
-<h2>Parts Used On-Site</h2>
-<table><tr><th>Part Name</th><th style="text-align:center">Qty</th></tr>${partsRows}</table>
+${pricesHtml || `<h2>Parts Used On-Site</h2>
+<table><tr><th>Part Name</th><th style="text-align:center">Qty</th></tr>${partsRows}</table>`}
 <h2>All Parts Requested</h2>
 <table><tr><th>Part Name</th><th style="text-align:center">Qty</th><th style="text-align:center">Used</th></tr>${allPartsRows}</table>
 <h2>Budget Requests</h2>
 <table><tr><th>Purpose</th><th>Amount</th><th>Status</th></tr>${budgetRows}</table>
-${hasFee(ticket) ? `<h2>Service Fee</h2>
+${hasFee(ticket) && !pricing ? `<h2>Service Fee</h2>
 <div class="fee-box"><div class="fee-amount">${esc(feeDisplay)}</div><div class="fee-note">${feeNote}</div></div>` : ''}
 ${arrivalHtml}
 <h2>Client Signature</h2>
@@ -226,6 +251,7 @@ ${sigHtml}
   <tr><td>Arrival Location</td><td>${esc(ticket.arrivalLocation || '—')}</td></tr>
   <tr><td>Closed Location</td><td>${esc(ticket.closedLocation || '—')}</td></tr>
 </table>
+${picsHtml}
 <div class="doc-footer">ES PRINT Technical Support | Report generated ${new Date().toLocaleString('en-PH')}</div>
 </body></html>`;
   };
@@ -246,6 +272,7 @@ ${sigHtml}
         doc.open();
         doc.write(buildHtml());
         doc.close();
+        await Promise.all([...doc.images].map(img => img.decode().catch(() => {})));
         iframe.contentWindow.focus();
         setTimeout(() => {
           iframe.contentWindow.print();
@@ -328,8 +355,16 @@ ${sigHtml}
                 : null}
             </View>
 
-            {/* Parts used */}
-            {allUsed.length > 0 && (
+            {/* The final prices (SR 2), or the parts used while they are not checked yet */}
+            {!!pricingOf(ticket) && (
+              <View style={pStyles.infoCard}>
+                <Text style={pStyles.sectionTitle}>PARTS AND SERVICE</Text>
+                {pricingOf(ticket).lines.map(l => <PRow key={l.name} label={`${l.name} × ${l.qty}`} value={peso(l.qty * l.price)} />)}
+                <PRow label="Service" value={peso(pricingOf(ticket).service)} />
+                {priceRows(pricingOf(ticket)).map(([k, v], i) => <PRow key={k} label={k} value={v} last={i === 2} />)}
+              </View>
+            )}
+            {!pricingOf(ticket) && allUsed.length > 0 && (
               <View style={pStyles.infoCard}>
                 <Text style={pStyles.sectionTitle}>PARTS USED ON-SITE</Text>
                 {allUsed.map((p, i) => (
@@ -342,8 +377,8 @@ ${sigHtml}
               </View>
             )}
 
-            {/* Fee: only jobs from before the arrival note replaced it */}
-            {hasFee(ticket) && (
+            {/* Fee: in the prices once they are checked */}
+            {hasFee(ticket) && !pricingOf(ticket) && (
               <View style={pStyles.feeCard}>
                 <View>
                   <Text style={[pStyles.feeLabel, { color: green }]}>
@@ -399,6 +434,23 @@ ${sigHtml}
               <Text style={pStyles.sigCaption}>× Client acknowledges service completion</Text>
             </View>
 
+            {(!pics || pics.length > 0) && (
+              <View style={pStyles.infoCard}>
+                <Text style={pStyles.sectionTitle}>ATTACHMENTS</Text>
+                {!pics && <ActivityIndicator size="small" color={blue} />}
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                  {(pics || []).map(p => (
+                    <View key={p.id} style={{ width: 96 }}>
+                      {p.image
+                        ? <Image source={{ uri: p.image }} style={{ width: 96, height: 96, borderRadius: 8 }} />
+                        : <Text style={pStyles.sigCaption}>Could not be loaded</Text>}
+                      <Text style={pStyles.sigCaption}>{PHOTO_LABEL[p.kind]}</Text>
+                    </View>
+                  ))}
+                </View>
+              </View>
+            )}
+
             <View style={{ height: 16 }} />
           </ScrollView>
 
@@ -407,13 +459,13 @@ ${sigHtml}
             {/* On web expo-print makes no PDF file (it prints the app page), so only Print: its dialog has Save as PDF. */}
             {Platform.OS !== 'web' && (
               <>
-                <TouchableOpacity style={pStyles.emailBtn} onPress={handleEmail} disabled={emailing} activeOpacity={0.8}>
+                <TouchableOpacity style={pStyles.emailBtn} onPress={handleEmail} disabled={emailing || !pics} activeOpacity={0.8}>
                   {emailing
                     ? <ActivityIndicator size="small" color="#10B981" />
                     : <Ionicons name="mail-outline" size={18} color="#10B981" />}
                   <Text style={pStyles.emailBtnText}>Send Email</Text>
                 </TouchableOpacity>
-                <TouchableOpacity style={pStyles.shareBtn} onPress={handleShare} disabled={sharing} activeOpacity={0.8}>
+                <TouchableOpacity style={pStyles.shareBtn} onPress={handleShare} disabled={sharing || !pics} activeOpacity={0.8}>
                   {sharing
                     ? <ActivityIndicator size="small" color="#3B82F6" />
                     : <Ionicons name="share-outline" size={18} color="#3B82F6" />}
@@ -421,7 +473,7 @@ ${sigHtml}
                 </TouchableOpacity>
               </>
             )}
-            <TouchableOpacity style={pStyles.printBtn} onPress={handlePrint} disabled={printing} activeOpacity={0.85}>
+            <TouchableOpacity style={pStyles.printBtn} onPress={handlePrint} disabled={printing || !pics} activeOpacity={0.85}>
               {printing
                 ? <ActivityIndicator size="small" color="#fff" />
                 : <Ionicons name="print-outline" size={18} color="#fff" />}
@@ -586,6 +638,10 @@ export default function ServiceSummarySheet({ visible, ticket, onClose }) {
       Alert.alert('No action recorded', `This report has no Action, so the client would sign an empty report. Send it from the phone that closed this ticket, or ${Platform.OS === 'web' ? 'press Refresh on Home' : 'pull down to refresh'} once that phone is online.`, [{ text: 'OK' }]);
       return;
     }
+    if (pricesOutdated(ticket)) {
+      Alert.alert('Check the prices again', 'The parts used changed after the price check. Tap Revise prices first, so the client signs the right total.', [{ text: 'OK' }]);
+      return;
+    }
     // Pre-fill with existing email if available
     setEmailInput(ticket.clientEmail || '');
     setShowEmailModal(true);
@@ -600,7 +656,8 @@ export default function ServiceSummarySheet({ visible, ticket, onClose }) {
     setShowEmailModal(false);
     setSendingEmail(true);
     try {
-      const feeDisplay = feeLabel(ticket);
+      const pricing = pricingOf(ticket);
+      const feeDisplay = pricing ? totalText(pricing) : feeLabel(ticket);
 
       // With a portal: the portal emails the client from ES Print and keeps the signature (the
       // request id stands in for the old token, so polling resumes when the sheet is reopened).
@@ -616,8 +673,11 @@ export default function ServiceSummarySheet({ visible, ticket, onClose }) {
                 diagnostic: ticket.diagnosticDone,
                 action_done: ticket.serviceFindings,
                 recommendation: ticket.recommendation,
-                parts_used: allUsed.map(p => (p.qty ? `${p.name} × ${p.qty}` : p.name)).join(', '),
-                service_fee: hasFee(ticket) ? feeDisplay : '',
+                parts_used: pricing
+                  ? pricing.lines.map(l => `${l.name} × ${l.qty}: ${peso(l.qty * l.price)}`).join(', ')
+                  : allUsed.map(p => (p.qty ? `${p.name} × ${p.qty}` : p.name)).join(', '),
+                service_fee: serviceText(ticket),
+                ...(pricing && { total: totalText(pricing), price_at: pricing.at }),
                 technician: ticket.closedBy,
                 service_date: ticket.closedAt
                   ? new Date(ticket.closedAt).toLocaleDateString('en-PH', { year: 'numeric', month: 'long', day: 'numeric' }) : '',
@@ -759,8 +819,10 @@ export default function ServiceSummarySheet({ visible, ticket, onClose }) {
                 </SectionCard>
               )}
 
-              {/* Fee: only jobs from before the arrival note replaced it */}
-              {hasFee(ticket) && (
+              <Sr2Card ticket={ticket.signatureUri || !signedByClient ? ticket : { ...ticket, signatureUri: sigUri }} />
+
+              {/* Fee: in the prices once they are checked */}
+              {hasFee(ticket) && !pricingOf(ticket) && (
                 <View style={[styles.feeCard, { backgroundColor: 'rgba(16,185,129,0.12)', borderColor: 'rgba(16,185,129,0.3)' }]}>
                   <View style={{ flex: 1 }}>
                     <Text style={[styles.feeLabel, { color: green }]}>

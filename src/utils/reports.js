@@ -4,6 +4,8 @@
 // has not taken yet, `refused` the ones it will not take; `notOn` = it said the person is not on the job (true), or they
 // are again ('retry'); `label` names the ticket in a message. Kept through sign-out and session end (else lost).
 
+import { peso, pricingOf, totalText } from './pricing.js';
+
 export const reportsKeyOf = (uid) => `@techsupport_reports:${uid}`;
 
 const META = ['keptAt', 'unsent', 'refused', 'notOn', 'label'];
@@ -117,6 +119,13 @@ export const feeLabel = (t) => (t.feeType === 'warranty' ? 'Warranty'
   : t.feeType === 'no_fee' ? 'No Service Fee (Free)'
   : `₱${parseFloat(t.serviceFee || 0).toLocaleString('en-PH', { minimumFractionDigits: 2 })}`);
 
+/** The service charge beside a total: the checked price once there is one ('' = checked as free), else the arrival's fee. */
+export const serviceText = (t) => {
+  const pricing = pricingOf(t);
+  if (pricing?.service) return peso(pricing.service);
+  return hasFee(pricing ? { feeType: t.feeType } : t) ? feeLabel(t) : '';
+};
+
 const when = (iso) => (iso
   ? new Date(iso).toLocaleString('en-PH', { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '');
 
@@ -129,7 +138,7 @@ export const netsuiteReportText = (t) => {
     ['', 'Service report (FSE app, Done)'],
     ['Machine', [t.productModel, t.serialNo && `Serial ${t.serialNo}`].filter(Boolean).join(' · ')],
     ['Diagnostic', t.diagnosticDone], ['Action done', t.serviceFindings], ['Recommendation', t.recommendation],
-    ['Parts used', used], ['Service fee', hasFee(t) ? feeLabel(t) : ''],
+    ['Parts used', used], ['Service fee', serviceText(t)], ['Total', pricingOf(t) ? totalText(pricingOf(t)) : ''],
     ['Arrived', when(t.arrivalAt)], ['SR 2', t.arrivalNote], ['Done', when(t.closedAt)],
   ].filter(([, v]) => v).map(([k, v]) => (k ? `${k}: ${v}` : v)).join('\n').slice(0, 3900);
 };

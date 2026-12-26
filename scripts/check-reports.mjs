@@ -1,7 +1,8 @@
 // Self-check: what an FSE filled in on a job comes back after a reload, what the portal has not taken yet is sent,
 // and old copies leave the phone but never recent work. Made-up data only. Run: node scripts/check-reports.mjs
 import assert from 'node:assert/strict';
-const { withReport, trimReport, checklistParts, backupPartsOf, oldDone, changedReport, unsentOf, afterSend, staleReportIds, netsuiteReportText, feeLabel, hasFee, portalStatusFor, newTicketStatus } = await import('../src/utils/reports.js');
+const { withReport, trimReport, checklistParts, backupPartsOf, oldDone, changedReport, unsentOf, afterSend, staleReportIds, netsuiteReportText, feeLabel, hasFee, serviceText, portalStatusFor, newTicketStatus } = await import('../src/utils/reports.js');
+const { priceTotals, usedPartsOf, pricesOutdated, pricingOf } = await import('../src/utils/pricing.js');
 
 // The portal's job with the phone's details on top; keptAt and unsent stay out of the ticket.
 const job = { id: '7', status: 'CLOSED', history: [] };
@@ -124,6 +125,32 @@ assert.ok(!/SR 2/.test(netsuiteReportText({ serviceFindings: 'x', arrivalNote: '
 assert.equal(hasFee({}), false);
 assert.equal(hasFee({ feeType: 'warranty' }), true);
 assert.equal(hasFee({ feeType: 'fee', serviceFee: '0' }), false);
+
+// The final price check (SR 2, 2026-12-26): the same numbers as the portal's tests/scheduler-service-report.test.mjs.
+const p = (vat, service, ...l) => priceTotals({ vat, service, lines: l.map(([qty, price]) => ({ name: 'x', qty, price })) });
+assert.deepEqual(p('in', 500, [1, 5100]), { net: 5000, vat: 600, total: 5600 });
+assert.deepEqual(p('ex', 500, [1, 4500]), { net: 5000, vat: 600, total: 5600 });
+assert.deepEqual(p('in', 0, [3, 33.33]), { net: 89.28, vat: 10.71, total: 99.99 });
+assert.deepEqual(p('ex', 0.1, [1, 0.2]), { net: 0.3, vat: 0.04, total: 0.34 });
+const used = {
+  backupParts: [{ name: 'Belt', qty: 1, usedOnSite: true }, { name: 'Fuse', qty: 1 }, { name: 'Gear', qty: 2, usedOnSite: true, off: true }],
+  partsRequests: [{ parts: [{ name: 'Belt', qty: 2, usedOnSite: true }] }],
+};
+assert.deepEqual(usedPartsOf(used), [{ name: 'Belt', qty: 3 }]);
+const pricing = { clientPrice: 'special', vat: 'in', lines: [{ name: 'Belt', qty: 3, price: 100 }], service: 820 };
+assert.equal(pricesOutdated({ ...used, pricing }), false);
+assert.equal(pricesOutdated({ backupParts: used.backupParts, pricing }), true);   // a part unticked after the check
+assert.equal(pricesOutdated(used), false);
+assert.match(netsuiteReportText({ serviceFindings: 'x', pricing }), /Total: ₱1,120\.00 \(12% VAT included: ₱120\.00\)/);
+// The service charge beside that total is the checked one, never the arrival's: they must add up.
+const charge = (service, t) => serviceText({ serviceFee: '500', feeType: 'fee', ...t, ...(service != null && { pricing: { ...pricing, service } }) });
+assert.deepEqual([charge(800), charge(0), charge(null), charge(0, { feeType: 'warranty' }), charge(800, { feeType: 'warranty' })],
+  ['₱800.00', '', '₱500.00', 'Warranty', '₱800.00']);
+assert.match(netsuiteReportText({ serviceFee: '500', feeType: 'fee', pricing }), /Service fee: ₱820\.00\n/);
+// A second visit: the check from before this arrival no longer counts, so the new charge shows.
+const visit2 = { serviceFee: '800', feeType: 'fee', arrivalAt: '2026-12-27T01:00:00.000Z', pricing: { ...pricing, at: '2026-12-26T01:00:00.000Z' } };
+assert.deepEqual([pricingOf(visit2), pricesOutdated(visit2), serviceText(visit2)], [null, false, '₱800.00']);
+assert.equal(pricingOf({ ...visit2, arrivalAt: '2026-12-25T01:00:00.000Z' }).service, 820);
 
 // Each step's status (owner's list, 2026-12-22).
 const visit = { jobType: 'onsite', serviceType: 'onsite' };
