@@ -7,6 +7,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Location from 'expo-location';
 import { captureLocation as captureLocationWith, within } from '../../utils/location';
+import { backupPartsOf } from '../../utils/reports';
 import { useAuth } from '../../context/AuthContext';
 import { useTickets } from '../../context/TicketContext';
 import { useTheme } from '../../context/ThemeContext';
@@ -56,7 +57,7 @@ export default function FSETicketDetailScreen({ route, navigation }) {
   const ticket = getTicket(ticketId);
   const msgs = useCaseMessages(ticket?.jtNo);
 
-  if (!ticket) return <View style={styles.center}>{loadingJobs ? <ActivityIndicator size="large" color={colors.primary} /> : <Text style={{ color: colors.text }}>Ticket not found.</Text>}</View>;
+  if (!ticket) return <View style={styles.center}>{loadingJobs ? <ActivityIndicator size="large" color={colors.primary} /> : <Text style={{ color: colors.text, textAlign: 'center', padding: 24 }}>This ticket is no longer on your list. Please call the office.</Text>}</View>;
 
   const update = (status, note, extra = {}) => {
     updateTicket(ticketId, { status, ...extra },
@@ -78,11 +79,13 @@ export default function FSETicketDetailScreen({ route, navigation }) {
         // The list can be hours old: a companion may have started, arrived or finished since, and a start would undo
         // that. Without signal, or when it takes too long, Start goes on with what is on screen.
         setStarting(true);
-        const list = await within(Promise.resolve(refreshJobs?.()), 8000).catch(() => null);
+        const wait = {}; // `over`: a list that comes later is from before this start, so it is not shown (loadJobs)
+        const list = await within(Promise.resolve(refreshJobs?.(wait)), 8000).catch(() => { wait.over = true; return null; });
         setStarting(false);
         const now = list?.find(t => t.id === ticketId);
-        if (list && now?.status !== ticket.status) {
-          setModal({ type: 'success', variant: 'info', title: 'Ticket changed', message: now ? 'Someone already updated this ticket. It now shows the current step.' : 'This ticket is no longer on your list. Please call the office.' });
+        if (list && !now) return; // no longer on the list: the screen says so
+        if (now && now.status !== ticket.status) {
+          setModal({ type: 'success', variant: 'info', title: 'Ticket changed', message: 'Someone already updated this ticket. It now shows the current step.' });
           return;
         }
         // A new visit does its own steps: an earlier visit's times would skip them (they stay in the history).
@@ -180,6 +183,7 @@ export default function FSETicketDetailScreen({ route, navigation }) {
     setPendingReason('');
   };
 
+  const backupParts = backupPartsOf(ticket);
   const isAssigned = ticket.status === 'ASSIGNED_FSE';
   const isOnsite = ticket.status === 'ONSITE';
   const isPending = ticket.status === 'SERVICE_PENDING';
@@ -418,7 +422,7 @@ export default function FSETicketDetailScreen({ route, navigation }) {
         )}
 
         {/* ── Parts Requests List — backup + requisitioned unified ── */}
-        {((ticket.partsRequests?.length > 0) || (ticket.backupParts?.length > 0)) && (
+        {((ticket.partsRequests?.length > 0) || (backupParts.length > 0)) && (
           <View style={styles.card}>
             <View style={styles.cardHeader}>
               <Ionicons name="construct-outline" size={17} color={colors.warning} />
@@ -430,8 +434,8 @@ export default function FSETicketDetailScreen({ route, navigation }) {
             </Text>
 
             {/* Backup parts — same row style as requisitioned, PENDING pill */}
-            {(ticket.backupParts?.length > 0) && ticket.backupParts.map((p, bi) => {
-              const isLastBackup = bi === ticket.backupParts.length - 1;
+            {backupParts.map((p, bi) => {
+              const isLastBackup = bi === backupParts.length - 1;
               const hasReqs = ticket.partsRequests?.length > 0;
               return (
                 <View
@@ -489,9 +493,8 @@ export default function FSETicketDetailScreen({ route, navigation }) {
                               if (r.id !== req.id) return r;
                               return {
                                 ...r,
-                                changedAt: new Date().toISOString(), // a companion's older copy does not undo the tick
                                 parts: r.parts.map(pt =>
-                                  pt.code === p.code ? { ...pt, usedOnSite: !pt.usedOnSite } : pt
+                                  pt.code === p.code ? { ...pt, usedOnSite: !pt.usedOnSite, changedAt: new Date().toISOString() } : pt
                                 ),
                               };
                             });

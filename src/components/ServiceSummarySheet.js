@@ -17,7 +17,7 @@ import {
 // portal sends the email and keeps the signature (/api/scheduler/sign-requests).
 const ESIGN_BASE_URL = 'https://esign-server.vercel.app';
 import { PORTAL_URL, portalFetch } from '../utils/portal';
-import { feeLabel, hasFee } from '../utils/reports';
+import { feeLabel, hasFee, backupPartsOf } from '../utils/reports';
 import { Ionicons } from '@expo/vector-icons';
 import { SvgXml } from 'react-native-svg';
 import * as Print from 'expo-print';
@@ -137,7 +137,7 @@ function PrintPreviewModal({ visible, ticket, sigUri, onClose }) {
     const partsRows = allUsed.length > 0
       ? allUsed.map(p => `<tr><td>${esc(p.name)}</td><td style="text-align:center">${esc(p.qty || '—')}</td></tr>`).join('')
       : '<tr><td colspan="2" style="text-align:center;color:#888">No parts used</td></tr>';
-    const allBackupRows = (ticket.backupParts || []).map(p =>
+    const allBackupRows = backupPartsOf(ticket).map(p =>
       `<tr><td>${esc(p.name)}</td><td style="text-align:center">—</td><td style="text-align:center">${p.usedOnSite ? '✓' : '—'}</td></tr>`
     ).join('');
     const allReqRows = (ticket.partsRequests || []).flatMap(r => r.parts || []).map(p =>
@@ -679,7 +679,7 @@ export default function ServiceSummarySheet({ visible, ticket, onClose }) {
   const usedBackup = (ticket.backupParts   || []).filter(p => p.usedOnSite);
   const allUsed    = [...usedBackup, ...usedParts];
 
-  const backupParts = ticket.backupParts || [];
+  const backupParts = backupPartsOf(ticket);
   const reqParts    = (ticket.partsRequests || []).flatMap(r => r.parts || []);
 
 

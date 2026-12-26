@@ -1,7 +1,7 @@
 // Self-check: what an FSE filled in on a job comes back after a reload, what the portal has not taken yet is sent,
 // and old copies leave the phone but never recent work. Made-up data only. Run: node scripts/check-reports.mjs
 import assert from 'node:assert/strict';
-const { withReport, trimReport, oldDone, changedReport, unsentOf, afterSend, staleReportIds, netsuiteReportText, feeLabel, hasFee, portalStatusFor, newTicketStatus } = await import('../src/utils/reports.js');
+const { withReport, trimReport, checklistParts, backupPartsOf, oldDone, changedReport, unsentOf, afterSend, staleReportIds, netsuiteReportText, feeLabel, hasFee, portalStatusFor, newTicketStatus } = await import('../src/utils/reports.js');
 
 // The portal's job with the phone's details on top; keptAt and unsent stay out of the ticket.
 const job = { id: '7', status: 'CLOSED', history: [] };
@@ -33,6 +33,19 @@ const backup = (phone, portal) => withReport({ id: '7', backupParts: portal, job
 assert.deepEqual(backup([], [{ code: 'R1' }, { code: 'R2' }]), ['R1', 'R2']);
 assert.deepEqual(backup([{ code: 'R1' }, { code: 'R9' }], [{ code: 'R1', usedOnSite: true, changedAt: '2026-12-26T05:00:00Z' }]), ['R1+', 'R9']);
 assert.deepEqual(backup([{ code: 'R1', changedAt: '2026-12-26T06:00:00Z' }], [{ code: 'R1', usedOnSite: true, changedAt: '2026-12-26T05:00:00Z' }]), ['R1']);
+// Two phones tick different parts of one request: both stay.
+const twoTicks = withReport({ id: '7', partsRequests: [{ id: 'r', parts: [{ code: 'P1', usedOnSite: true, changedAt: '1' }, { code: 'P2' }] }], job: { service_report: { partsRequests: [] } } },
+  { partsRequests: [{ id: 'r', parts: [{ code: 'P1' }, { code: 'P2', usedOnSite: true, changedAt: '2' }] }], unsent: ['partsRequests'] }, {}).partsRequests[0].parts;
+assert.deepEqual(twoTicks.map(p => !!p.usedOnSite), [true, true]);
+// A checklist done again: my part not picked now goes, the companion's stays, an earlier visit's tick and quantity do not come back.
+const again = (had, ...picked) => backupPartsOf({ backupParts: backupAll(checklistParts({ backupParts: had }, picked, 'Juan', '9'), had) })
+  .map(p => p.code + (p.qty || '') + (p.usedOnSite ? '+' : ''));
+const backupAll = (phone, portal) => withReport({ id: '7', backupParts: portal, job: { service_report: { backupParts: portal } } },
+  { backupParts: phone, unsent: ['backupParts'] }, {}).backupParts;
+assert.deepEqual(again([{ code: 'F', by: 'Juan' }, { code: 'C', by: 'Pedro' }], { name: 'R', qty: 1 }).sort(), ['C', 'R1']);
+assert.deepEqual(again([{ code: 'F', qty: 1, by: 'Juan', usedOnSite: true, changedAt: '5' }, { code: 'C', by: 'Pedro', usedOnSite: true, changedAt: '5' }], { name: 'F', qty: 3 }).sort(), ['C', 'F3']);
+assert.deepEqual(again([{ code: 'F', qty: 1, by: 'Juan', off: true, changedAt: '5' }], { name: 'F', qty: 2 }), ['F2']);
+assert.deepEqual(again([]), []);
 // After a load only what the portal does not have stays on the phone, so a start without signal shows the kept list's newer report.
 assert.deepEqual(Object.keys(trimReport(mine, theirs, mine)).sort(), ['arrivalNote', 'history', 'refused', 'serviceFee', 'serviceFindings', 'unsent']);
 const done = { ...allSent, history: theirs.history, keptAt: 1 };

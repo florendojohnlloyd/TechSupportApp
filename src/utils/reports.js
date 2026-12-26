@@ -18,15 +18,34 @@ const LISTS = ['history', 'partsRequests', 'budgetRequests', 'backupParts'];
 export const oldDone = (t) => (t?.portalStatus === 'ongoing' && t.closedBy && t.closedAt < '2026-12-23' ? { ...t, status: 'CLOSED', portalStatus: 'success' } : t);
 
 /** Both lists' entries, each once; the notes oldest first. Of two versions of one, the later `changedAt` (a part ticked as
- *  used) stays, else `b`'s. The app never removes one. */
+ *  used) stays, else `b`'s; the parts of a request are joined the same way. */
 const joinLists = (k, a, b) => {
   const byKey = new Map();
   for (const x of [...(a || []), ...(b || [])]) {
-    const key = x.id ?? x.code ?? JSON.stringify([x.at, x.by, x.status, x.note]);
-    if ((x.changedAt || '') >= (byKey.get(key)?.changedAt || '')) byKey.set(key, x);
+    const key = x.id ?? x.code ?? JSON.stringify([x.at, x.by, x.status, x.note, x.name]);
+    const prev = byKey.get(key);
+    const last = !prev || (x.changedAt || '') >= (prev.changedAt || '') ? x : prev;
+    byKey.set(key, prev?.parts && x.parts ? { ...last, parts: joinLists('parts', prev.parts, x.parts) } : last);
   }
   const list = [...byKey.values()];
   return k === 'history' ? list.sort((x, y) => (x.at || '').localeCompare(y.at || '')) : list;
+};
+
+/** The back-up parts to show: without those taken off again (`off`, see checklistParts). */
+export const backupPartsOf = (t) => (t.backupParts || []).filter(p => !p.off);
+
+/**
+ * The back-up parts a checklist saves. They are joined with everyone else's, so leaving one out does not remove it: one
+ * this person (`by`) picked before and not now is marked `off`. The checklist comes before the visit, so a tick already
+ * there is an earlier visit's, and is taken off. A companion's parts stay.
+ */
+export const checklistParts = (t, picked, by, now = new Date().toISOString()) => {
+  const had = t.backupParts || [];
+  return [
+    ...picked.map(p => ({ code: p.name, name: p.name, qty: p.qty, by, ...(had.some(h => h.code === p.name) && { changedAt: now }) })),
+    ...had.filter(h => !picked.some(p => p.name === h.code))
+      .map(h => (h.by === by || h.usedOnSite ? { ...h, usedOnSite: false, off: h.off || h.by === by, changedAt: now } : h)),
+  ];
 };
 
 /**

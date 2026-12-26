@@ -11,6 +11,7 @@ import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
 import { useTickets } from '../context/TicketContext';
 import { getStatusLabel, statusLabelOf, NOTE_LABEL, fullDateOf } from '../utils/ticketUtils';
+import { checklistParts } from '../utils/reports';
 import BlurBottomSheet from './BlurBottomSheet';
 import { PressableScale } from './Animated';
 import CaseMessageList, { useCaseMessages } from './CaseMessages';
@@ -244,7 +245,7 @@ export default function JobDetailSheet({ visible, ticket, onClose, onOpenFull })
           accounting: accountingOk, budget, backupPart,
           backupParts: selectedParts.map(p => ({ code: p.name, name: p.name, qty: p.qty })),
         },
-        backupParts: selectedParts.map(p => ({ code: p.name, name: p.name, qty: p.qty })),
+        backupParts: checklistParts(ticket, selectedParts, user.name),
       },
       {
         status: ticket.status,

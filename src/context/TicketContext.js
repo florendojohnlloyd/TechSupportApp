@@ -330,7 +330,8 @@ export const TicketProvider = ({ children }) => {
   };
 
   // shortcut: no push when a manager assigns a job; people pull down to refresh until push notifications are added
-  const loadJobs = async () => {
+  /** `wait.over` set meanwhile: the caller went on without this list, which is then older than what is on screen. */
+  const loadJobs = async (wait) => {
     try {
       await flushPending();
       const before = await readReports(); // these may reach the portal after it has answered the list below
@@ -354,6 +355,7 @@ export const TicketProvider = ({ children }) => {
         list = jobs.map(j => ticketFromJob(j, asFse ? user : null));
         setPortalNotice(userRole === 'support' && !viewAs && !data.me?.staffId ? NOT_ON_STAFF : '');
       }
+      if (wait?.over) return;
       setOfflineSince(null);
       list = await withReports(list, before);
       setTickets(list);
