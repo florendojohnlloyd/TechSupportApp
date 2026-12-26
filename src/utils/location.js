@@ -4,7 +4,7 @@
 export const WAITS = { gps: 15000, address: 5000 };
 const LAST_KNOWN_MAX_AGE_MS = 10 * 60 * 1000;
 
-const within = (promise, ms) => {
+export const within = (promise, ms) => {
   let timer;
   const late = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('timeout')), ms); });
   return Promise.race([promise, late]).finally(() => clearTimeout(timer));

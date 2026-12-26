@@ -6,7 +6,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Location from 'expo-location';
-import { captureLocation as captureLocationWith } from '../../utils/location';
+import { captureLocation as captureLocationWith, within } from '../../utils/location';
 import { useAuth } from '../../context/AuthContext';
 import { useTickets } from '../../context/TicketContext';
 import { useTheme } from '../../context/ThemeContext';
@@ -27,11 +27,12 @@ export default function FSETicketDetailScreen({ route, navigation }) {
 
   const { ticketId } = route.params;
   const { user } = useAuth();
-  const { getTicket, updateTicket, addPartsRequest, addBudgetRequest, loadingJobs } = useTickets();
+  const { getTicket, updateTicket, addPartsRequest, addBudgetRequest, loadingJobs, refreshJobs } = useTickets();
 
   // Service state
   const [pendingReason, setPendingReason] = useState('');
   const [locating, setLocating] = useState(false);
+  const [starting, setStarting] = useState(false);
 
   // Unified modal state
   const [modal, setModal] = useState(null);
@@ -72,12 +73,21 @@ export default function FSETicketDetailScreen({ route, navigation }) {
       title: 'Start Onsite',
       message: 'Begin onsite service for this ticket?',
       confirmLabel: 'Start',
-      onConfirm: () => {
+      onConfirm: async () => {
         closeModal();
-        // A new visit does its own steps: an earlier visit's times would skip them (they stay in the history). Only the
-        // times shown here: a first start from an old list must not clear a companion's arrival.
+        // The list can be hours old: a companion may have started, arrived or finished since, and a start would undo
+        // that. Without signal, or when it takes too long, Start goes on with what is on screen.
+        setStarting(true);
+        const list = await within(Promise.resolve(refreshJobs?.()), 8000).catch(() => null);
+        setStarting(false);
+        const now = list?.find(t => t.id === ticketId);
+        if (list && now?.status !== ticket.status) {
+          setModal({ type: 'success', variant: 'info', title: 'Ticket changed', message: now ? 'Someone already updated this ticket. It now shows the current step.' : 'This ticket is no longer on your list. Please call the office.' });
+          return;
+        }
+        // A new visit does its own steps: an earlier visit's times would skip them (they stay in the history).
         update('ONSITE', `${user.name} started onsite service`, Object.fromEntries(
-          ['ongoingAt', 'ongoingLocation', 'arrivalAt', 'arrivalLocation', 'closedBy', 'closedAt', 'closedLocation'].filter(k => ticket[k]).map(k => [k, null]),
+          ['ongoingAt', 'ongoingLocation', 'arrivalAt', 'arrivalLocation', 'closedBy', 'closedAt', 'closedLocation'].filter(k => (now || ticket)[k]).map(k => [k, null]),
         ));
       },
     });
@@ -282,10 +292,11 @@ export default function FSETicketDetailScreen({ route, navigation }) {
               ticket.checklistDone ? (
                 <ActionBtn
                   styles={styles} colors={colors}
-                  icon="car"
-                  label="Start Onsite Service"
+                  icon={starting ? 'hourglass' : 'car'}
+                  label={starting ? 'Starting...' : 'Start Onsite Service'}
                   color={colors.info}
                   onPress={handleStartOnsite}
+                  disabled={starting}
                 />
               ) : (
                 <View style={styles.lockedBtn}>
@@ -436,7 +447,7 @@ export default function FSETicketDetailScreen({ route, navigation }) {
                       activeOpacity={0.7}
                       onPress={() => {
                         const updated = ticket.backupParts.map(bp =>
-                          bp.code === p.code ? { ...bp, usedOnSite: !bp.usedOnSite } : bp
+                          bp.code === p.code ? { ...bp, usedOnSite: !bp.usedOnSite, changedAt: new Date().toISOString() } : bp
                         );
                         updateTicket(ticketId, { backupParts: updated }, null);
                       }}
@@ -478,6 +489,7 @@ export default function FSETicketDetailScreen({ route, navigation }) {
                               if (r.id !== req.id) return r;
                               return {
                                 ...r,
+                                changedAt: new Date().toISOString(), // a companion's older copy does not undo the tick
                                 parts: r.parts.map(pt =>
                                   pt.code === p.code ? { ...pt, usedOnSite: !pt.usedOnSite } : pt
                                 ),

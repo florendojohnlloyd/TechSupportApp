@@ -361,6 +361,7 @@ export const TicketProvider = ({ children }) => {
       // An FSE's list (theirs, or viewed as them): the case messages give the cards the client's contact and concern.
       // shortcut: Support and Branch Manager lists (every team ticket) get them only when a ticket is opened
       if (userRole === 'fse') keepCaseMessages(list).catch(() => {});
+      return list; // nothing when it could not be loaded
     } catch (e) {
       if (e.data?.noAccess) { setTickets([]); setPortalNotice(e.message); return; }
       if (e.offline && userRole === 'fse' && !viewAs && await showKeptList().catch(() => false)) return;

@@ -114,7 +114,8 @@ export default function BMTicketDetailScreen({ route, navigation }) {
         await assignTicket(ticket.id, selectedFSE, date, moveFrom);
       }
       setShowFSEModal(false);
-      setModal({ type: 'success', variant: 'success', title: 'Saved', message: `${selectedFSEName} · ${formatDate(scheduledDate)}. The portal Scheduler shows it now.` });
+      // Move: the portal can have kept the office's newer employee or date, so the form's are not named.
+      setModal({ type: 'success', variant: 'success', title: 'Saved', message: `${portalAction === 'onsite' ? `${selectedFSEName} · ${formatDate(scheduledDate)}` : 'Moved'}. The portal Scheduler shows it now.` });
     } catch (e) {
       setModal({ type: 'success', variant: 'warning', title: 'Not saved', message: e.message });
     } finally {

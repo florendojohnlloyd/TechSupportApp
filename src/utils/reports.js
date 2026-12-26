@@ -8,7 +8,7 @@ export const reportsKeyOf = (uid) => `@techsupport_reports:${uid}`;
 
 const META = ['keptAt', 'unsent', 'refused', 'notOn', 'label'];
 // What everyone on the ticket adds to: joined, not replaced (as the portal's joinReports).
-const LISTS = ['history', 'partsRequests', 'budgetRequests'];
+const LISTS = ['history', 'partsRequests', 'budgetRequests', 'backupParts'];
 
 /**
  * Until 2026-12-22 an FSE's Done stayed Ongoing on the portal until the case was closed. Those jobs (Ongoing with the
@@ -17,9 +17,15 @@ const LISTS = ['history', 'partsRequests', 'budgetRequests'];
  */
 export const oldDone = (t) => (t?.portalStatus === 'ongoing' && t.closedBy && t.closedAt < '2026-12-23' ? { ...t, status: 'CLOSED', portalStatus: 'success' } : t);
 
-/** Both lists' entries, each once, `b`'s version of a request on top; the notes oldest first. The app never removes one. */
+/** Both lists' entries, each once; the notes oldest first. Of two versions of one, the later `changedAt` (a part ticked as
+ *  used) stays, else `b`'s. The app never removes one. */
 const joinLists = (k, a, b) => {
-  const list = [...new Map([...(a || []), ...(b || [])].map(x => [x.id ?? JSON.stringify([x.at, x.by, x.status, x.note]), x])).values()];
+  const byKey = new Map();
+  for (const x of [...(a || []), ...(b || [])]) {
+    const key = x.id ?? x.code ?? JSON.stringify([x.at, x.by, x.status, x.note]);
+    if ((x.changedAt || '') >= (byKey.get(key)?.changedAt || '')) byKey.set(key, x);
+  }
+  const list = [...byKey.values()];
   return k === 'history' ? list.sort((x, y) => (x.at || '').localeCompare(y.at || '')) : list;
 };
 

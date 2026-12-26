@@ -27,6 +27,12 @@ const reqs = (r, ...ids) => withReport({ id: '7', partsRequests: [{ id: 'pb', v:
   { partsRequests: ids.map(id => ({ id, v: 'phone' })), ...r }, { partsRequests: ids.map(id => ({ id, v: 'phone' })), unsent: [] }).partsRequests.map(x => x.id + ':' + x.v);
 assert.deepEqual(reqs({ unsent: [] }, 'pb', 'pa'), ['pb:portal', 'pa:phone']);
 assert.deepEqual(reqs({ unsent: ['partsRequests'] }, 'pb', 'pa'), ['pb:phone', 'pa:phone']);
+// Back-up parts are joined by code; of two versions the later tick stays, also over an older copy that is not sent yet.
+const backup = (phone, portal) => withReport({ id: '7', backupParts: portal, job: { service_report: { backupParts: portal } } },
+  { backupParts: phone, unsent: ['backupParts'] }, {}).backupParts.map(p => p.code + (p.usedOnSite ? '+' : ''));
+assert.deepEqual(backup([], [{ code: 'R1' }, { code: 'R2' }]), ['R1', 'R2']);
+assert.deepEqual(backup([{ code: 'R1' }, { code: 'R9' }], [{ code: 'R1', usedOnSite: true, changedAt: '2026-12-26T05:00:00Z' }]), ['R1+', 'R9']);
+assert.deepEqual(backup([{ code: 'R1', changedAt: '2026-12-26T06:00:00Z' }], [{ code: 'R1', usedOnSite: true, changedAt: '2026-12-26T05:00:00Z' }]), ['R1']);
 // After a load only what the portal does not have stays on the phone, so a start without signal shows the kept list's newer report.
 assert.deepEqual(Object.keys(trimReport(mine, theirs, mine)).sort(), ['arrivalNote', 'history', 'refused', 'serviceFee', 'serviceFindings', 'unsent']);
 const done = { ...allSent, history: theirs.history, keptAt: 1 };
