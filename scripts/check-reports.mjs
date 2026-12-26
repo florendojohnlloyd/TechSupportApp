@@ -1,13 +1,45 @@
 // Self-check: what an FSE filled in on a job comes back after a reload, what the portal has not taken yet is sent,
 // and old copies leave the phone but never recent work. Made-up data only. Run: node scripts/check-reports.mjs
 import assert from 'node:assert/strict';
-const { withReport, oldDone, changedReport, unsentOf, afterSend, staleReportIds, netsuiteReportText, feeLabel, hasFee, portalStatusFor, newTicketStatus } = await import('../src/utils/reports.js');
+const { withReport, trimReport, oldDone, changedReport, unsentOf, afterSend, staleReportIds, netsuiteReportText, feeLabel, hasFee, portalStatusFor, newTicketStatus } = await import('../src/utils/reports.js');
 
 // The portal's job with the phone's details on top; keptAt and unsent stay out of the ticket.
 const job = { id: '7', status: 'CLOSED', history: [] };
 const kept = { serviceFindings: 'Replaced roller', serviceFee: '500', history: [{ note: 'Done' }], keptAt: 1, unsent: ['serviceFee'] };
 assert.deepEqual(withReport(job, kept), { id: '7', status: 'CLOSED', serviceFindings: 'Replaced roller', serviceFee: '500', history: [{ note: 'Done' }] });
 assert.equal(withReport(job, undefined), job);
+
+// The portal's own report wins (a companion changed it since), except what it cannot have: unsent, refused, missing there,
+// or changed / sent since the list was asked for. The notes of both are joined, each once, oldest first.
+const note = (at, by) => ({ at, by, status: 'ONSITE', note: 'x' });
+const theirs = { diagnosticDone: 'theirs', serviceFindings: 'theirs', serviceFee: '1', history: [note('1', 'A'), note('3', 'B')] };
+const loaded = { id: '7', ...theirs, job: { service_report: theirs } };
+const mine = { diagnosticDone: 'mine', serviceFindings: 'mine', serviceFee: '2', arrivalNote: 'mine', history: [note('1', 'A'), note('2', 'A')], unsent: ['serviceFindings'], refused: ['serviceFee'] };
+const seen = withReport(loaded, mine, mine);
+assert.deepEqual([seen.diagnosticDone, seen.serviceFindings, seen.serviceFee, seen.arrivalNote], ['theirs', 'mine', '2', 'mine']);
+assert.deepEqual(seen.history.map(h => h.at + h.by), ['1A', '2A', '3B']);
+const allSent = { ...mine, unsent: [], refused: [] };
+assert.equal(withReport(loaded, allSent, mine).serviceFindings, 'mine');                                 // sent while the list was loading
+assert.equal(withReport(loaded, allSent, { ...allSent, diagnosticDone: 'older' }).diagnosticDone, 'mine'); // changed and sent meanwhile
+assert.equal(withReport(loaded, allSent).diagnosticDone, 'mine');                                        // the list kept on the phone
+// Requests are joined by id: the companion's stay, one not sent yet shows as it is here, a sent one as the portal has it.
+const reqs = (r, ...ids) => withReport({ id: '7', partsRequests: [{ id: 'pb', v: 'portal' }], job: { service_report: { partsRequests: [{ id: 'pb', v: 'portal' }] } } },
+  { partsRequests: ids.map(id => ({ id, v: 'phone' })), ...r }, { partsRequests: ids.map(id => ({ id, v: 'phone' })), unsent: [] }).partsRequests.map(x => x.id + ':' + x.v);
+assert.deepEqual(reqs({ unsent: [] }, 'pb', 'pa'), ['pb:portal', 'pa:phone']);
+assert.deepEqual(reqs({ unsent: ['partsRequests'] }, 'pb', 'pa'), ['pb:phone', 'pa:phone']);
+// After a load only what the portal does not have stays on the phone, so a start without signal shows the kept list's newer report.
+assert.deepEqual(Object.keys(trimReport(mine, theirs, mine)).sort(), ['arrivalNote', 'history', 'refused', 'serviceFee', 'serviceFindings', 'unsent']);
+const done = { ...allSent, history: theirs.history, keptAt: 1 };
+delete done.arrivalNote;
+assert.equal(trimReport(done, theirs, done), null);
+assert.equal(trimReport(done, null, done), done);                       // the portal sent no report: everything stays
+assert.ok(trimReport(done, theirs, undefined).diagnosticDone);          // written while the list was loading: stays
+// Not on the job: stays unsent (the caller sets notOn); a save that is taken clears it.
+assert.equal('notOn' in afterSend({ serviceFee: '5', unsent: ['serviceFee'], notOn: 'retry' }, { serviceFee: '5' }), false);
+// Refused for good: not sent again, but still the person's to see until a newer value is taken.
+const no = afterSend(changedReport(undefined, { serviceFee: '5' }, 1), { serviceFee: '5' }, true);
+assert.deepEqual([no.refused, unsentOf(no)], [['serviceFee'], null]);
+assert.deepEqual(afterSend(changedReport(no, { serviceFee: '6' }, 2), { serviceFee: '6' }).refused, []);
 
 // A Done from before 2026-12-22 stayed Ongoing on the portal: it still reads as done. After it, Ongoing Repair is open work.
 const ongoing = { id: '8', status: 'ONSITE', portalStatus: 'ongoing', history: [] };

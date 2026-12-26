@@ -7,7 +7,7 @@ process.env.EXPO_PUBLIC_PORTAL_URL = 'https://portal.test';
 // The app imports './portal' without ".js", as Metro allows; Node needs the extension.
 registerHooks({ resolve: (spec, ctx, next) => next(/^\.{1,2}\/(?:[^/]*\/)*[^./]+$/.test(spec) ? `${spec}.js` : spec, ctx) });
 const { ticketFromJob, visitDateOf } = await import('../src/utils/portal.js');
-const { daysOf, dayLoad, isoDay, statusLabelOf, PORTAL_STATUSES } = await import('../src/utils/ticketUtils.js');
+const { daysOf, dayLoad, isoDay, jobFields, statusLabelOf, PORTAL_STATUSES } = await import('../src/utils/ticketUtils.js');
 
 const day = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return isoDay(d); };
 const job = (o) => ({ id: 'j1', date: day(-5), status: 'pending', type: 'onsite', staff_id: 's1', ...o });
@@ -48,4 +48,16 @@ assert.equal(statusLabelOf({ ...doneJob, nsStatus: { closed: false } }), 'L2 Don
 assert.equal(statusLabelOf({ ...doneJob, nsStatus: { closed: true } }), 'L2 Done');
 // The visit day is work that day in the employee picker.
 assert.equal(dayLoad([job({ pending_reason: 'parts', next_visit_date: day(3) })], 's1', day(3)).free, false);
+// A Branch Manager's edit: a note the form never showed stays, one it showed goes with its status; Pending keeps its reason and visit.
+const form = (o) => ({ date: day(1), end_date: '', jt_no: ' 100 ', branch_id: '', customer: 'Client', location: '', machine: '', serial_no: '', jt_url: '', type: 'onsite', type_other: '', status: 'scheduled', status_note: 'typed', ...o });
+const staff = [{ id: 's1', name: 'A', home_branch_id: 'b1' }];
+const saved = { type: 'onsite', status: 'scheduled', status_note: 'From the call: printhead' };
+assert.equal(jobFields(form(), ['s1'], staff, saved).status_note, 'From the call: printhead');
+assert.equal(jobFields(form({ status: 'success' }), ['s1'], staff, saved).status_note, 'From the call: printhead');
+assert.equal(jobFields(form({ status: 'success' }), ['s1'], staff, { ...saved, status: 'fail' }).status_note, '');
+assert.equal(jobFields(form({ status: 'cancel' }), ['s1'], staff, saved).status_note, 'typed');
+assert.equal(jobFields(form(), ['s1'], staff).status_note, '');
+assert.equal(jobFields(form({ status: 'support' }), ['s1'], staff).status_note, 'typed');
+const pend = jobFields(form({ status: 'pending' }), ['s1', 's2'], staff, { ...saved, status: 'pending', status_note: 'Fuser', pending_reason: 'parts', next_visit_date: day(3) });
+assert.deepEqual([pend.status_note, pend.pending_reason, pend.next_visit_date, pend.branch_id, pend.extra_staff_ids, pend.jt_no], ['Fuser', 'parts', day(3), 'b1', ['s2'], '100']);
 console.log('pending-visit checks pass');

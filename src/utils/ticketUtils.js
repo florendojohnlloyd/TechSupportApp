@@ -17,6 +17,39 @@ export const TICKET_STATUSES = {
 // The label of a job's status note, by its Scheduler status, in the list's words.
 export const NOTE_LABEL = { fail: 'Proceed to Onsite note', cancel: 'Reason for cancellation' };
 
+/**
+ * The fields a Branch Manager's save sends (as the web form's jobOf): `f` the form, `staffIds` in the order picked (the
+ * first is the main employee), `saved` the ticket as it was opened, for an edit.
+ */
+export const jobFields = (f, staffIds, staff, saved) => {
+  const away = (type) => type === 'leave' || type === 'absent';
+  const absence = away(f.type);
+  // The form shows only the notes of NOTE_LABEL. One it never showed (e.g. "From the call: …" on a Scheduled ticket) stays.
+  const unseen = !!saved && absence === away(saved.type) && (f.status === saved.status || !NOTE_LABEL[saved.status]);
+  const typed = !absence && (NOTE_LABEL[f.status] || (!unseen && ['pending', 'support', 'toclient', 'ongoing'].includes(f.status)));
+  return {
+    date: f.date,
+    end_date: f.type === 'installation' && f.end_date > f.date ? f.end_date : null,
+    jt_no: absence ? '' : f.jt_no.trim(),
+    staff_id: staffIds[0],
+    extra_staff_ids: absence ? [] : staffIds.slice(1),
+    branch_id: f.branch_id || staff.find(s => s.id === staffIds[0])?.home_branch_id || null,
+    customer: absence ? '' : f.customer.trim(),
+    type: f.type,
+    type_other: f.type === 'others' ? f.type_other.trim() : '',
+    status: absence ? 'pending' : f.status,
+    status_note: typed ? f.status_note.trim() : unseen ? saved.status_note || '' : '',
+    // Pending keeps its Why pending and Next visit date (web #159): the app has no fields for them.
+    ...(saved && !absence && f.status === 'pending' ? { pending_reason: saved.pending_reason || null, next_visit_date: saved.next_visit_date || null } : {}),
+    ...(absence ? {} : { location: f.location.trim(), machine: f.machine.trim(), serial_no: f.serial_no.trim(), jt_url: f.jt_url }),
+  };
+};
+
+/** The Scheduler job as it was opened, for an edit (`was`): its own values, without the report and the client's signature. */
+export const wasOf = (job) => Object.fromEntries(['date', 'end_date', 'jt_no', 'staff_id', 'extra_staff_ids', 'branch_id', 'customer',
+  'location', 'machine', 'serial_no', 'type', 'type_other', 'status', 'status_note', 'jt_url', 'pending_reason', 'next_visit_date']
+  .filter(k => k in job).map(k => [k, job[k]]));
+
 export const getStatusLabel = (status) => {
   const labels = {
     OPEN: 'Open',

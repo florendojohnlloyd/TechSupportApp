@@ -35,6 +35,7 @@ export default function BMTicketDetailScreen({ route, navigation }) {
   const { user } = useAuth();
   const { getTicket, updateTicket, team, assignTicket, createTicket, loadingJobs } = useTickets();
   const [portalAction, setPortalAction] = useState(null); // 'move' | 'onsite'
+  const [moveFrom, setMoveFrom] = useState(null); // the ticket as it was when Move was opened
   const [saving, setSaving] = useState(false);
 
   const [selectedFSE, setSelectedFSE] = useState('');
@@ -110,7 +111,7 @@ export default function BMTicketDetailScreen({ route, navigation }) {
           status_note: ticket.pendingReason ? `From the call: ${ticket.pendingReason}` : '',
         });
       } else {
-        await assignTicket(ticket.id, selectedFSE, date);
+        await assignTicket(ticket.id, selectedFSE, date, moveFrom);
       }
       setShowFSEModal(false);
       setModal({ type: 'success', variant: 'success', title: 'Saved', message: `${selectedFSEName} · ${formatDate(scheduledDate)}. The portal Scheduler shows it now.` });
@@ -123,6 +124,7 @@ export default function BMTicketDetailScreen({ route, navigation }) {
 
   const openPortalAction = (action) => {
     setPortalAction(action);
+    setMoveFrom({ staff_id: ticket.job?.staff_id, date: ticket.job?.date, status: ticket.job?.status });
     setSelectedFSE(action === 'move' ? ticket.staffId : '');
     setSelectedFSEName(action === 'move' ? ticket.assignedFSEName : '');
     if (action === 'move' && /^\d{4}-\d{2}-\d{2}$/.test(ticket.scheduledDate || '')) setScheduledDate(new Date(`${ticket.scheduledDate}T00:00:00`));

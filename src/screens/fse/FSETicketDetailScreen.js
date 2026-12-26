@@ -74,10 +74,11 @@ export default function FSETicketDetailScreen({ route, navigation }) {
       confirmLabel: 'Start',
       onConfirm: () => {
         closeModal();
-        // A new visit does its own steps: an earlier visit's times would skip them (they stay in the history).
-        update('ONSITE', `${user.name} started onsite service`, {
-          ongoingAt: null, ongoingLocation: null, arrivalAt: null, arrivalLocation: null, closedBy: null, closedAt: null, closedLocation: null,
-        });
+        // A new visit does its own steps: an earlier visit's times would skip them (they stay in the history). Only the
+        // times shown here: a first start from an old list must not clear a companion's arrival.
+        update('ONSITE', `${user.name} started onsite service`, Object.fromEntries(
+          ['ongoingAt', 'ongoingLocation', 'arrivalAt', 'arrivalLocation', 'closedBy', 'closedAt', 'closedLocation'].filter(k => ticket[k]).map(k => [k, null]),
+        ));
       },
     });
   };

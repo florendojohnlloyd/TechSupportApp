@@ -1,11 +1,14 @@
 // What is filled in on a job (findings, arrival note and signature, parts, the ticket's notes). The portal keeps it per job
 // (/api/scheduler/my-jobs, `service_report`); the app also keeps a copy on the phone per person, put back on the job
 // after every load, so nothing is lost offline or before the portal has it. `unsent` lists the fields the portal
-// has not taken yet. Kept through sign-out and session end (else lost).
+// has not taken yet, `refused` the ones it will not take; `notOn` = it said the person is not on the job (true), or they
+// are again ('retry'); `label` names the ticket in a message. Kept through sign-out and session end (else lost).
 
 export const reportsKeyOf = (uid) => `@techsupport_reports:${uid}`;
 
-const META = ['keptAt', 'unsent'];
+const META = ['keptAt', 'unsent', 'refused', 'notOn', 'label'];
+// What everyone on the ticket adds to: joined, not replaced (as the portal's joinReports).
+const LISTS = ['history', 'partsRequests', 'budgetRequests'];
 
 /**
  * Until 2026-12-22 an FSE's Done stayed Ongoing on the portal until the case was closed. Those jobs (Ongoing with the
@@ -14,12 +17,46 @@ const META = ['keptAt', 'unsent'];
  */
 export const oldDone = (t) => (t?.portalStatus === 'ongoing' && t.closedBy && t.closedAt < '2026-12-23' ? { ...t, status: 'CLOSED', portalStatus: 'success' } : t);
 
-/** The ticket with its kept details on top. */
-export const withReport = (t, r) => {
+/** Both lists' entries, each once, `b`'s version of a request on top; the notes oldest first. The app never removes one. */
+const joinLists = (k, a, b) => {
+  const list = [...new Map([...(a || []), ...(b || [])].map(x => [x.id ?? JSON.stringify([x.at, x.by, x.status, x.note]), x])).values()];
+  return k === 'history' ? list.sort((x, y) => (x.at || '').localeCompare(y.at || '')) : list;
+};
+
+/**
+ * Whether a kept field is newer than what the portal answered: not sent, refused, or changed or sent since the list was
+ * asked for (`before` = the kept copy at that time; none = every field, for the list kept on the phone). The rest is the
+ * portal's, which a companion or the person's other device may have changed since this phone sent it (2026-12-26).
+ */
+const newerHere = (r, before = {}) => {
+  const waiting = new Set([r, before].flatMap(x => [...Object.keys(unsentOf(x) || {}), ...(x.refused || [])]));
+  return (k) => waiting.has(k) || JSON.stringify(r[k]) !== JSON.stringify(before[k]);
+};
+
+/** The ticket with its kept details on top: those the portal's report does not have or that are newer here. */
+export const withReport = (t, r, before) => {
   if (!r) return t;
-  const details = { ...r };
-  META.forEach(k => delete details[k]);
+  const portal = t.job?.service_report;
+  const newer = newerHere(r, before);
+  const details = {};
+  for (const k of Object.keys(r).filter(x => !META.includes(x))) {
+    const ours = !portal || !(k in portal) || newer(k);
+    if (LISTS.includes(k)) details[k] = ours ? joinLists(k, t[k], r[k]) : joinLists(k, [...(t[k] || []), ...(r[k] || [])], t[k]);
+    else if (ours) details[k] = r[k];
+  }
   return oldDone({ ...t, ...details });
+};
+
+/**
+ * The kept copy after a load, without what the portal's report has too (null = nothing left): the list kept on the phone
+ * has it as well, and an older copy of it would cover a companion's newer one at the next start without signal.
+ */
+export const trimReport = (r, portal, before) => {
+  if (!portal) return r;
+  const newer = newerHere(r, before);
+  const rest = Object.entries(r).filter(([k, v]) => META.includes(k) || !(k in portal) || newer(k)
+    || (LISTS.includes(k) && joinLists(k, portal[k], v).length > (portal[k] || []).length));
+  return rest.some(([k]) => !META.includes(k)) ? Object.fromEntries(rest) : null;
 };
 
 /** The kept copy after a change: the fields on top, and marked as not sent yet. */
@@ -37,10 +74,11 @@ export const unsentOf = (r) => {
   return keys.length ? Object.fromEntries(keys.map(k => [k, r[k]])) : null;
 };
 
-/** The kept copy once `sent` reached the portal (or never will): those fields are no longer unsent, unless they
+/** The kept copy once `sent` reached the portal, or was refused for good: those fields are no longer unsent, unless they
  *  changed again while sending. */
-export const afterSend = (r, sent) => ({
+export const afterSend = ({ notOn, ...r }, sent, refused = false) => ({
   ...r,
+  refused: [...(r.refused || []).filter(k => !(k in sent)), ...(refused ? Object.keys(sent) : [])],
   unsent: (r.unsent || Object.keys(r).filter(k => !META.includes(k)))
     .filter(k => !(k in sent) || JSON.stringify(r[k]) !== JSON.stringify(sent[k])),
 });

@@ -2,6 +2,15 @@
 
 Newest first. Add a line with every change to the app (and to the portal pieces the app depends on).
 
+## 2026-12-26
+
+- **Fixes from the full scan of the app and the Scheduler (branch `fix/high-bugs`; portal branch `fix/scheduler-high-bugs`). Not on staging or phones yet.**
+  - **A companion's newer report shows.** The phone's kept copy was put on top of the portal's report for good, so an FSE kept seeing their own old findings, and their next note or parts request erased the companion's. Now only what the portal does not have yet comes from the phone, the notes, parts requests and budget requests of everyone are joined (the portal joins them too), and what the portal has leaves the phone's kept copy, also for a start without signal (`withReport`, `trimReport` in `src/utils/reports.js`). *Start Onsite* from an old list no longer clears a companion's arrival.
+  - **A cancelled or rescheduled ticket stays so.** The portal refuses a step on it; the app shows the portal's reason and reloads the list, also for a status kept without signal (before, that one was dropped without a word). The message names the ticket.
+  - **A report the portal refuses is said.** When the FSE is no longer on the ticket the details stay on the phone and are sent by themselves once they are on it again (before, never).
+  - **Edit ticket and Move (Branch Manager)** send the ticket as it was opened (`was`), so a change the office saved meanwhile stays; when both changed the same field, or the ticket was cancelled, rescheduled or deleted, the save is refused and the list loads again. Edit keeps a note the form does not show, and lists an employee of another branch who is already on the ticket (they stayed the main employee without being shown).
+  - Checks in `scripts/check-reports.mjs` and `scripts/check-pending-visit.mjs`. **Order:** the portal branch first; the app also needs the new status list on the portal it points to.
+
 ## 2026-12-23
 
 - **App update published:** EAS Update group `0f1385ad-3d79-4ddc-80b6-45a8eb006691` (channel `main`, Android, runtime 1.1.0, app `0347acb`): one status list, set at each step. Its bundle has the staging address and the new status words.

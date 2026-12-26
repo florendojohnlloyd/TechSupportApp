@@ -3,7 +3,7 @@ import { Alert, AppState } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAuth } from './AuthContext';
 import { PORTAL_URL, IS_WEB, portalFetch, ticketFromJob, intakeOf } from '../utils/portal';
-import { reportsKeyOf, withReport, staleReportIds, changedReport, unsentOf, afterSend, netsuiteReportText, portalStatusFor } from '../utils/reports';
+import { reportsKeyOf, withReport, staleReportIds, trimReport, changedReport, unsentOf, afterSend, netsuiteReportText, portalStatusFor } from '../utils/reports';
 
 // Offline (an FSE on site without signal): their last jobs list and the case messages read are kept on the phone, so
 // tickets, notes and client details still open. Per person; removed when they sign out or their session ends.
@@ -160,9 +160,13 @@ export const TicketProvider = ({ children }) => {
   const pendingKey = `@techsupport_pending_saves:${user?.uid}`;
   const readPending = async () => JSON.parse((await AsyncStorage.getItem(pendingKey)) || '{}');
   const writePending = (p) => AsyncStorage.setItem(pendingKey, JSON.stringify(p));
-  const sendSave = (save) => portalFetch('/api/scheduler/my-jobs', { method: 'PATCH', body: save });
-  // A 400/403/404 will never succeed (bad status, not on the job any more): drop it instead of retrying.
+  // `label` names the ticket in a message: it can be off the list by then.
+  const labelOf = (t) => [t?.jtNo && `NetSuite# ${t.jtNo.replace(/^#/, '')}`, t?.customer].filter(Boolean).join(', ') || 'A ticket';
+  const sendSave = ({ label, ...save }) => portalFetch('/api/scheduler/my-jobs', { method: 'PATCH', body: save });
+  // A 4xx will never succeed (bad status, not on the job any more, a ticket the office cancelled): dropped, not retried.
   const isPermanent = (e) => !e.sessionEnded && e.status >= 400 && e.status < 500;
+  // The ticket itself changed since the list was loaded (cancelled, given to someone else): load it again.
+  const isOutdated = (e) => [403, 404, 409].includes(e.status);
 
   const reportsKey = reportsKeyOf(user?.uid);
   // One write at a time, so two quick changes to a job both stay; a read waits for the writes before it.
@@ -181,26 +185,34 @@ export const TicketProvider = ({ children }) => {
   };
   const keepReport = (id, fields) => {
     if (!PORTAL_URL || !user) return;
-    changeReports((all) => { all[id] = changedReport(all[id], fields); }).then(() => flushReports()).catch(() => {});
+    const label = labelOf(getTicket(id));
+    changeReports((all) => { all[id] = { ...changedReport(all[id], fields), label }; }).then(() => flushReports()).catch(() => {});
   };
 
   // Kept details the portal has not taken yet (PATCH /my-jobs { id, report }): sent at once, with each load, and
-  // every minute while any wait. A 4xx (not on the job, a portal without reports) never will: kept on this phone only.
+  // every minute while any wait. Not on the job: kept unsent and sent again once the job is back in the list
+  // (withReports). Another 4xx never will be taken: kept on this phone only. The FSE is told once.
   const flushingReports = useRef(false);
   const flushReports = async () => {
     if (!PORTAL_URL || !user || viewAs || flushingReports.current) return;
     flushingReports.current = true;
     try {
       for (let pass = 0; pass < 3; pass++) {   // a change made while sending goes on the next pass
-        const todo = Object.entries(await readReports()).map(([id, r]) => [id, unsentOf(r)]).filter(([, sent]) => sent);
+        const todo = Object.entries(await readReports()).filter(([, r]) => r.notOn !== true).map(([id, r]) => [id, unsentOf(r), r]).filter(([, sent]) => sent);
         if (!todo.length) break;
-        for (const [id, sent] of todo) {
+        for (const [id, sent, r] of todo) {
+          let error = null;
           try {
             await portalFetch('/api/scheduler/my-jobs', { method: 'PATCH', body: { id, report: sent } });
           } catch (e) {
             if (!isPermanent(e)) return;   // no signal or session ended: next time
+            error = e;
           }
-          await changeReports((all) => { if (!all[id]) return false; all[id] = afterSend(all[id], sent); });
+          const notOn = !!error && isOutdated(error);
+          await changeReports((all) => { if (!all[id]) return false; all[id] = notOn ? { ...all[id], notOn } : afterSend(all[id], sent, !!error); });
+          if (error && !r.notOn && userRole === 'fse') {
+            Alert.alert('Report not saved to the portal', `${r.label || 'A ticket'}: ${error.message}\n\nWhat you filled in stays on this phone${notOn ? ' and is sent once you are on the ticket again' : ''}. Please tell the office.`);
+          }
         }
       }
       await flushNetsuite();
@@ -230,23 +242,34 @@ export const TicketProvider = ({ children }) => {
       });
     }
   };
-  /** The list with each job's kept details on top; old copies of jobs no longer in the person's own list leave the phone. */
-  const withReports = async (list) => {
+  /** The list with each job's kept details on top (withReport; `before` = the kept copies when the list was asked for);
+   *  old copies of jobs no longer in the person's own list, and what the portal has too, leave the phone. */
+  const withReports = async (list, before) => {
     const reports = await readReports();
-    const ids = list.map(t => t.id);
-    if (!viewAs && staleReportIds(reports, ids).length) {
-      changeReports((all) => { const stale = staleReportIds(all, ids); stale.forEach(id => delete all[id]); return stale.length > 0; });
+    if (!viewAs && Object.keys(reports).length) {
+      changeReports((all) => {
+        staleReportIds(all, list.map(t => t.id)).forEach(id => delete all[id]);
+        if (!before) return;                       // the list kept on the phone: nothing new from the portal
+        for (const t of list) {
+          if (!all[t.id]) continue;
+          const rest = trimReport(all[t.id], t.job?.service_report, before[t.id]);
+          if (rest) all[t.id] = rest.notOn ? { ...rest, notOn: 'retry' } : rest;   // in the list again: worth sending again
+          else delete all[t.id];
+        }
+      });
     }
-    return list.map(t => withReport(t, reports[t.id]));
+    return list.map(t => withReport(t, reports[t.id], before?.[t.id]));
   };
 
+  // The person is told when the portal refuses one. True when the list on screen needs a reload then.
   const flushing = useRef(false);
   const flushPending = async () => {
-    if (flushing.current) return;
+    if (flushing.current) return false;
     flushing.current = true;
     try {
       const pending = await readPending();
-      const sent = [];
+      const sent = [], refused = [];
+      let outdated = false;
       for (const save of Object.values(pending)) {
         // Changed or sent meanwhile: this older status must not land on top.
         if (JSON.stringify((await readPending())[save.id]) !== JSON.stringify(save)) continue;
@@ -254,15 +277,19 @@ export const TicketProvider = ({ children }) => {
           await sendSave(save);
           sent.push(save);
         } catch (e) {
-          if (isPermanent(e)) sent.push(save);
-          else break;
+          if (!isPermanent(e)) break;
+          sent.push(save);
+          refused.push(save.label && !e.message.includes(save.label) ? `${save.label}: ${e.message}` : e.message);
+          outdated = outdated || isOutdated(e);
         }
       }
-      if (!sent.length) return;
+      if (!sent.length) return false;
       // Read again before writing: a newer save for a job may have been kept while these were sending.
       const now = await readPending();
       for (const s of sent) if (JSON.stringify(now[s.id]) === JSON.stringify(s)) delete now[s.id];
       await writePending(now);
+      if (refused.length) Alert.alert('Not saved to the portal', `An update kept on this phone was not accepted.\n\n${refused.join('\n\n')}`);
+      return outdated;
     } finally {
       flushing.current = false;
     }
@@ -272,13 +299,13 @@ export const TicketProvider = ({ children }) => {
   useEffect(() => {
     if (!PORTAL_URL || !user || viewAs) return;
     const retry = async () => {
-      if (Object.keys(await readPending()).length) flushPending().catch(() => {});
+      if (Object.keys(await readPending()).length && await flushPending().catch(() => false)) loadJobs();
       flushReports().catch(() => {});
     };
     const sub = AppState.addEventListener('change', (s) => { if (s === 'active') retry(); });
     const timer = setInterval(retry, 60 * 1000);
     return () => { sub.remove(); clearInterval(timer); };
-  }, [user?.uid, viewAs]);
+  }, [user?.uid, userRole, viewAs]);
 
   const NOT_ON_STAFF = "Your name is not on the Scheduler's staff list, so no jobs can be shown. Ask your Service Manager to add you.";
 
@@ -306,6 +333,7 @@ export const TicketProvider = ({ children }) => {
   const loadJobs = async () => {
     try {
       await flushPending();
+      const before = await readReports(); // these may reach the portal after it has answered the list below
       flushReports().catch(() => {});
       let list;
       if (userRole === 'fse' && !viewAs) {
@@ -327,7 +355,7 @@ export const TicketProvider = ({ children }) => {
         setPortalNotice(userRole === 'support' && !viewAs && !data.me?.staffId ? NOT_ON_STAFF : '');
       }
       setOfflineSince(null);
-      list = await withReports(list);
+      list = await withReports(list, before);
       setTickets(list);
       loadCaseStatuses(list);
       // An FSE's list (theirs, or viewed as them): the case messages give the cards the client's contact and concern.
@@ -401,14 +429,17 @@ export const TicketProvider = ({ children }) => {
 
   // Support and Branch Manager actions on the portal Scheduler (/api/scheduler/team). They throw the
   // portal's message so the screen can show it, and reload the list on success.
+  // Refused because someone else changed the ticket (409): the list is loaded again too, so it opens as it is now.
+  const reloadIfChanged = async (e) => { if (e.status === 409) await loadJobs(); throw e; };
   const sendTeam = async (method, body) => {
     if (viewAs) throw new Error(viewOnlyMessage());
-    const result = await portalFetch('/api/scheduler/team', { method, body });
+    const result = await portalFetch('/api/scheduler/team', { method, body }).catch(reloadIfChanged);
     await loadJobs();
     return result;
   };
   const createTicket = (body) => sendTeam('POST', body);
-  const assignTicket = (id, staffId, date) => sendTeam('PATCH', { id, staff_id: staffId, date });
+  // `was`: the ticket's employee, date and status when Move was opened; the portal keeps what the office changed since.
+  const assignTicket = (id, staffId, date, was) => sendTeam('PATCH', { id, staff_id: staffId, date, was });
   const lookupCase = async (caseNo) => (await portalFetch(`/api/scheduler/team?case=${encodeURIComponent(caseNo)}`)).case;
   // Cases matching what is typed so far (a portal without ?q answers with jobs, so: no list).
   const searchCases = async (text) => (await portalFetch(`/api/scheduler/team?q=${encodeURIComponent(text)}`)).cases || [];
@@ -418,7 +449,7 @@ export const TicketProvider = ({ children }) => {
   // (/api/scheduler/jobs), so the web's rules and fields apply in the app too.
   const saveJob = async (job) => {
     if (viewAs) throw new Error(viewOnlyMessage());
-    const result = await portalFetch('/api/scheduler/jobs', { method: 'POST', body: job });
+    const result = await portalFetch('/api/scheduler/jobs', { method: 'POST', body: job }).catch(reloadIfChanged);
     await loadJobs();
     return result;
   };
@@ -488,9 +519,9 @@ export const TicketProvider = ({ children }) => {
           if (pending[ticketId]) { delete pending[ticketId]; await writePending(pending); }
         })
         .catch(async (e) => {
-          if (isPermanent(e)) { Alert.alert('Not saved to the portal', e.message); return; }
+          if (isPermanent(e)) { Alert.alert('Not saved to the portal', e.message); if (isOutdated(e)) loadJobs(); return; }
           const pending = await readPending();
-          pending[ticketId] = save;
+          pending[ticketId] = { ...save, label: labelOf(current) };
           await writePending(pending);
           if (!e.sessionEnded) {
             Alert.alert('Saved on this phone', e.offline

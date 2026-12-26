@@ -5,7 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useTickets } from '../../context/TicketContext';
 import { useAuth } from '../../context/AuthContext';
-import { isoDay, dayLoad, NOTE_LABEL, PORTAL_STATUSES } from '../../utils/ticketUtils';
+import { isoDay, dayLoad, jobFields, wasOf, NOTE_LABEL, PORTAL_STATUSES } from '../../utils/ticketUtils';
 import { newTicketStatus, portalStatusFor } from '../../utils/reports';
 import { pendingTextOf } from '../../utils/portal';
 import { useTheme } from '../../context/ThemeContext';
@@ -134,9 +134,14 @@ export default function PortalCreateTicketScreen({ navigation, route }) {
   }, [form.jt_no]);
 
   // Who can be picked: the chosen branch's people (everyone the manager sees when that branch lists nobody,
-  // or for a leave / absence, which needs no branch).
-  const inBranch = team.staff.filter(s => s.home_branch_id === form.branch_id);
-  const people = (inBranch.length ? inBranch : team.staff).slice().sort((a, b) => a.name.localeCompare(b.name));
+  // or for a leave / absence, which needs no branch), and whoever is picked already: someone from another branch stayed
+  // the main employee without being shown (2026-12-26). One outside the manager's own list has only the ticket's name.
+  const inBranch = team.staff.some(s => s.home_branch_id === form.branch_id);
+  const people = [
+    ...team.staff.filter(s => !inBranch || s.home_branch_id === form.branch_id || staffIds.includes(s.id)),
+    ...staffIds.filter(id => !team.staff.some(s => s.id === id))
+      .map(id => ({ id, name: (id === editing?.staff_id && editing.staff_name) || 'Employee of another branch' })),
+  ].sort((a, b) => a.name.localeCompare(b.name));
   const showPeople = !!form.branch_id || absence;
 
   const findCase = async () => {
@@ -152,7 +157,7 @@ export default function PortalCreateTicketScreen({ navigation, route }) {
   };
 
   const names = () => {
-    const list = staffIds.map(id => team.staff.find(s => s.id === id)?.name).filter(Boolean);
+    const list = staffIds.map(id => people.find(s => s.id === id)?.name).filter(Boolean);
     return list.length > 1 ? `${list.slice(0, -1).join(', ')} and ${list[list.length - 1]}` : list[0] || 'the employee';
   };
 
@@ -178,21 +183,10 @@ export default function PortalCreateTicketScreen({ navigation, route }) {
     setError(''); setSaving(true);
     try {
       await saveJob({
-        ...(editing ? { id: editing.id, status_was: editing.status } : {}),
-        date: iso,
-        end_date: f.type === 'installation' && f.end_date > iso ? f.end_date : null,
-        jt_no: absence ? '' : f.jt_no.trim(),
-        staff_id: staffIds[0],
-        extra_staff_ids: absence ? [] : staffIds.slice(1),
-        branch_id: f.branch_id || team.staff.find(s => s.id === staffIds[0])?.home_branch_id || null,
-        customer: absence ? '' : f.customer.trim(),
-        type: f.type,
-        type_other: f.type === 'others' ? f.type_other.trim() : '',
-        status: absence ? 'pending' : f.status,
-        // Pending and the ongoing ones keep their note; Pending also its Why pending and Next visit date (web #159): the app has no fields for the last two.
-        status_note: !absence && (NOTE_LABEL[f.status] || ['pending', 'support', 'toclient', 'ongoing'].includes(f.status)) ? f.status_note.trim() : '',
-        ...(editing && !absence && f.status === 'pending' ? { pending_reason: editing.pending_reason || null, next_visit_date: editing.next_visit_date || null } : {}),
-        ...(absence ? {} : { location: f.location.trim(), machine: f.machine.trim(), serial_no: f.serial_no.trim(), jt_url: f.jt_url }),
+        ...jobFields(f, staffIds, team.staff, editing),
+        // An edit also sends the ticket as it was opened: the portal keeps what someone else saved since. (`status_was`:
+        // a portal from before `was`.)
+        ...(editing ? { id: editing.id, status_was: editing.status, was: wasOf(editing) } : {}),
       });
       setDone(editing ? 'Saved. The portal Scheduler shows the change now.'
         : absence ? `${names()}: ${f.type === 'leave' ? 'on leave' : 'absent'} on ${dayText(day)}.`
