@@ -46,6 +46,9 @@ assert.deepEqual(again([{ code: 'F', by: 'Juan' }, { code: 'C', by: 'Pedro' }], 
 assert.deepEqual(again([{ code: 'F', qty: 1, by: 'Juan', usedOnSite: true, changedAt: '5' }, { code: 'C', by: 'Pedro', usedOnSite: true, changedAt: '5' }], { name: 'F', qty: 3 }).sort(), ['C', 'F3']);
 assert.deepEqual(again([{ code: 'F', qty: 1, by: 'Juan', off: true, changedAt: '5' }], { name: 'F', qty: 2 }), ['F2']);
 assert.deepEqual(again([]), []);
+// Picked again from a list loaded before the companion ticked it: the tick stays.
+const unseen = checklistParts({ backupParts: [{ code: 'F', by: 'Pedro' }] }, [{ name: 'F', qty: 1 }], 'Juan', '9');
+assert.equal(backupAll(unseen, [{ code: 'F', by: 'Pedro', usedOnSite: true, changedAt: '5' }])[0].usedOnSite, true);
 // After a load only what the portal does not have stays on the phone, so a start without signal shows the kept list's newer report.
 assert.deepEqual(Object.keys(trimReport(mine, theirs, mine)).sort(), ['arrivalNote', 'history', 'refused', 'serviceFee', 'serviceFindings', 'unsent']);
 const done = { ...allSent, history: theirs.history, keptAt: 1 };

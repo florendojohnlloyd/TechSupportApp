@@ -37,12 +37,12 @@ export const backupPartsOf = (t) => (t.backupParts || []).filter(p => !p.off);
 /**
  * The back-up parts a checklist saves. They are joined with everyone else's, so leaving one out does not remove it: one
  * this person (`by`) picked before and not now is marked `off`. The checklist comes before the visit, so a tick already
- * there is an earlier visit's, and is taken off. A companion's parts stay.
+ * there is an earlier visit's, and is taken off. A companion's parts stay, and so does a tick this phone has not seen.
  */
 export const checklistParts = (t, picked, by, now = new Date().toISOString()) => {
   const had = t.backupParts || [];
   return [
-    ...picked.map(p => ({ code: p.name, name: p.name, qty: p.qty, by, ...(had.some(h => h.code === p.name) && { changedAt: now }) })),
+    ...picked.map(p => ({ code: p.name, name: p.name, qty: p.qty, by, ...(had.some(h => h.code === p.name && h.changedAt) && { changedAt: now }) })),
     ...had.filter(h => !picked.some(p => p.name === h.code))
       .map(h => (h.by === by || h.usedOnSite ? { ...h, usedOnSite: false, off: h.off || h.by === by, changedAt: now } : h)),
   ];
