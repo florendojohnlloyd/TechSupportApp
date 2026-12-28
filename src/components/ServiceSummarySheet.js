@@ -130,13 +130,6 @@ function PrintPreviewModal({ visible, ticket, sigUri, onClose }) {
     const partsRows = allUsed.length > 0
       ? allUsed.map(p => `<tr><td>${p.name}</td><td style="text-align:center">${p.qty || '—'}</td></tr>`).join('')
       : '<tr><td colspan="2" style="text-align:center;color:#888">No parts used</td></tr>';
-    const allBackupRows = (ticket.backupParts || []).map(p =>
-      `<tr><td>${p.name}</td><td style="text-align:center">—</td><td style="text-align:center">${p.usedOnSite ? '✓' : '—'}</td></tr>`
-    ).join('');
-    const allReqRows = (ticket.partsRequests || []).flatMap(r => r.parts || []).map(p =>
-      `<tr><td>${p.name}</td><td style="text-align:center">${p.qty}</td><td style="text-align:center">${p.usedOnSite ? '✓' : '—'}</td></tr>`
-    ).join('');
-    const allPartsRows = (allBackupRows + allReqRows) || '<tr><td colspan="3" style="text-align:center;color:#888">No parts requested</td></tr>';
     const budgetRows = (ticket.budgetRequests || []).length > 0
       ? ticket.budgetRequests.map(b => `<tr><td>${b.purpose}</td><td>₱${parseFloat(b.amount).toFixed(2)}</td><td>${b.status}</td></tr>`).join('')
       : '<tr><td colspan="3" style="text-align:center;color:#888">No budget requests</td></tr>';
@@ -195,8 +188,6 @@ td:first-child{color:#64748b;width:38%}
 </table>
 <h2>Parts Used On-Site</h2>
 <table><tr><th>Part Name</th><th style="text-align:center">Qty</th></tr>${partsRows}</table>
-<h2>All Parts Requested</h2>
-<table><tr><th>Part Name</th><th style="text-align:center">Qty</th><th style="text-align:center">Used</th></tr>${allPartsRows}</table>
 <h2>Budget Requests</h2>
 <table><tr><th>Purpose</th><th>Amount</th><th>Status</th></tr>${budgetRows}</table>
 <h2>Service Fee</h2>
