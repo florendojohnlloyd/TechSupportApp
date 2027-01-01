@@ -21,7 +21,8 @@ export async function captureLocation(Location, isWeb, waits = WAITS) {
       ...(isWeb && { maximumAge: 0, timeout: waits.gps }),
     }), waits.gps).catch(() => Location.getLastKnownPositionAsync({ maxAge: LAST_KNOWN_MAX_AGE_MS }));
     if (!loc) return 'Location not available';
-    // No address (always on web: reverseGeocodeAsync returns [] there; or the geocoder failed or was too slow): keep the coordinates
+    // No address (always on web: reverseGeocodeAsync returns [] there; or the geocoder failed or was too slow): the coordinates
+    // alone; the portal adds the address. With one, both are saved (2027-01-01): the address can be the next building's.
     const coords = `${loc.coords.latitude.toFixed(5)}, ${loc.coords.longitude.toFixed(5)}`;
     const [address] = await within(Location.reverseGeocodeAsync({
       latitude: loc.coords.latitude,
@@ -32,7 +33,8 @@ export async function captureLocation(Location, isWeb, waits = WAITS) {
     const parts = [address.name, address.street, address.district, address.city || address.subregion, address.region].filter(Boolean);
     // Deduplicate consecutive identical parts
     const unique = parts.filter((p, i) => p !== parts[i - 1]);
-    return unique.length > 0 ? unique.slice(0, 4).join(', ') : address.formattedAddress || coords;
+    const text = unique.slice(0, 4).join(', ') || address.formattedAddress;
+    return text ? `${text} (${coords})` : coords;
   } catch {
     return 'Could not get location';
   }

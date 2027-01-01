@@ -131,6 +131,8 @@ function PrintPreviewModal({ visible, ticket, sigUri, onClose }) {
   const blue  = '#3B82F6';
 
   if (!ticket) return null;
+  // Signed, but the signature is not on this phone (yet): the report never says "No signature" then.
+  const signedNote = ticket.signedAt && `Signed by the client on ${new Date(ticket.signedAt).toLocaleString('en-PH', { year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' })}. The signature is kept in the ES Print portal.`;
 
   const usedParts  = (ticket.partsRequests || []).flatMap(r => (r.parts || []).filter(p => p.usedOnSite));
   const usedBackup = (ticket.backupParts   || []).filter(p => p.usedOnSite);
@@ -161,7 +163,7 @@ function PrintPreviewModal({ visible, ticket, sigUri, onClose }) {
         ? `<div style="width:280px;height:110px;border:1px solid #ccc;border-radius:6px;background:#fff;margin-top:8px;display:flex;align-items:center;justify-content:center;overflow:hidden">${rawSvg}</div>`
         : formattedSig
           ? `<img src="${esc(formattedSig)}" style="width:280px;height:110px;border:1px solid #ccc;border-radius:6px;object-fit:contain;background:#fff;margin-top:8px;display:block"/>`
-          : '<p style="color:#888;font-style:italic;margin-top:8px">No signature captured</p>';
+          : `<p style="color:#888;font-style:italic;margin-top:8px">${esc(signedNote || 'No signature captured')}</p>`;
     };
     const sigHtml = sigBlock(sigUri || sigBase64);
     const arrivalHtml = ticket.arrivalNote || ticket.arrivalSignature
@@ -405,8 +407,8 @@ ${picsHtml}
             <View style={pStyles.infoCard}>
               <Text style={pStyles.sectionTitle}>SERVICE PERSONNEL</Text>
               <PRow label="Technician" value={ticket.closedBy || '—'} />
-              <PRow label="Arrival"    value={ticket.arrivalLocation || '—'} />
-              <PRow label="Closed At"  value={ticket.closedLocation || '—'} last />
+              <PRow label="Arrival"    value={ticket.arrivalLocation || '—'} multiline />
+              <PRow label="Closed At"  value={ticket.closedLocation || '—'} multiline last />
             </View>
 
             {/* Signature */}
@@ -416,7 +418,7 @@ ${picsHtml}
                 <View style={pStyles.sigWrap}>
                   <SignatureImage uri={sigBase64} style={pStyles.sigImage} resizeMode="contain" />
                 </View>
-              ) : (
+              ) : signedNote ? <Text style={pStyles.sigCaption}>{signedNote} Open this report again with signal to see it here.</Text> : (
                 <View style={pStyles.sigEmptyBox}>
                   <Text style={pStyles.sigEmptyLine}>_________________________________</Text>
                   <Text style={pStyles.sigEmptyLabel}>Client Signature over Printed Name</Text>
@@ -542,13 +544,13 @@ export default function ServiceSummarySheet({ visible, ticket, onClose }) {
     if (visible) {
       setSigUri(ticket?.signatureUri || null);
       setEmailSent(!!ticket?.esignToken);
-      setSignedByClient(!!ticket?.signatureUri);
+      setSignedByClient(!!(ticket?.signatureUri || ticket?.signedAt));
       // Restore token from ticket so polling continues even after re-open
       setPendingToken(ticket?.signatureUri ? null : (ticket?.esignToken || null));
     } else {
       if (pollRef.current) { clearInterval(pollRef.current); pollRef.current = null; }
     }
-  }, [visible, ticket?.signatureUri, ticket?.esignToken]);
+  }, [visible, ticket?.signatureUri, ticket?.signedAt, ticket?.esignToken]);
 
   // The client's signature as a data URL once they signed, else null.
   const fetchSignature = async (token) => {
@@ -562,8 +564,9 @@ export default function ServiceSummarySheet({ visible, ticket, onClose }) {
 
   // ── Poll for client signature every 30 seconds ────────────────
   React.useEffect(() => {
-    // Only while the sheet is open: each opening starts a new 15-minute window (closing stops it).
-    if (!visible || !pendingToken || signedByClient) return;
+    // Only while the sheet is open: each opening starts a new 15-minute window (closing stops it). Also when the list
+    // already says that the client signed: the signature itself is then not on this phone yet.
+    if (!visible || sigUri || !(pendingToken || signedByClient)) return;
     // Each poll can renew the portal session, so an open sheet would keep the account signed in past the
     // portal's 60-minute idle rule: stop after 15 minutes (Check Now still works) and skip hidden web tabs.
     const stopAt = Date.now() + 15 * 60 * 1000;
@@ -582,7 +585,7 @@ export default function ServiceSummarySheet({ visible, ticket, onClose }) {
           if (ticket?.id) {
             updateTicket(ticket.id, { signatureUri: signature }, null);
           }
-          Alert.alert(
+          if (!signedByClient) Alert.alert(
             '✅ Client Signed!',
             `${ticket?.clientName || 'The client'} has signed the service report.`,
             [{ text: 'Great!' }]
@@ -597,7 +600,7 @@ export default function ServiceSummarySheet({ visible, ticket, onClose }) {
     poll();
     pollRef.current = setInterval(poll, 30000);
     return () => { if (pollRef.current) { clearInterval(pollRef.current); pollRef.current = null; } };
-  }, [visible, pendingToken, signedByClient]);
+  }, [visible, pendingToken, signedByClient, sigUri]);
 
   if (!ticket) return null;
 

@@ -7,6 +7,7 @@ import { useTickets } from '../../context/TicketContext';
 import { useAuth } from '../../context/AuthContext';
 import { isoDay, dayLoad, jobFields, wasOf, NOTE_LABEL, PORTAL_STATUSES } from '../../utils/ticketUtils';
 import { newTicketStatus, portalStatusFor } from '../../utils/reports';
+import { newId } from '../../utils/saves';
 import { pendingTextOf } from '../../utils/portal';
 import { useTheme } from '../../context/ThemeContext';
 import { PressableScale, SuccessModal, ConfirmModal } from '../../components/Animated';
@@ -62,7 +63,7 @@ export function jobError(f, staffIds) {
 
 export default function PortalCreateTicketScreen({ navigation, route }) {
   const { colors: theme, spacing, radius, shadow, isDark } = useTheme();
-  const { userRole } = useAuth();
+  const { user, userRole } = useAuth();
   const manager = userRole === 'branch_manager';
   const colors = manager ? { ...theme, primary: theme.manager } : theme; // the Branch Manager's purple
   const types = manager ? MANAGER_TYPES : SUPPORT_TYPES;
@@ -72,6 +73,10 @@ export default function PortalCreateTicketScreen({ navigation, route }) {
   // A Branch Manager opening an existing ticket edits it (the web's Edit Job Ticket).
   // Kept from the first render, so the screen stays the Edit form while the list reloads (e.g. after Delete).
   const [editing] = useState(() => (manager && route?.params?.ticketId ? getTicket(route.params.ticketId)?.job || null : null));
+  // A new ticket's own id, the same with each try: when the answer to a save gets lost, saving again makes no second ticket.
+  const [id, setId] = useState(newId);
+  // The branches this person may change tickets of, and the one the ticket already has.
+  const branches = team.branches.filter(b => !user?.editBranchIds || user.editBranchIds.includes(b.id) || b.id === editing?.branch_id);
   const [rawForm, setForm] = useState(() => ({
     jt_no: editing?.jt_no || '', customer: editing?.customer || '', location: editing?.location || '',
     machine: editing?.machine || '', serial_no: editing?.serial_no || '', branch_id: editing?.branch_id || '',
@@ -108,7 +113,7 @@ export default function PortalCreateTicketScreen({ navigation, route }) {
     picked.current = c.caseNumber || '';
     setCases([]);
     // Pre-pick the branch when exactly one branch code starts the case's ES branch ("MAK" in "MAKATI").
-    const matches = team.branches.filter(b => (c.branch || '').toUpperCase().startsWith(b.name.toUpperCase()));
+    const matches = branches.filter(b => (c.branch || '').toUpperCase().startsWith(b.name.toUpperCase()));
     setForm(p => ({
       ...p, jt_no: c.caseNumber || p.jt_no, customer: c.customer || p.customer, location: c.location || p.location,
       machine: c.machine || p.machine, serial_no: c.serial || p.serial_no, jt_url: c.url || p.jt_url,
@@ -166,8 +171,11 @@ export default function PortalCreateTicketScreen({ navigation, route }) {
     if (!form.branch_id) { setError('Choose a branch.'); return; }
     setError(''); setSaving(true);
     try {
-      await createTicket({ ...form, status, date: todayIso() });
-      setDone(status === 'support' ? 'Saved as Ongoing Support in the Scheduler.' : 'Saved as Done: solved on the call.');
+      await createTicket({ ...form, id, status, date: todayIso() });
+      // As the Scheduler has it: an earlier try, whose answer got lost, can have made it with another status.
+      const made = getTicket(id)?.portalStatus || status;
+      setId(newId());
+      setDone(made === 'support' ? 'Saved as Ongoing Support in the Scheduler.' : 'Saved as Done: solved on the call.');
     } catch (e) {
       setError(e.message);
     } finally {
@@ -186,8 +194,9 @@ export default function PortalCreateTicketScreen({ navigation, route }) {
         ...jobFields(f, staffIds, team.staff, editing),
         // An edit also sends the ticket as it was opened: the portal keeps what someone else saved since. (`status_was`:
         // a portal from before `was`.)
-        ...(editing ? { id: editing.id, status_was: editing.status, was: wasOf(editing) } : {}),
+        ...(editing ? { id: editing.id, status_was: editing.status, was: wasOf(editing) } : { id }),
       });
+      setId(newId());
       setDone(editing ? 'Saved. The portal Scheduler shows the change now.'
         : absence ? `${names()}: ${f.type === 'leave' ? 'on leave' : 'absent'} on ${dayText(day)}.`
           : `Assigned to ${names()} on ${dayText(day)}. It is on their Home and in the portal Scheduler now.`);
@@ -239,6 +248,7 @@ export default function PortalCreateTicketScreen({ navigation, route }) {
       </LinearGradient>
 
       <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+        {user?.viewOnly && <Text style={styles.hint}>Your access is View Only, so you can't add or change tickets. If you need to, ask your Scheduler admin.</Text>}
         {manager && (
           <Section styles={styles} colors={colors} icon="briefcase-outline" title="Job Type">
             <View style={styles.chips}>
@@ -352,7 +362,7 @@ export default function PortalCreateTicketScreen({ navigation, route }) {
             <>
               <Text style={styles.label}>Branch Serviced</Text>
               <View style={styles.chips}>
-                {team.branches.map(b => {
+                {branches.map(b => {
                   const on = form.branch_id === b.id;
                   return (
                     <TouchableOpacity key={b.id} style={[styles.chip, on && styles.chipOn]} onPress={() => set('branch_id', b.id)} accessibilityRole="radio" accessibilityState={{ selected: on }}>
@@ -427,6 +437,7 @@ export default function PortalCreateTicketScreen({ navigation, route }) {
           </View>
         )}
 
+        {!user?.viewOnly && (
         <View style={styles.actions}>
           {!manager && (
             <PressableScale style={[styles.btn, styles.btnOutline]} onPress={() => saveSupport(portalStatusFor('CLOSED', { jobType: form.type }))} disabled={saving}>
@@ -439,7 +450,8 @@ export default function PortalCreateTicketScreen({ navigation, route }) {
             <Text style={[styles.btnText, { color: '#fff' }]}>{editing ? 'Save changes' : manager ? 'Create and assign' : 'Create Ticket'}</Text>
           </PressableScale>
         </View>
-        {editing && (
+        )}
+        {editing && !user?.viewOnly && (
           <TouchableOpacity style={styles.deleteBtn} onPress={() => setAskDelete(true)} disabled={saving} accessibilityRole="button">
             <Ionicons name="trash-outline" size={18} color={colors.danger} />
             <Text style={[styles.btnText, { color: colors.danger }]}>Delete ticket</Text>

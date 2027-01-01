@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Switch, TextInput, Modal, Pressable, Platform } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Switch, TextInput, Modal, Pressable, Platform, Linking } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useAuth } from '../../context/AuthContext';
@@ -7,12 +7,15 @@ import { useTheme } from '../../context/ThemeContext';
 import { AnimatedCard, PressableScale, SuccessModal, ConfirmModal } from '../../components/Animated';
 import { getRoleConfig } from './roleConfig';
 import { ViewAsPicker } from '../../components/ViewAs';
+import { usePhoneChoices } from '../../components/AppBar';
+import { INSTALLED, PORTAL_URL } from '../../utils/portal';
+import { BUILD } from '../../utils/pwa';
 import * as Updates from 'expo-updates';
 import appJson from '../../../app.json';
 
 // Which version this phone runs, for testers' reports: the APK's own code, or the date of the
-// auto-update it got (EAS Update, see docs/SETUP.md). The web build has no update info: app version and "web".
-const VERSION = Platform.OS === 'web' ? `${appJson.expo.version} · web` : `${Updates.runtimeVersion || '1.0.0'} · ${!Updates.createdAt ? 'dev' : Updates.isEmbeddedLaunch ? 'APK' : 'update'} ${
+// auto-update it got (EAS Update, see docs/SETUP.md). The web build: app version, "web", and which build the portal serves.
+const VERSION = Platform.OS === 'web' ? `${appJson.expo.version} · web ${BUILD}`.trim() : `${Updates.runtimeVersion || '1.0.0'} · ${!Updates.createdAt ? 'dev' : Updates.isEmbeddedLaunch ? 'APK' : 'update'} ${
   Updates.createdAt ? Updates.createdAt.toLocaleString('en-PH', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : ''}`.trim();
 
 export default function ProfileScreen({ navigation }) {
@@ -24,6 +27,7 @@ export default function ProfileScreen({ navigation }) {
   const openAbout = async () => {
     const about = { type: 'success', variant: 'info', title: 'About' };
     const text = `Tech Support ${VERSION}`;
+    if (INSTALLED) { setModal({ ...about, message: `${text}\n\nThe app updates by itself. When a new version is ready, a bar at the bottom offers Restart.` }); return; }
     if (Platform.OS === 'web') { setModal({ ...about, message: `${text}\n\nThe web version updates with the portal: reload the page to get the latest.` }); return; }
     if (!Updates.isEnabled) { setModal({ ...about, message: text }); return; }
     setModal({ ...about, message: `${text}\n\nChecking for updates…` });
@@ -42,6 +46,14 @@ export default function ProfileScreen({ navigation }) {
   const [modal, setModal] = useState(null);
   const [pickerOpen, setPickerOpen] = useState(false);
   const closeModal = () => setModal(null);
+
+  // The web's install and notifications, with their state (the strip above the tabs offers the same).
+  const phoneChoices = usePhoneChoices();
+  const choose = async (c) => {
+    setModal({ type: 'success', variant: 'info', title: c.title, message: 'One moment…' });
+    const said = await c.act();
+    setModal(said ? { type: 'success', ...said } : null);
+  };
 
   const initials = (user?.name || 'U').split(' ').map(w => w[0]).slice(0, 2).join('').toUpperCase();
 
@@ -124,7 +136,12 @@ export default function ProfileScreen({ navigation }) {
           <Switch value={isDark} onValueChange={toggleTheme} trackColor={{ false: colors.border, true: cfg.accent }} thumbColor="#fff" />
         </View>
         <AnimatedCard index={2}>
-          <Row styles={styles} colors={colors} icon="notifications-outline" iconBg={colors.warning} title="Notification Settings" sub="Customize your notifications" onPress={() => setModal({ type: 'success', variant: 'info', title: 'Notifications', message: 'Notification preferences coming soon.' })} />
+          {phoneChoices.map(c => (
+            <Row key={c.key} styles={styles} colors={colors} icon={c.icon} iconBg={colors.warning} title={c.title} sub={c.sub} onPress={() => choose(c)} />
+          ))}
+          {!(Platform.OS === 'web' && PORTAL_URL) && (
+            <Row styles={styles} colors={colors} icon="notifications-outline" iconBg={colors.warning} title="Notification Settings" sub="Customize your notifications" onPress={() => setModal({ type: 'success', variant: 'info', title: 'Notifications', message: 'Notification preferences coming soon.' })} />
+          )}
           <Row styles={styles} colors={colors} icon="help-circle-outline" iconBg={colors.success} title="Help & Support" sub="FAQs and contact information" onPress={() => setModal({ type: 'success', variant: 'info', title: 'Help & Support', message: 'Contact your IT administrator for assistance.' })} />
           <Row styles={styles} colors={colors} icon="information-circle-outline" iconBg={colors.info} title="About" sub={`App version ${VERSION}`} onPress={openAbout} last />
         </AnimatedCard>
@@ -134,6 +151,13 @@ export default function ProfileScreen({ navigation }) {
           <Ionicons name="log-out-outline" size={20} color={colors.danger} />
           <Text style={styles.logoutText}>Log Out</Text>
         </PressableScale>
+
+        {/* Amazon asks for this link where its addresses are shown: the portal adds them to a report's GPS coordinates. */}
+        {!!PORTAL_URL && (
+          <TouchableOpacity style={styles.sources} accessibilityRole="link" onPress={() => Linking.openURL('https://docs.aws.amazon.com/location/latest/developerguide/data-attribution.html')}>
+            <Text style={styles.sourcesText}>Street addresses: Amazon Location data sources</Text>
+          </TouchableOpacity>
+        )}
 
         <View style={{ height: 30 }} />
       </ScrollView>
@@ -257,6 +281,8 @@ const makeStyles = (colors, spacing, radius, shadow, accent) => StyleSheet.creat
 
   logoutBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, backgroundColor: colors.dangerBg, borderRadius: radius.lg, paddingVertical: 15, marginTop: spacing.xl, borderWidth: 1, borderColor: colors.danger + '55' },
   logoutText: { color: colors.danger, fontWeight: '700', fontSize: 15 },
+  sources: { alignItems: 'center', paddingVertical: 14, marginTop: spacing.sm },
+  sourcesText: { fontSize: 12, color: colors.textMuted, textDecorationLine: 'underline' },
 
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'flex-end' },
   modalCard: { backgroundColor: colors.surface, borderTopLeftRadius: radius.xxl, borderTopRightRadius: radius.xxl, padding: spacing.xl, paddingBottom: 30 },

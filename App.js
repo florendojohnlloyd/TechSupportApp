@@ -10,7 +10,11 @@ import { ThemeProvider, useTheme } from './src/context/ThemeContext';
 import { useAuth } from './src/context/AuthContext';
 import AppNavigator from './src/navigation/AppNavigator';
 import SplashScreen from './src/screens/auth/SplashScreen';
+import { FRAME_MIN } from './src/components/AppBar';
 import { stampActivity, endIfIdle, idleSoon, PORTAL_URL } from './src/utils/portal';
+import { startPwa } from './src/utils/pwa';
+
+startPwa(); // before the splash: the browser's offer to install, and a tapped notification, come early
 
 // ── Error Boundary — shows the crash message instead of black screen ──
 class ErrorBoundary extends React.Component {
@@ -42,7 +46,6 @@ const eb = StyleSheet.create({
 // Web build on a laptop (window FRAME_MIN wide or more): the app sits in a phone frame in the middle, as on a phone.
 // On a phone's browser it fills the screen. Web dialogs and sheets (Modals) sit outside the app's views, so a style
 // rule puts them on the frame's screen; the frame and the rule use the same size.
-const FRAME_MIN = 600;
 const SCREEN_W = 390;
 const screenHeight = (windowH) => Math.min(844, windowH - 68); // 844: a phone's height; 68 = bezels + margin
 // From this window width the Web View | Mobile View switch (~200 px) fits beside the 410 px frame with room to spare.
@@ -60,7 +63,7 @@ if (Platform.OS === 'web' && typeof document !== 'undefined') {
   // shortcut: no button callbacks (none of the app's alerts has one); use window.confirm when one needs a choice.
   Alert.alert = (title, message) => window.alert([title, message].filter(Boolean).join('\n\n'));
   // The portal's idle rule (see portal.js): stamp the person's own input, never background polls, and end the
-  // session after 60 minutes without it (ThemedApp checks every 5 seconds and warns in the last minute).
+  // session once their limit passed without it (ThemedApp checks every 5 seconds and warns in the last minute).
   ['mousedown', 'mousemove', 'keydown', 'touchstart', 'scroll', 'wheel'].forEach(e => window.addEventListener(e, () => stampActivity(), { passive: true }));
 }
 
@@ -75,6 +78,10 @@ function ThemedApp() {
     const t = setInterval(() => { endIfIdle(); setIdleWarn(idleSoon()); }, 5000);
     return () => clearInterval(t);
   }, []);
+  // The phone's own status bar above the installed web app takes this color.
+  useEffect(() => {
+    if (Platform.OS === 'web') document.querySelector('meta[name="theme-color"]')?.setAttribute('content', colors.bg);
+  }, [colors.bg]);
   const app = (
     <>
       <StatusBar style={isDark ? 'light' : 'dark'} />

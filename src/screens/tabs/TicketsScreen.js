@@ -95,7 +95,7 @@ export default function TicketsScreen({ navigation }) {
 
   const ListHeader = (
     <View>
-      {cfg.canCreate && (
+      {cfg.canCreate && !user?.viewOnly && (
         <PressableScale onPress={() => navigation.navigate('CreateTicket')}>
           <LinearGradient colors={cfg.gradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={[styles.createBtn, shadow.glow(cfg.accent)]}>
             <Ionicons name="add" size={20} color="#fff" />

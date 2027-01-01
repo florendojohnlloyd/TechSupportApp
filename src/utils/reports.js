@@ -110,6 +110,25 @@ export const afterSend = ({ notOn, ...r }, sent, refused = false) => ({
     .filter(k => !(k in sent) || JSON.stringify(r[k]) !== JSON.stringify(sent[k])),
 });
 
+/** What the portal saved instead of what was sent: `kept` (2027-01-01), and the prices it did not take. */
+export const keptOf = ({ kept, priceRefused, pricing, esignToken }) => ({ ...kept, ...(priceRefused && { pricing, esignToken }) });
+
+/** The kept copy, or the ticket on the screen, with those values, unless a field was changed here again meanwhile. */
+export const withKept = (t, sent, kept) => {
+  const taken = Object.entries(kept).filter(([k]) => JSON.stringify(t[k]) === JSON.stringify(sent[k]));
+  return taken.length ? { ...t, ...Object.fromEntries(taken) } : t;
+};
+
+/** The kept copy once the portal took `sent`. `ticket`: for the text of a NetSuite report that still has the refused prices. */
+export const afterAnswer = (r, sent, answer, ticket) => {
+  const { netsuiteReport, ...next } = withKept(afterSend(r, sent), sent, keptOf(answer));
+  if (!netsuiteReport) return next;
+  if (netsuiteReport.sentAt) return { ...next, netsuiteReport };
+  // Somebody else finished the ticket first: the NetSuite case gets their report, not a second one.
+  if (answer.keptWhy === 'done') return next;
+  return { ...next, netsuiteReport: answer.priceRefused ? { ...netsuiteReport, text: netsuiteReportText({ ...ticket, ...next }) } : netsuiteReport };
+};
+
 /** A fee was entered: only jobs from before the arrival note replaced the fee (owner, 2026-12-22) have one. No fee
  *  entered gets no fee line (owner, 2026-12-15; "₱0.00" read as free). */
 export const hasFee = (t) => (t.feeType && t.feeType !== 'fee') || parseFloat(t.serviceFee) > 0;
@@ -168,4 +187,18 @@ export const portalStatusFor = (status, t, role) => {
 export const staleReportIds = (all, listIds, now = Date.now()) => {
   const ids = new Set(listIds.map(String));
   return Object.keys(all).filter(id => !ids.has(id) && now - (all[id]?.keptAt || 0) > 45 * 864e5);
+};
+
+/** All kept copies after the person's own list was loaded (`before` = the copies when it was asked for): old ones of jobs no
+ *  longer in it, and what the portal has too, leave the phone. */
+export const afterLoad = (all, list, before) => {
+  const left = { ...all };
+  staleReportIds(all, list.map(t => t.id)).forEach(id => delete left[id]);
+  for (const t of list) {
+    if (!left[t.id]) continue;
+    const rest = trimReport(left[t.id], t.job?.service_report, before[t.id]);
+    if (rest) left[t.id] = rest.notOn ? { ...rest, notOn: 'retry' } : rest;   // in the list again: worth sending again
+    else delete left[t.id];
+  }
+  return left;
 };

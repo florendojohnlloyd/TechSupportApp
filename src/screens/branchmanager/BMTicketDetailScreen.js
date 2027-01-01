@@ -11,6 +11,7 @@ import { useTickets } from '../../context/TicketContext';
 import { useTheme } from '../../context/ThemeContext';
 import { getStatusColor, getStatusLabel, isDone, nsLabel, statusColorOf, statusLabelOf, dayLoad, fullDateOf, NOTE_LABEL } from '../../utils/ticketUtils';
 import { PORTAL_URL } from '../../utils/portal';
+import { newId } from '../../utils/saves';
 import { AnimatedCard, PressableScale, ConfirmModal, SuccessModal } from '../../components/Animated';
 import CloseCaseButton from '../../components/CloseCaseButton';
 import CaseMessageList, { useCaseMessages } from '../../components/CaseMessages';
@@ -36,6 +37,7 @@ export default function BMTicketDetailScreen({ route, navigation }) {
   const { getTicket, updateTicket, team, assignTicket, createTicket, loadingJobs } = useTickets();
   const [portalAction, setPortalAction] = useState(null); // 'move' | 'onsite'
   const [moveFrom, setMoveFrom] = useState(null); // the ticket as it was when Move was opened
+  const [onsiteId, setOnsiteId] = useState(''); // the new onsite ticket's id, the same with each try: a lost answer makes no second one
   const [saving, setSaving] = useState(false);
 
   const [selectedFSE, setSelectedFSE] = useState('');
@@ -106,7 +108,7 @@ export default function BMTicketDetailScreen({ route, navigation }) {
       const date = isoOf(scheduledDate);
       if (portalAction === 'onsite') {
         await createTicket({
-          type: 'onsite', date, branch_id: ticket.branchId, staff_id: selectedFSE, jt_no: ticket.jtNo,
+          id: onsiteId, type: 'onsite', date, branch_id: ticket.branchId, staff_id: selectedFSE, jt_no: ticket.jtNo,
           customer: ticket.customer, location: ticket.clientAddress, machine: ticket.productModel, serial_no: ticket.serialNo,
           status_note: ticket.pendingReason ? `From the call: ${ticket.pendingReason}` : '',
         });
@@ -125,6 +127,7 @@ export default function BMTicketDetailScreen({ route, navigation }) {
 
   const openPortalAction = (action) => {
     setPortalAction(action);
+    setOnsiteId(newId());
     setMoveFrom({ staff_id: ticket.job?.staff_id, date: ticket.job?.date, status: ticket.job?.status });
     setSelectedFSE(action === 'move' ? ticket.staffId : '');
     setSelectedFSEName(action === 'move' ? ticket.assignedFSEName : '');
@@ -158,9 +161,11 @@ export default function BMTicketDetailScreen({ route, navigation }) {
   const canEscalate = demo && ticket.status === 'IN_ASSESSMENT';
   const canCloseRemote = demo && ticket.status === 'IN_ASSESSMENT';
   const canAssign = demo && ticket.status === 'ESCALATED';
-  const canMove = !demo && ticket.status === 'ASSIGNED_FSE' && !ticket.endDate;
+  // View Only, or a branch whose tickets they may only see (Users & Permissions): the portal refuses the save too.
+  const mayChange = !user?.viewOnly && (!user?.editBranchIds || user.editBranchIds.includes(ticket.branchId));
+  const canMove = !demo && mayChange && ticket.status === 'ASSIGNED_FSE' && !ticket.endDate;
   // Only Proceed to Onsite: a web Pending with a reason (#159) also reads Pending but waits, it needs no new ticket.
-  const canOpenOnsite = !demo && ticket.portalStatus === 'fail' && ['hotline', 'remote'].includes(ticket.jobType);
+  const canOpenOnsite = !demo && mayChange && ticket.portalStatus === 'fail' && ['hotline', 'remote'].includes(ticket.jobType);
   const fseOptions = demo ? FSE_LIST : team.staff;
 
   return (
@@ -192,7 +197,7 @@ export default function BMTicketDetailScreen({ route, navigation }) {
         <CloseCaseButton ticket={ticket} />
 
         {/* Portal mode: the whole job ticket, as on the web Scheduler (Edit Job Ticket) */}
-        {PORTAL_URL && (
+        {PORTAL_URL && mayChange && (
           <ActionBtn styles={styles} icon="create-outline" label="Edit ticket" color={colors.manager} outline
             onPress={() => navigation.navigate('CreateTicket', { ticketId: ticket.id })} />
         )}

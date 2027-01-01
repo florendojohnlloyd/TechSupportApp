@@ -1,7 +1,8 @@
 import React, { useSyncExternalStore } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Updates from 'expo-updates';
+import { onPwaChange, updateReady } from '../utils/pwa';
 
 // Followed from app start, not with useUpdates(): that hook starts from the state at app start (this
 // app is built without live bindings, see metro.config.js), so it missed a download that finished
@@ -13,19 +14,23 @@ Updates.addUpdatesStateChangeListener(({ context }) => {
   notifyAll.forEach(notify => notify());
 });
 const subscribe = (notify) => { notifyAll.add(notify); return () => notifyAll.delete(notify); };
+// The installed web app gets its versions from the portal (its service worker, src/utils/pwa.js): a reload shows the new one.
+const [follow, isReady, restart] = Platform.OS === 'web'
+  ? [onPwaChange, updateReady, () => window.location.reload()]
+  : [subscribe, () => pending, () => Updates.reloadAsync().catch(() => {})];
 
 /**
  * A newer version of the app was downloaded (the app fetches it in the background when opened): a tap
  * restarts into it, instead of waiting for the next opening. Same look as the "View as" bar.
  */
 export default function UpdateBar() {
-  const isUpdatePending = useSyncExternalStore(subscribe, () => pending);
+  const isUpdatePending = useSyncExternalStore(follow, isReady);
   if (!isUpdatePending) return null;
   return (
     <View style={styles.wrap}>
       <TouchableOpacity
         style={styles.bar}
-        onPress={() => Updates.reloadAsync().catch(() => {})}
+        onPress={restart}
         activeOpacity={0.8}
         accessibilityRole="button"
         accessibilityLabel="New update ready. Restart the app to use it."

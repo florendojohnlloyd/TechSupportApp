@@ -18,7 +18,7 @@ export default function Sr2Card({ ticket }) {
   const [shown, setShown] = useState(null); // the picture on screen: { uri, kind, id }; no id = picked, not added yet
   const pricing = pricingOf(ticket);
   const photos = photosOf(ticket);
-  const signed = !!ticket.signatureUri;
+  const signed = !!(ticket.signedAt || ticket.signatureUri);
 
   const pick = async (kind) => {
     try {

@@ -20,11 +20,12 @@ const timed = async (Location) => {
   return { place, ms: Date.now() - t0 };
 };
 
-// With signal: the street address.
-assert.equal((await timed(fake())).place, '12 Sample St, Sample City, Metro');
+// With signal: the street address, and the coordinates beside it.
+const both = '12 Sample St, Sample City, Metro (14.55432, 121.02441)';
+assert.equal((await timed(fake())).place, both);
 // No fix in time: the last known place.
 let r = await timed(fake({ getCurrentPositionAsync: never, getLastKnownPositionAsync: async () => fix }));
-assert.equal(r.place, '12 Sample St, Sample City, Metro');
+assert.equal(r.place, both);
 assert.ok(r.ms < 200, `waited ${r.ms} ms`);
 // No fix and no last known place: says so instead of waiting.
 r = await timed(fake({ getCurrentPositionAsync: never }));
@@ -40,6 +41,8 @@ assert.equal(r.place, '14.55432, 121.02441');
 assert.ok(r.ms < 250, `waited ${r.ms} ms`);
 // Address lookup fails at once (offline geocoder): the coordinates.
 assert.equal((await timed(fake({ reverseGeocodeAsync: async () => { throw new Error('Service not available'); } }))).place, '14.55432, 121.02441');
+// An address with nothing readable in it: the coordinates.
+assert.equal((await timed(fake({ reverseGeocodeAsync: async () => [{}] }))).place, '14.55432, 121.02441');
 // No permission.
 assert.equal((await timed(fake({ requestForegroundPermissionsAsync: async () => ({ status: 'denied' }) }))).place, 'Location not available');
 // The real waits: 15 s for a fix, 5 s for the address.

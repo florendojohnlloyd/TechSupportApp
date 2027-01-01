@@ -28,7 +28,7 @@ const bucketOf = (job) => {
 export default function FSEHomeScreen({ navigation }) {
   const { colors, spacing, radius, shadow } = useTheme();
   const { user, dutyStatus, updateDutyStatus } = useAuth();
-  const { getTicketsByFSE, updateTicket, refreshJobs, portalNotice, offlineSince, loadingJobs } = useTickets();
+  const { getTicketsByFSE, updateTicket, refreshJobs, portalNotice, offlineSince, offlineWhy, loadingJobs } = useTickets();
   const [refreshing, setRefreshing] = useState(false);
   const onRefresh = async () => { setRefreshing(true); await refreshJobs(); setRefreshing(false); };
   const styles = React.useMemo(() => makeStyles(colors, spacing, radius, shadow), [colors]);
@@ -125,12 +125,17 @@ export default function FSEHomeScreen({ navigation }) {
           </View>
         </FadeIn>
 
-        {offlineSince && (
+        {offlineSince ? (
           <View style={styles.offlineBar} accessibilityRole="alert">
             <Ionicons name="cloud-offline-outline" size={18} color={colors.warning} />
             <Text style={styles.offlineText}>
-              No internet. Showing the list saved on {fmtMsgDate(offlineSince)}. {Platform.OS === 'web' ? 'Press Refresh' : 'Pull down to refresh'} when you have signal.
+              {offlineWhy === 'portal' ? 'The portal is not answering right now.' : 'No internet, or the signal is too weak.'} Showing the list saved on {fmtMsgDate(offlineSince)}. You can keep working: your updates are kept here and sent by themselves when {offlineWhy === 'portal' ? 'it is back' : 'you have signal'}.
             </Text>
+          </View>
+        ) : loadingJobs && jobs.length > 0 && (
+          <View style={styles.offlineBar} accessibilityLiveRegion="polite">
+            <ActivityIndicator size={18} color={colors.warning} />
+            <Text style={styles.offlineText}>Showing your last list. The newest one is loading…</Text>
           </View>
         )}
 

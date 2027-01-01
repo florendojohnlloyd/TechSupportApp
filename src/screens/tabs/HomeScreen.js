@@ -127,7 +127,7 @@ export default function HomeScreen({ navigation }) {
         </FadeIn>
 
         {/* Quick action: create (support) */}
-        {cfg.canCreate && (
+        {cfg.canCreate && !user?.viewOnly && (
           <AnimatedCard index={0}>
             <PressableScale style={styles.createBtn} onPress={() => navigation.navigate('CreateTicket')}>
               <Ionicons name="add-circle" size={20} color="#fff" />

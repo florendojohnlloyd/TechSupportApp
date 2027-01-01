@@ -2,14 +2,15 @@ import React from 'react';
 import { TouchableOpacity, Text, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
-import { IS_WEB, PORTAL_URL } from '../utils/portal';
+import { INSTALLED, IS_WEB, PORTAL_URL } from '../utils/portal';
 
 // Web build served by the portal (/fse), the Support Scheduler's "Mobile View": this is its "Web View" side, back to
-// the Scheduler page (which has the portal header). Not shown on phones or in demo mode. On laptops App.js also
-// shows the whole Web View | Mobile View switch beside the phone frame.
+// the Scheduler page (which has the portal header). Not shown on phones or in demo mode, nor in the
+// installed web app, which would leave its own screens for it. On laptops App.js also shows the whole Web View | Mobile
+// View switch beside the phone frame.
 export default function PortalHomeLink() {
   const { colors } = useTheme();
-  if (!IS_WEB || !PORTAL_URL) return null;
+  if (!IS_WEB || INSTALLED || !PORTAL_URL) return null;
   return (
     <TouchableOpacity
       accessibilityRole="link"

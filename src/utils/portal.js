@@ -8,19 +8,28 @@ export const IS_WEB = typeof document !== 'undefined';
 export const PORTAL_URL = IS_WEB && process.env.EXPO_PUBLIC_PORTAL_URL
   ? window.location.origin
   : (process.env.EXPO_PUBLIC_PORTAL_URL || '').replace(/\/+$/, '');
+/** The web copy opened from the phone's home screen (the installed app), not in a browser tab. */
+export const INSTALLED = IS_WEB && (!!window.matchMedia?.('(display-mode: standalone)').matches || window.navigator?.standalone === true);
+/** One person's own device (the phone app or the installed web app): it may keep the list and the case messages. */
+export const OWN_DEVICE = !IS_WEB || INSTALLED;
 
-// The portal session (an ID token that lasts an hour, and a 60-minute idle limit) must be renewed.
-// The portal website does it on its own; the app renews before a call once the last sign-in or
-// renewal is over 25 minutes old. Left unused for over 60 minutes, the session ends (portal rule).
-const RENEW_AFTER_MS = 25 * 60 * 1000;
+// The portal session (an ID token that lasts an hour, and an idle limit) must be renewed. The portal website does it on
+// its own; the app renews before a call once the last sign-in or renewal is over 5 minutes old (2027-01-01, was 25: for
+// the phone app the portal counts "unused" from the last renewal). Left unused past the limit, the session ends (portal rule).
+const RENEW_AFTER_MS = 5 * 60 * 1000;
 let renewedAt = 0;
+let renewing = null;
 let onSessionEnded = () => {};
 export const setSessionEndedHandler = (fn) => { onSessionEnded = fn; };
 
-// Web: the portal's 60-minute idle rule (portal components/session-keep-alive.tsx) reads one "last activity" stamp,
-// shared by every portal tab and /fse. The app writes it on the person's own input and at sign-in, as portal pages do,
-// and ends the session once it is 60 minutes old, so background calls (the e-sign check) never keep a session alive.
-const IDLE_MS = 60 * 60 * 1000;
+// Web: the portal's idle rule (portal components/session-keep-alive.tsx) reads one "last activity" stamp, shared by every
+// portal tab and /fse. The app writes it on the person's own input and at sign-in, as portal pages do, and ends the
+// session once it is older than the limit, so background calls (the e-sign check) never keep a session alive.
+const HOUR = 60 * 60 * 1000;
+let idleMs = HOUR;
+/** The person's own limit (`me.idleMs`: 12 hours for who works in the field); 60 minutes when the portal does not say.
+ *  Infinity: who this is, is not known yet. The portal then decides, and input does not count until it has. */
+export const setIdleMs = (ms) => { idleMs = ms > 0 ? ms : HOUR; };
 const STAMP = 'esprint_last_activity';
 let stampedAt = 0;
 const stampOf = () => { try { return Number(localStorage.getItem(STAMP)) || 0; } catch { return 0; } };
@@ -28,64 +37,101 @@ const writeStamp = (value, maxAge) => {
   try { if (value) localStorage.setItem(STAMP, value); else localStorage.removeItem(STAMP); } catch { /* storage blocked */ }
   document.cookie = `${STAMP}=${value}; path=/; max-age=${maxAge}; SameSite=Lax`;
 };
-export const idleTooLong = (now = Date.now()) => IS_WEB && stampOf() > 0 && now - stampOf() >= IDLE_MS;
+export const idleTooLong = (now = Date.now()) => IS_WEB && stampOf() > 0 && now - stampOf() >= idleMs;
 /** The person did something (throttled to 10 s, as the portal). An expired stamp is not revived: sign in again. */
 export function stampActivity(force = false) {
   const now = Date.now();
-  if (!IS_WEB || (!force && (now - stampedAt < 10000 || idleTooLong(now)))) return;
+  if (!IS_WEB || (!force && (now - stampedAt < 10000 || idleMs === Infinity || idleTooLong(now)))) return;
   stampedAt = now;
   writeStamp(String(now), 2592000);
 }
-/** In the last minute before the 60-minute sign-out: the web shows a warning (any input stamps and clears it). */
-export const idleSoon = (now = Date.now()) => IS_WEB && !!PORTAL_URL && stampOf() > 0 && now - stampOf() >= IDLE_MS - 60 * 1000 && !idleTooLong(now);
-/** Ends the portal session after 60 minutes without input, as an open portal page would. Returns true if it did. */
-export function endIfIdle() {
+/** In the last minute before that sign-out: the web shows a warning (any input stamps and clears it). */
+export const idleSoon = (now = Date.now()) => IS_WEB && !!PORTAL_URL && stampOf() > 0 && now - stampOf() >= idleMs - 60 * 1000 && !idleTooLong(now);
+
+const END_AGAIN_MS = 15 * 1000;
+let ending = null, triedAt = 0;
+/**
+ * Ends the portal session once it is unused past the limit, as an open portal page would. Without signal it waits and
+ * tries again (2027-01-01, as the portal's pages): the last screens stay usable, and input does not revive the session.
+ * True once it ended. Never rejects.
+ */
+export async function endIfIdle() {
   if (!PORTAL_URL || !idleTooLong()) return false;
-  writeStamp('', 0);
-  send('/api/auth/logout', 'POST').catch(() => {});
-  onSessionEnded();
-  return true;
+  if (!ending && Date.now() - triedAt >= END_AGAIN_MS) {
+    triedAt = Date.now();
+    ending = send('/api/auth/logout', 'POST', undefined, 10000).then(({ data }) => {
+      if (!data) return false; // not the portal's answer: the session is still there
+      writeStamp('', 0);
+      onSessionEnded();
+      return true;
+    }).catch(() => false).finally(() => { ending = null; });
+  }
+  return ending || false;
 }
 
-async function send(path, method, body) {
-  let res;
-  try {
-    res = await fetch(PORTAL_URL + path, {
+// A call gives up after a while, and that counts as no signal: on a weak one a phone can wait for minutes. Longer for what
+// the portal waits for too (NetSuite, pictures, the e-mail to the client), for signing in (staging sleeps: its first answer
+// can take a minute), and for other changes: unlike the steps, they are not sent again by themselves.
+const LIMIT_MS = 25 * 1000;
+const LONG_LIMIT_MS = 90 * 1000;
+const limitOf = (path, method) => (/^\/api\/auth\/|netsuite|service-report|[?&](me|case|q)=/.test(path)
+  || (method !== 'GET' && path !== '/api/scheduler/my-jobs') ? LONG_LIMIT_MS : LIMIT_MS);
+
+const noSignal = (message = 'No internet connection. Check your signal or Wi-Fi and try again.') => Object.assign(new Error(message), { offline: true });
+const sessionEnded = () => Object.assign(new Error('Your session ended. Please sign in again.'), { status: 401, sessionEnded: true });
+
+/** { res, data }: `data` is null when the answer is not the portal's own (JSON) but its host's, e.g. an error page. */
+async function send(path, method, body, limit = limitOf(path, method)) {
+  // A renewal on its way brings the old session's cookies: they must not land after a sign-out or a new sign-in.
+  if (path !== '/api/auth/refresh' && path.startsWith('/api/auth/')) await renewing?.catch(() => {});
+  const stop = new AbortController();
+  const call = async () => {
+    const res = await fetch(PORTAL_URL + path, {
       method,
       credentials: 'include',
       headers: body ? { 'Content-Type': 'application/json' } : undefined,
       body: body ? JSON.stringify(body) : undefined,
+      signal: stop.signal,
     });
-  } catch {
-    // fetch only throws when the portal can't be reached at all (no signal, no Wi-Fi).
-    throw Object.assign(new Error('No internet connection. Check your signal or Wi-Fi and try again.'), { offline: true });
+    const data = await res.json().catch((e) => { if (e.name === 'SyntaxError') return null; throw e; });
+    return { res, data: data && typeof data === 'object' ? data : null };
+  };
+  try {
+    return await within(call(), limit);
+  } catch (e) {
+    // The portal can't be reached at all (no signal, no Wi-Fi), the answer broke off, or it takes too long.
+    stop.abort();
+    throw e.message === 'timeout' ? noSignal('The portal did not answer in time. Check your signal or Wi-Fi and try again.') : noSignal();
   }
-  return { res, data: await res.json().catch(() => ({})) };
 }
 
-// Calls the portal with its session cookie, which the phone keeps after /api/auth/login.
-// Throws the portal's own message, with .status (HTTP code), .data, and .sessionEnded on a 401.
-export async function portalFetch(path, { method = 'GET', body } = {}) {
+// Calls the portal with its session cookie, which the phone keeps after /api/auth/login. `limit`: milliseconds to wait.
+// Throws the portal's own message, with .status (HTTP code), .data, .sessionEnded on a 401, and .offline without signal.
+export async function portalFetch(path, { method = 'GET', body, limit = limitOf(path, method) } = {}) {
   const isAuth = path.startsWith('/api/auth/');
-  if (!isAuth && endIfIdle()) {
-    throw Object.assign(new Error('Your session ended. Please sign in again.'), { status: 401, sessionEnded: true });
-  }
+  const signsIn = path === '/api/auth/login' || path === '/api/auth/set-password';
+  if (!isAuth && idleTooLong()) throw await endIfIdle() ? sessionEnded() : noSignal();
   if (path === '/api/auth/logout' && IS_WEB) writeStamp('', 0); // as the portal's own sign-out
+  // As the portal's login page: a stamp left from days ago must not end the new session. Also before the call: a sign-out
+  // for that old stamp would take the new session's cookies with it.
+  if (signsIn) { await ending; stampActivity(true); }
   if (!isAuth && Date.now() - renewedAt > RENEW_AFTER_MS) {
-    const renewal = await send('/api/auth/refresh', 'POST');
-    if (renewal.res.ok) renewedAt = Date.now();
+    renewing = renewing || send('/api/auth/refresh', 'POST', undefined, limit)
+      .then(({ res, data }) => { if (res.ok && data) renewedAt = Date.now(); }).finally(() => { renewing = null; });
+    await renewing;
   }
-  const { res, data } = await send(path, method, body);
-  if (res.status === 401 && !isAuth) {
+  const { res, data } = await send(path, method, body, limit);
+  if (res.status === 401 && data?.error && !isAuth) {
     onSessionEnded();
-    throw Object.assign(new Error('Your session ended. Please sign in again.'), { status: 401, sessionEnded: true });
+    throw sessionEnded();
   }
-  if (!res.ok) {
-    throw Object.assign(new Error(data.error || data.message || `Portal error ${res.status}`), { status: res.status, data });
+  if (!res.ok || !data) {
+    throw Object.assign(new Error(data?.error || data?.message || `The portal is not answering right now (${res.status}). Please try again in a few minutes.`),
+      { status: res.status, data: data || {} });
   }
-  if (path === '/api/auth/login' || path === '/api/auth/set-password') { // both sign in
+  if (signsIn) {
     renewedAt = Date.now();
-    stampActivity(true); // as the portal's login page: a stamp left from days ago must not end the new session
+    stampActivity(true);
   }
   return data;
 }
@@ -200,6 +246,7 @@ function jobAsTicket(j, owner) {
     createdAt: j.created_at ? new Date(j.created_at) : new Date(),
     updatedAt: j.updated_at ? new Date(j.updated_at) : new Date(),
     history: [],
+    signedAt: j.client_signed_at || '', // when the client signed this visit's report
     // The FSE's service report saved on the portal (findings, fee, times, parts, notes), the same on every device.
     // The portal keeps only the report's own fields, never the status.
     ...(j.service_report || {}),

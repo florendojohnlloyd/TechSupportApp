@@ -89,9 +89,10 @@ export default function FSETicketDetailScreen({ route, navigation }) {
           setModal({ type: 'success', variant: 'info', title: 'Ticket changed', message: 'Someone already updated this ticket. It now shows the current step.' });
           return;
         }
-        // A new visit does its own steps: an earlier visit's times would skip them (they stay in the history).
+        // A new visit does its own steps: an earlier visit's times would skip them (they stay in the history), and its
+        // signature is not this visit's: the client signs again.
         update('ONSITE', `${user.name} started onsite service`, Object.fromEntries(
-          ['ongoingAt', 'ongoingLocation', 'arrivalAt', 'arrivalLocation', 'closedBy', 'closedAt', 'closedLocation'].filter(k => (now || ticket)[k]).map(k => [k, null]),
+          ['ongoingAt', 'ongoingLocation', 'arrivalAt', 'arrivalLocation', 'closedBy', 'closedAt', 'closedLocation', 'esignToken', 'signatureUri', 'signedAt'].filter(k => (now || ticket)[k]).map(k => [k, null]),
         ));
       },
     });
@@ -190,6 +191,7 @@ export default function FSETicketDetailScreen({ route, navigation }) {
   const isPending = ticket.status === 'SERVICE_PENDING';
   const isClosed = isDone(ticket.status);
   const canRequest = isOnsite || isPending;
+  const signed = !!(ticket.signedAt || ticket.signatureUri); // what the client signed stays as it was (the portal keeps it too)
 
   // ─── Service phase (drives sequential buttons) ───────────────
   // Phone support skips all onsite steps → goes directly to done
@@ -431,7 +433,7 @@ export default function FSETicketDetailScreen({ route, navigation }) {
             </View>
 
             <Text style={[styles.reqHint, { color: colors.textMuted, marginBottom: 6 }]}>
-              Tap ☐ to mark parts actually used on-site
+              {signed ? 'The client signed this report, so the parts used can no longer change.' : 'Tap ☐ to mark parts actually used on-site'}
             </Text>
 
             {/* Backup parts — same row style as requisitioned, PENDING pill */}
@@ -450,6 +452,7 @@ export default function FSETicketDetailScreen({ route, navigation }) {
                     <TouchableOpacity
                       style={styles.reqPartCheckRow}
                       activeOpacity={0.7}
+                      disabled={signed}
                       onPress={() => {
                         const updated = ticket.backupParts.map(bp =>
                           bp.code === p.code ? { ...bp, usedOnSite: !bp.usedOnSite, changedAt: new Date().toISOString() } : bp
@@ -489,6 +492,7 @@ export default function FSETicketDetailScreen({ route, navigation }) {
                         <TouchableOpacity
                           style={styles.reqPartCheckRow}
                           activeOpacity={0.7}
+                          disabled={signed}
                           onPress={() => {
                             const updatedReqs = ticket.partsRequests.map(r => {
                               if (r.id !== req.id) return r;
