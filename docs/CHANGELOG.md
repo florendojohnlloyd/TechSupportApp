@@ -4,6 +4,7 @@ Newest first. Add a line with every change to the app (and to the portal pieces 
 
 ## 2027-01-02
 
+- **Staging has the web app:** Render deploy of `sandbox` `cfdd72d9` by Claude on the owner's go, live 5:46 AM (app `e0ff700`, web build `594992cfa9fe`). Checked there without a sign-in, in a browser set up as a phone: the installed app opens its own login, Chrome offers to install it, it opens again without signal, and the portal's routes refuse a caller who is not signed in. Not tried yet: signed in on staging, a real Android phone or iPhone, and a real notification.
 - **Tech Support as an app on the phone, notifications, 12 hours, and nine fixes (owner's go for staging; branch `feat/web-app` on top of `feat/sr2`; portal branch `feat/scheduler-web-app`). The Android app on phones is not updated yet.**
   - **Installable web app:** `/fse` can be installed on Android and iPhone, with its own icon, opens without signal with the last list, has its own login screen, and says when a new version is ready. New `web/` (manifest, icons, service worker), `src/utils/pwa.js`, `src/components/AppBar.js`; `scripts/publish-web.mjs` publishes them.
   - **Notifications** in the installed web app when somebody schedules, moves or cancels the FSE's ticket; a tap opens it. Turned on once per phone (strip above the tabs, or Profile). Portal: `/api/scheduler/push`.
