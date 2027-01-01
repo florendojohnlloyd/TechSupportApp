@@ -37,6 +37,12 @@ const joinLists = (k, a, b) => {
 export const backupPartsOf = (t) => (t.backupParts || []).filter(p => !p.off);
 
 /**
+ * Takes an earlier visit's tick off a part. Dated right after that tick: one that a companion made since then, on the new
+ * visit, stays.
+ */
+const untick = (p) => (p.usedOnSite ? { ...p, usedOnSite: false, changedAt: new Date((Date.parse(p.changedAt) || 0) + 1).toISOString() } : p);
+
+/**
  * The back-up parts a checklist saves. They are joined with everyone else's, so leaving one out does not remove it: one
  * this person (`by`) picked before and not now is marked `off`. The checklist comes before the visit, so a tick already
  * there is an earlier visit's, and is taken off. A companion's parts stay, and so does a tick this phone has not seen.
@@ -46,9 +52,21 @@ export const checklistParts = (t, picked, by, now = new Date().toISOString()) =>
   return [
     ...picked.map(p => ({ code: p.name, name: p.name, qty: p.qty, by, ...(had.some(h => h.code === p.name && h.changedAt) && { changedAt: now }) })),
     ...had.filter(h => !picked.some(p => p.name === h.code))
-      .map(h => (h.by === by || h.usedOnSite ? { ...h, usedOnSite: false, off: h.off || h.by === by, changedAt: now } : h)),
+      .map(h => (h.by === by ? { ...h, usedOnSite: false, off: true, changedAt: now } : untick(h))),
   ];
 };
+
+/**
+ * What a Start Onsite changes besides the status. A new visit does its own steps: an earlier visit's times would skip them
+ * (they stay in the history), and its signature is not this visit's: the client signs again. Was that visit finished, then
+ * its parts are not ticked as used any more either: the client signed for those.
+ */
+export const startFields = (t) => ({
+  ...Object.fromEntries(['ongoingAt', 'ongoingLocation', 'arrivalAt', 'arrivalLocation', 'closedBy', 'closedAt', 'closedLocation', 'esignToken', 'signatureUri', 'signedAt']
+    .filter(k => t[k]).map(k => [k, null])),
+  ...(t.closedAt && t.backupParts && { backupParts: t.backupParts.map(untick) }),
+  ...(t.closedAt && t.partsRequests && { partsRequests: t.partsRequests.map(r => ({ ...r, ...(r.parts && { parts: r.parts.map(untick) }) })) }),
+});
 
 /**
  * Whether a kept field is newer than what the portal answered: not sent, refused, or changed or sent since the list was
@@ -86,10 +104,12 @@ export const trimReport = (r, portal, before) => {
   return rest.some(([k]) => !META.includes(k)) ? Object.fromEntries(rest) : null;
 };
 
-/** The kept copy after a change: the fields on top, and marked as not sent yet. */
+/** The kept copy after a change: the fields on top, and marked as not sent yet. What is added to is joined: a second open
+ *  copy of the app may have added something else that is not sent yet. */
 export const changedReport = (r = {}, fields, now = Date.now()) => ({
   ...r,
   ...fields,
+  ...Object.fromEntries(LISTS.filter(k => r[k] && fields[k]).map(k => [k, joinLists(k, r[k], fields[k])])),
   keptAt: now,
   unsent: [...new Set([...(r.unsent || []), ...Object.keys(fields)])],
 });

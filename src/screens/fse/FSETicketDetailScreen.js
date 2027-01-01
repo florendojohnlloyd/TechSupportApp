@@ -3,11 +3,12 @@ import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity,
   TextInput, ActivityIndicator, Platform
 } from 'react-native';
+import { usePreventRemove } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Location from 'expo-location';
 import { captureLocation as captureLocationWith, within } from '../../utils/location';
-import { backupPartsOf } from '../../utils/reports';
+import { backupPartsOf, startFields } from '../../utils/reports';
 import { useAuth } from '../../context/AuthContext';
 import { useTickets } from '../../context/TicketContext';
 import { useTheme } from '../../context/ThemeContext';
@@ -58,6 +59,10 @@ export default function FSETicketDetailScreen({ route, navigation }) {
   const ticket = getTicket(ticketId);
   const msgs = useCaseMessages(ticket?.jtNo);
 
+  // The browser's Back with one of these open closes it, as a phone's does, and what is typed in it stays; not the ticket.
+  const closeFindings = () => { setShowFindings(false); setPendingCloseLocation(''); };
+  usePreventRemove(!!ticket && (showFindings || showPartsModal || showBudgetModal), () => { closeFindings(); setShowPartsModal(false); setShowBudgetModal(false); });
+
   if (!ticket) return <View style={styles.center}>{loadingJobs ? <ActivityIndicator size="large" color={colors.primary} /> : <Text style={{ color: colors.text, textAlign: 'center', padding: 24 }}>This ticket is no longer on your list. Please call the office.</Text>}</View>;
 
   const update = (status, note, extra = {}) => {
@@ -89,11 +94,7 @@ export default function FSETicketDetailScreen({ route, navigation }) {
           setModal({ type: 'success', variant: 'info', title: 'Ticket changed', message: 'Someone already updated this ticket. It now shows the current step.' });
           return;
         }
-        // A new visit does its own steps: an earlier visit's times would skip them (they stay in the history), and its
-        // signature is not this visit's: the client signs again.
-        update('ONSITE', `${user.name} started onsite service`, Object.fromEntries(
-          ['ongoingAt', 'ongoingLocation', 'arrivalAt', 'arrivalLocation', 'closedBy', 'closedAt', 'closedLocation', 'esignToken', 'signatureUri', 'signedAt'].filter(k => (now || ticket)[k]).map(k => [k, null]),
-        ));
+        update('ONSITE', `${user.name} started onsite service`, startFields(now || ticket));
       },
     });
   };
@@ -670,7 +671,7 @@ export default function FSETicketDetailScreen({ route, navigation }) {
         key={ticketId} // a kept draft (back / Escape) must not show on another job
         visible={showFindings}
         onConfirm={handleFindingsConfirm}
-        onCancel={() => { setShowFindings(false); setPendingCloseLocation(''); }}
+        onCancel={closeFindings}
       />
 
       {/* ─── Service Summary Sheet (shown after Mark as Done) ─── */}

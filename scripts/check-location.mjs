@@ -14,9 +14,9 @@ const fake = (over = {}) => ({
   reverseGeocodeAsync: async () => [{ name: '12 Sample St', city: 'Sample City', region: 'Metro' }],
   ...over,
 });
-const timed = async (Location) => {
+const timed = async (Location, isWeb = false) => {
   const t0 = Date.now();
-  const place = await captureLocation(Location, false, waits);
+  const place = await captureLocation(Location, isWeb, waits);
   return { place, ms: Date.now() - t0 };
 };
 
@@ -45,6 +45,17 @@ assert.equal((await timed(fake({ reverseGeocodeAsync: async () => { throw new Er
 assert.equal((await timed(fake({ reverseGeocodeAsync: async () => [{}] }))).place, '14.55432, 121.02441');
 // No permission.
 assert.equal((await timed(fake({ requestForegroundPermissionsAsync: async () => ({ status: 'denied' }) }))).place, 'Location not available');
+// In a browser: no question of our own first (it could wait forever, or be answered "denied" wrongly); the browser's own
+// question while the place is read gets its time; and it still ends when nothing comes.
+const asked = [];
+const web = (over) => timed(fake({ requestForegroundPermissionsAsync: () => { asked.push(1); return never(); }, reverseGeocodeAsync: async () => { throw new Error('none on web'); }, ...over }), true);
+assert.equal((await web()).place, '14.55432, 121.02441');
+assert.equal((await web({ getCurrentPositionAsync: () => new Promise(r => setTimeout(r, 2 * waits.gps, fix)) })).place, '14.55432, 121.02441');
+assert.equal((await web({ getCurrentPositionAsync: async () => { throw new Error('User denied Geolocation'); } })).place, 'Location not available');
+r = await web({ getCurrentPositionAsync: never });
+assert.equal(r.place, 'Location not available');
+assert.ok(r.ms < 400, `waited ${r.ms} ms`);
+assert.equal(asked.length, 0);
 // The real waits: 15 s for a fix, 5 s for the address.
 const { WAITS } = await import('../src/utils/location.js');
 assert.deepEqual(WAITS, { gps: 15000, address: 5000 });

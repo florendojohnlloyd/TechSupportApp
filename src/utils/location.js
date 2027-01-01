@@ -13,13 +13,14 @@ export const within = (promise, ms) => {
 /** Location = expo-location, passed in so scripts/check-location.mjs can run this without a phone. */
 export async function captureLocation(Location, isWeb, waits = WAITS) {
   try {
-    const { status } = await Location.requestForegroundPermissionsAsync();
-    if (status !== 'granted') return 'Location not available';
+    // A browser asks by itself when the place is read: its own limit starts after the answer, so ours is longer there. Asked
+    // before that, it has no limit at all, and an iPhone can say "denied" of a permission it has (2027-01-02).
+    if (!isWeb && (await Location.requestForegroundPermissionsAsync()).status !== 'granted') return 'Location not available';
     const loc = await within(Location.getCurrentPositionAsync({
       accuracy: Location.Accuracy.High, // GPS itself: works without internet, unlike the Wi-Fi/cell "Balanced" fix
       // Web: expo-location lets the browser reuse its last fix (maximumAge Infinity), so Arrival and Done would get Ongoing's place
       ...(isWeb && { maximumAge: 0, timeout: waits.gps }),
-    }), waits.gps).catch(() => Location.getLastKnownPositionAsync({ maxAge: LAST_KNOWN_MAX_AGE_MS }));
+    }), isWeb ? 4 * waits.gps : waits.gps).catch(() => Location.getLastKnownPositionAsync({ maxAge: LAST_KNOWN_MAX_AGE_MS }));
     if (!loc) return 'Location not available';
     // No address (always on web: reverseGeocodeAsync returns [] there; or the geocoder failed or was too slow): the coordinates
     // alone; the portal adds the address. With one, both are saved (2027-01-01): the address can be the next building's.

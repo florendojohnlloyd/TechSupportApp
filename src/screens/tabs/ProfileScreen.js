@@ -69,7 +69,7 @@ export default function ProfileScreen({ navigation }) {
     }
     updateProfile({ name: form.name.trim(), email: form.email.trim(), phone: form.phone.trim() });
     setEditing(false);
-    setModal({ type: 'success', variant: 'success', title: 'Saved', message: 'Your profile has been updated.' });
+    setModal({ type: 'success', variant: 'success', title: 'Saved', message: 'Saved on this phone only. To change it for the office, ask your Scheduler admin.' });
   };
 
   const doLogout = () => setModal({

@@ -75,6 +75,7 @@ export default function PortalCreateTicketScreen({ navigation, route }) {
   const [editing] = useState(() => (manager && route?.params?.ticketId ? getTicket(route.params.ticketId)?.job || null : null));
   // A new ticket's own id, the same with each try: when the answer to a save gets lost, saving again makes no second ticket.
   const [id, setId] = useState(newId);
+  const sent = useRef([]); // what this form has sent so far: a save that failed can have arrived
   // The branches this person may change tickets of, and the one the ticket already has.
   const branches = team.branches.filter(b => !user?.editBranchIds || user.editBranchIds.includes(b.id) || b.id === editing?.branch_id);
   const [rawForm, setForm] = useState(() => ({
@@ -170,12 +171,20 @@ export default function PortalCreateTicketScreen({ navigation, route }) {
   const saveSupport = async (status) => {
     if (!form.branch_id) { setError('Choose a branch.'); return; }
     setError(''); setSaving(true);
+    const tries = sent.current;
+    sent.current = [...tries, form];
     try {
-      await createTicket({ ...form, id, status, date: todayIso() });
-      // As the Scheduler has it: an earlier try, whose answer got lost, can have made it with another status.
-      const made = getTicket(id)?.portalStatus || status;
+      // `already`: the ticket as it is, when an earlier try made it and its answer got lost. It can have another status, and
+      // not have what was changed here after that try.
+      const { already } = await createTicket({ ...form, id, status, date: todayIso() });
+      const { portalStatus: made = already?.status || status, job = already || form } = getTicket(id) || {};
+      const text = (v) => (v || '').trim();
+      const left = ['type', 'jt_no', 'customer', 'location', 'machine', 'serial_no', 'branch_id', 'status_note']
+        .some(k => tries.some(t => text(job[k]) === text(t[k]) && text(form[k]) !== text(t[k])));
       setId(newId());
-      setDone(made === 'support' ? 'Saved as Ongoing Support in the Scheduler.' : 'Saved as Done: solved on the call.');
+      sent.current = [];
+      setDone(left ? 'An earlier try already made this ticket, with what the form had then. What you changed after it is not saved: please ask your Service Manager to change the ticket.'
+        : made === 'support' ? 'Saved as Ongoing Support in the Scheduler.' : 'Saved as Done: solved on the call.');
     } catch (e) {
       setError(e.message);
     } finally {
@@ -189,14 +198,17 @@ export default function PortalCreateTicketScreen({ navigation, route }) {
     const problem = jobError(f, staffIds);
     if (problem) { setError(problem); return; }
     setError(''); setSaving(true);
+    const job = jobFields(f, staffIds, team.staff, editing), tries = sent.current;
+    sent.current = [...tries, job];
     try {
       await saveJob({
-        ...jobFields(f, staffIds, team.staff, editing),
+        ...job,
         // An edit also sends the ticket as it was opened: the portal keeps what someone else saved since. (`status_was`:
-        // a portal from before `was`.)
-        ...(editing ? { id: editing.id, status_was: editing.status, was: wasOf(editing) } : { id }),
+        // a portal from before `was`.) `tries`: the same for a new ticket that an earlier try already made.
+        ...(editing ? { id: editing.id, status_was: editing.status, was: wasOf(editing) } : { id, tries }),
       });
       setId(newId());
+      sent.current = [];
       setDone(editing ? 'Saved. The portal Scheduler shows the change now.'
         : absence ? `${names()}: ${f.type === 'leave' ? 'on leave' : 'absent'} on ${dayText(day)}.`
           : `Assigned to ${names()} on ${dayText(day)}. It is on their Home and in the portal Scheduler now.`);

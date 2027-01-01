@@ -16,7 +16,8 @@ import {
 // The first demo's e-sign server, used only in the demo without a portal. With a portal the
 // portal sends the email and keeps the signature (/api/scheduler/sign-requests).
 const ESIGN_BASE_URL = 'https://esign-server.vercel.app';
-import { PORTAL_URL, photosWithImages, portalFetch } from '../utils/portal';
+import { INSTALLED, PORTAL_URL, photosWithImages, portalFetch } from '../utils/portal';
+import { IOS } from '../utils/pwa';
 import { PHOTO_LABEL, peso, photosOf, priceLabel, priceRows, pricesOutdated, pricingOf, totalText } from '../utils/pricing';
 import Sr2Card from './Sr2Card';
 import { feeLabel, hasFee, serviceText, backupPartsOf } from '../utils/reports';
@@ -253,7 +254,10 @@ ${picsHtml}
     setPrinting(true);
     try {
       if (Platform.OS === 'web' && typeof document !== 'undefined') {
+        // It stays until the next print: an iPhone reads the pages again after a printer is picked.
+        document.getElementById('fse-print')?.remove();
         const iframe = document.createElement('iframe');
+        iframe.id = 'fse-print';
         iframe.style.position = 'fixed';
         iframe.style.right = '0';
         iframe.style.bottom = '0';
@@ -267,12 +271,7 @@ ${picsHtml}
         doc.close();
         await Promise.all([...doc.images].map(img => img.decode().catch(() => {})));
         iframe.contentWindow.focus();
-        setTimeout(() => {
-          iframe.contentWindow.print();
-          setTimeout(() => {
-            try { document.body.removeChild(iframe); } catch {}
-          }, 1000);
-        }, 300);
+        setTimeout(() => iframe.contentWindow?.print(), 300);
       } else {
         await Print.printAsync({ html: buildHtml() });
       }
@@ -473,6 +472,9 @@ ${picsHtml}
               <Text style={pStyles.printBtnText}>Print</Text>
             </TouchableOpacity>
           </View>
+          {IOS && INSTALLED && (
+            <Text style={[pStyles.sigCaption, { textAlign: 'center', paddingHorizontal: 16, paddingBottom: 12 }]}>Nothing opens? Update the iPhone to iOS 27.3, or open this ticket in Safari and print it there.</Text>
+          )}
         </View>
       </View>
     </Modal>

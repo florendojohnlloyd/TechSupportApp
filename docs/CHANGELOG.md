@@ -2,14 +2,48 @@
 
 Newest first. Add a line with every change to the app (and to the portal pieces the app depends on).
 
+## 2027-01-02
+
+- **Tech Support as an app on the phone, notifications, 12 hours, and nine fixes (owner's go for staging; branch `feat/web-app` on top of `feat/sr2`; portal branch `feat/scheduler-web-app`). The Android app on phones is not updated yet.**
+  - **Installable web app:** `/fse` can be installed on Android and iPhone, with its own icon, opens without signal with the last list, has its own login screen, and says when a new version is ready. New `web/` (manifest, icons, service worker), `src/utils/pwa.js`, `src/components/AppBar.js`; `scripts/publish-web.mjs` publishes them.
+  - **Notifications** in the installed web app when somebody schedules, moves or cancels the FSE's ticket; a tap opens it. Turned on once per phone (strip above the tabs, or Profile). Portal: `/api/scheduler/push`.
+  - **12 hours** instead of 60 minutes before an unused sign-in ends, for FSEs. The app takes the limit from the portal (`me.idleMs`).
+  - **Street address** next to the coordinates, added by the portal once its Amazon Location key is set. Phones now send both the address and the coordinates. Profile links to Amazon's data sources, which Amazon asks for.
+  - **No step is lost:** every step and report is written on the phone before it is sent, one sender sends them in order, and a list asked for earlier never puts an older status back (`src/utils/saves.js`, `scripts/check-saves.mjs`). A call gives up after 25 seconds (90 for pictures, NetSuite, e-mail and sign-in). When the portal itself is down, an FSE goes on with the kept list, as without signal.
+  - **Two FSEs on one ticket:** the first Done counts; the other one is told who finished it, and the findings stay as saved.
+  - **The client's signature belongs to one visit:** a ticket opened again starts without it. After the client signed, the parts used are locked too, as the prices already were.
+  - **A New Ticket form sent twice makes one ticket** (also a Branch Manager's onsite ticket).
+  - **View Only** people and branches (Users & Permissions) no longer see the buttons that change tickets.
+  - **Two more looks at all of it found 40 small faults; 39 were fixed the same day, one that practically never happens is left.** In the app:
+    - Two people on one phone: when somebody else signed in to the portal in the same browser, the installed app stops and asks to sign in again. No step, report or NetSuite report is sent under the other person's name (`for` with each, `email` in the list); it waits for the person who did it.
+    - The app open twice on one phone (installed and in a tab): a tab in the background no longer sends, only one of the two sends a NetSuite report, and what each one added (parts, budget, notes) is joined instead of the last one winning.
+    - Coming back to the installed app loads the list again (on an iPhone a tapped notification only brings the app to the front).
+    - *Start Onsite* on a ticket that was finished before also takes off the "used" ticks of the earlier visit's parts (`startFields`). One sent late does not take off what a companion ticked on the new visit.
+    - A picture just added stays on the ticket when an older list arrives after it.
+    - The phone's Back with the findings, parts or budget form open closes the form only, and keeps what was typed.
+    - A new ticket whose answer got lost: saving again sends what the form sent before (`tries`), so a correction made in between is saved (Branch Manager), or the app says it was not (Support; `already` in the portal's answer).
+    - Location on the web: the browser's own question gets a minute, and an iPhone that wrongly says "denied" no longer stops it.
+    - Print on an iPhone keeps the pages until the next print, and says what to do when nothing opens. A camera picture is no longer lost when the browser clears up meanwhile.
+    - *Close NetSuite case* is hidden on a ticket of a branch the person may only look at. The words about saved updates now say to keep the app open, or to open it again: a phone cannot send while the app is closed.
+    - Checks in `scripts/check-reports.mjs` and `scripts/check-location.mjs`.
+
+## 2026-12-28
+
+- **The service report print/PDF no longer has "All Parts Requested"** (Melwin, `d30735a` on `feat/sr2`, also on `main` as `60f3d06`): Parts Used On-Site, the prices and Budget Requests stay. `ServiceSummarySheet.js`. Not on phones or staging yet: needs an app update and a new web build.
+
+## 2026-12-27
+
+- **App update published (owner's go):** EAS Update group `c6075105-9d05-4586-87b3-953f119089c9` (channel `main`, Android, runtime 1.1.0, app `7b4a45a`), 2:21 PM: SR 2 price check with VAT, pictures, and the fixes from the full scan. Its bundle has the staging address and the SR 2 cards. Not tried on a phone before publishing (picking a picture on Android is still to be tested).
+- **Staging has SR 2 and the high-bug fixes:** Render deploy of `sandbox` `4e7fdffb` by Claude on the owner's go, live 10:16 AM. Checked without a login: the new web build answers 200, `/api/scheduler/service-report` 401. The owner's test of SR 2 comes next.
+
 ## 2026-12-26
 
-- **SR 2: final price check with VAT, pictures, and SR 2 on the web Schedule (owner; branch `feat/sr2` `8b4936a` on top of `fix/high-bugs`; portal branch `feat/scheduler-sr2` `954e69ad`). Pushed to staging's branch with the web build (`sandbox` `4e7fdffb`, `index-a2df85d6…js`), deploy by hand pending; not on phones yet.**
+- **SR 2: final price check with VAT, pictures, and SR 2 on the web Schedule (owner; branch `feat/sr2` `8b4936a` on top of `fix/high-bugs`; portal branch `feat/scheduler-sr2` `954e69ad`). Pushed to staging's branch with the web build (`sandbox` `4e7fdffb`, `index-a2df85d6…js`), live there since 2026-12-27 10:16; on phones by the app update of the same day.**
   - **Check prices / Revise prices** (`Sr2Card.js`, `PriceCheckSheet.js`, `src/utils/pricing.js`): from On Arrival on, and in the service summary. Standard or special price, a price for each part used and for the service, *VAT in* or *VAT ex*; net, 12% VAT and total are computed. Prices are typed by hand. An empty price is refused (0 = free). When the parts used change after the check, the card says to check again. After the client signed, the prices can no longer change; a new price while the sign link is open ends that link (send the email again). *Send Email* is refused when the parts used changed after the check or this phone's prices are not the saved ones (the portal checks both too). When two phones check prices, the later check stays and the other phone is told. On a second visit the earlier visit's prices no longer count, so its new service charge shows.
   - **Add SR 2 picture / Add reference** (`src/utils/photo.js`, `photo.web.js`): saved small on the portal, at most 20 a ticket; needs signal (a picture is not kept to send later). On Android it picks a picture already in the phone (no new APK needed); on an iPhone only one saved in Files. Taking one inside the app needs a new APK. Not tried on a phone yet, only on the web build.
   - The print/PDF, preview and sign email show the checked prices with VAT and total; the NetSuite text has the service price and total only when they were checked before *Done* (it is sent once, at Done); the pictures are the last pages of the print. A heading no longer stays alone at the bottom of a printed page.
   - **Order:** the portal branch first (it keeps the prices and pictures). Checks in `scripts/check-reports.mjs`.
-- **Fixes from the full scan of the app and the Scheduler (branch `fix/high-bugs`; portal branch `fix/scheduler-high-bugs`). The portal part is pushed to staging's branch (`sandbox` `3c4d2cf3`), deploy by hand pending; the app is not on phones yet.**
+- **Fixes from the full scan of the app and the Scheduler (branch `fix/high-bugs`; portal branch `fix/scheduler-high-bugs`). The portal part is pushed to staging's branch (`sandbox` `3c4d2cf3`), live there since 2026-12-27 10:16; on phones by the app update of the same day.**
   - **A companion's newer report shows.** The phone's kept copy was put on top of the portal's report for good, so an FSE kept seeing their own old findings, and their next note or parts request erased the companion's. Now only what the portal does not have yet comes from the phone, the notes, parts requests, budget requests and back-up parts of everyone are joined (the portal joins them too; a part ticked as used stays ticked; a checklist done again takes off the person's own earlier picks and an earlier visit's ticks: `checklistParts`), and what the portal has leaves the phone's kept copy, also for a start without signal (`withReport`, `trimReport` in `src/utils/reports.js`). *Start Onsite* loads the list first (8 seconds at most; without signal it goes on), so it no longer undoes a companion's start, arrival or Done.
   - **A cancelled, rescheduled or finished ticket stays so.** The portal refuses a step on it; the app shows the portal's reason and reloads the list, also for a status kept without signal (before, that one was dropped without a word). The message names the ticket.
   - **A report the portal refuses is said.** When the FSE is no longer on the ticket the details stay on the phone and are sent by themselves once they are on it again (before, never).

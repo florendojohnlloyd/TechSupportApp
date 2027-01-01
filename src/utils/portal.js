@@ -79,6 +79,8 @@ const limitOf = (path, method) => (/^\/api\/auth\/|netsuite|service-report|[?&](
 
 const noSignal = (message = 'No internet connection. Check your signal or Wi-Fi and try again.') => Object.assign(new Error(message), { offline: true });
 const sessionEnded = () => Object.assign(new Error('Your session ended. Please sign in again.'), { status: 401, sessionEnded: true });
+/** Ends the sign-in in the app; to be thrown. */
+export const endSession = () => { onSessionEnded(); return sessionEnded(); };
 
 /** { res, data }: `data` is null when the answer is not the portal's own (JSON) but its host's, e.g. an error page. */
 async function send(path, method, body, limit = limitOf(path, method)) {
@@ -121,10 +123,7 @@ export async function portalFetch(path, { method = 'GET', body, limit = limitOf(
     await renewing;
   }
   const { res, data } = await send(path, method, body, limit);
-  if (res.status === 401 && data?.error && !isAuth) {
-    onSessionEnded();
-    throw sessionEnded();
-  }
+  if (res.status === 401 && data?.error && !isAuth) throw endSession();
   if (!res.ok || !data) {
     throw Object.assign(new Error(data?.error || data?.message || `The portal is not answering right now (${res.status}). Please try again in a few minutes.`),
       { status: res.status, data: data || {} });

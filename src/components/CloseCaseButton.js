@@ -22,7 +22,8 @@ export default function CloseCaseButton({ ticket }) {
 
   const caseNo = (ticket?.jtNo || '').replace(/\D/g, '');
   const open = ticket?.nsStatus && !ticket.nsStatus.closed;
-  if (!PORTAL_URL || !user?.canCloseCase || viewAs || !caseNo) return result ? <Result result={result} onClose={() => setResult(null)} /> : null;
+  const seesOnly = !!user?.editBranchIds && !user.editBranchIds.includes(ticket?.branchId); // a Viewing Only branch: the portal refuses it
+  if (!PORTAL_URL || !user?.canCloseCase || seesOnly || viewAs || !caseNo) return result ? <Result result={result} onClose={() => setResult(null)} /> : null;
   if (!open && !result) return null;
 
   const done = isDone(ticket.status);

@@ -38,18 +38,27 @@ Metro runs on port 8081. The emulator reaches it at the PC's LAN address (`exp:/
 | iPhone, to keep | A build from EAS (TestFlight or ad hoc) | Needs the Apple Developer account |
 | No iPhone or Mac | An iPhone simulator in the browser (see below) | A simulator, not a phone |
 | Browser | Press `w` in the Expo terminal | Demo mode only (see below) |
-| Browser, signed in to the portal | A web build served from the portal's own address (see below) | Test only (since 2026-12-15) |
+| Browser, signed in to the portal | A web build served from the portal's own address (see below) | `/fse` on the portal |
+| Phone, as an installed web app | The same web build, added to the home screen (see below) | Staging since 2027-01-02; Android and iPhone, no APK needed |
 
-### Web build (portal version, test)
+### Web build (portal version)
 
 The same app built for the browser, served by the portal at `/fse` (the Support Scheduler's *Mobile View*; it was its own "Tech Support" card until 2026-12-17). It calls the page's own address, so it shares the portal's sign-in cookie: someone signed in to the portal goes straight in.
 
-1. `node scripts/publish-web.mjs <portal folder>` (e.g. `../esprint-portal-fse`): builds it under `/fse` (about 30 seconds, free) and writes the portal's `public/fse` (the files, ~6.6 MB with the icon fonts) and `app/fse/html.ts` (its page) from one export. Commit both in the portal as one change; the portal's `tests/fse-module.test.mjs` checks they match.
-2. The portal serves the page from `app/fse/[[...path]]/route.ts`. A new web release is a portal PR and deploy.
+1. `node scripts/publish-web.mjs <portal folder>` (e.g. `../esprint-portal-fse`): builds it under `/fse` (about 30 seconds, free) and writes the portal's `public/fse` (the files, ~6.6 MB with the icon fonts, and `web/`'s manifest and icons) and `app/fse/html.ts` (its page and its service worker) from one export. Commit both in the portal as one change; the portal's `tests/fse-module.test.mjs` checks they match.
+2. The portal serves the page and `/fse/sw.js` from `app/fse/[[...path]]/route.ts`. A new web release is a portal PR and deploy.
+
+What makes it an app on the phone (2027-01-01) is in `web/` and `src/utils/pwa.js`:
+
+- `web/manifest.webmanifest` and `web/icons/`: the name, the icon (made from `assets/icon.png`) and the start address `/fse?app=1`.
+- `web/sw.js`: the service worker. `publish-web.mjs` fills in the build's id, its page and the list of its files. It keeps those to open without signal, shows the notifications, and never touches `/api`. Check it with `node scripts/check-sw.mjs`.
+- `src/utils/pwa.js`: installing, turning notifications on, and noticing a new build. On phone builds (APK) every function in it does nothing.
+
+Installing needs https (or localhost). To try it on a phone use staging: a PC's address on the Wi-Fi is not https.
 
 By hand: `WEB_BASE_URL=/fse EXPO_PUBLIC_PORTAL_URL=same-origin npx expo export --platform web --output-dir <folder>` (in Git Bash add `MSYS_NO_PATHCONV=1`, or `/fse` turns into a Windows path). Without `WEB_BASE_URL` the build is for the root of an address, as phone builds are unchanged by it.
 
-On the web: on a laptop (window 600 px wide or more) the app sits in a phone frame in the middle (a 390 px screen, up to 844 px tall; dialogs and sheets open on that screen), and on a phone's browser it fills the screen; each screen has its own address (`/fse/job/<id>`, `/fse/ticket/<id>`, `/fse/tickets`, `/fse/profile`…); the portal's 60-minute idle rule applies (an orange bar in the last minute, then no input for 60 minutes ends the session for the whole portal and opens the portal's login page); signing out signs out of the whole portal; no jobs or chats are kept in the browser (pending saves are); *Web View* next to the logo on Home goes back to the Support Scheduler page (`/scheduler`), and on a laptop window 900 px or wider a *Web View | Mobile View* switch beside the frame (on Home only, so a form's unsent text is not lost) does the same, so the browser's Back and a refresh stay in the app; Profile › About says "1.1.0 · web". There is no auto-update: a new build is the update.
+On the web: on a laptop (window 600 px wide or more) the app sits in a phone frame in the middle (a 390 px screen, up to 844 px tall; dialogs and sheets open on that screen), and on a phone's browser it fills the screen; each screen has its own address (`/fse/job/<id>`, `/fse/ticket/<id>`, `/fse/tickets`, `/fse/profile`…); the portal's idle rule applies (`me.idleMs`: 12 hours for FSEs, 60 minutes for everyone else; an orange bar in the last minute, then the session ends for the whole portal and the portal's login page opens, in the installed app its own login screen); signing out signs out of the whole portal; no jobs or chats are kept in a browser tab (pending saves are), the installed app keeps them as phones do; *Web View* next to the logo on Home goes back to the Support Scheduler page (`/scheduler`), and on a laptop window 900 px or wider a *Web View | Mobile View* switch beside the frame (on Home only, so a form's unsent text is not lost) does the same, so the browser's Back and a refresh stay in the app; Profile › About says "1.1.0 · web" and the build's id. A new build is the update: an open installed app notices it when it comes back to the front (*New update ready*, *Restart*); a browser tab gets it on reload.
 
 ### iPhone testers (Expo Go)
 

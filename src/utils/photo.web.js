@@ -5,8 +5,12 @@ export const pickPhoto = () => new Promise((resolve) => {
   const input = document.createElement('input');
   input.type = 'file';
   input.accept = 'image/*';
-  input.onchange = () => resolve(input.files[0] ? URL.createObjectURL(input.files[0]) : null);
-  input.oncancel = () => resolve(null);
+  // In the page until it answers: a browser can throw away one that is not, while the camera is open (2027-01-02).
+  input.hidden = true;
+  document.body.append(input);
+  const done = () => { input.remove(); resolve(input.files[0] ? URL.createObjectURL(input.files[0]) : null); };
+  input.onchange = done;
+  input.oncancel = done;
   input.click();
 });
 

@@ -129,7 +129,7 @@ export default function FSEHomeScreen({ navigation }) {
           <View style={styles.offlineBar} accessibilityRole="alert">
             <Ionicons name="cloud-offline-outline" size={18} color={colors.warning} />
             <Text style={styles.offlineText}>
-              {offlineWhy === 'portal' ? 'The portal is not answering right now.' : 'No internet, or the signal is too weak.'} Showing the list saved on {fmtMsgDate(offlineSince)}. You can keep working: your updates are kept here and sent by themselves when {offlineWhy === 'portal' ? 'it is back' : 'you have signal'}.
+              {offlineWhy === 'portal' ? 'The portal is not answering right now.' : 'No internet, or the signal is too weak.'} Showing the list saved on {fmtMsgDate(offlineSince)}. You can keep working: your updates are kept on this phone. Keep the app open, or open it again when {offlineWhy === 'portal' ? 'the portal is back' : 'you have signal'}, and they are sent.
             </Text>
           </View>
         ) : loadingJobs && jobs.length > 0 && (

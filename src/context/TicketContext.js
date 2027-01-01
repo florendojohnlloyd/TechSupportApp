@@ -2,7 +2,7 @@ import React, { createContext, useState, useContext, useEffect, useRef } from 'r
 import { Alert, AppState } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAuth } from './AuthContext';
-import { PORTAL_URL, IS_WEB, OWN_DEVICE, REPORT_API, portalFetch, ticketFromJob, intakeOf } from '../utils/portal';
+import { PORTAL_URL, IS_WEB, INSTALLED, OWN_DEVICE, REPORT_API, endSession, portalFetch, ticketFromJob, intakeOf } from '../utils/portal';
 import { onPush } from '../utils/pwa';
 import { photosOf } from '../utils/pricing';
 import { withReport, afterLoad, keptOf, withKept, netsuiteReportText, portalStatusFor } from '../utils/reports';
@@ -167,11 +167,15 @@ export const TicketProvider = ({ children }) => {
   const order = useRef(0);
   const onScreen = useRef(null); // the list on screen: { asked: its number, at: when it was loaded }
   const taken = useRef({});      // the last step the portal took per ticket: { ...step, order }
+  const pictures = useRef({});   // the last change of a ticket's pictures: { photos, order }
   const me = useRef({});
   const view = `${user?.uid} ${userRole} ${viewAs?.staffId}`;
   if (me.current.view !== view) onScreen.current = { asked: ++order.current, at: null }; // a list asked for before is not for these screens
   me.current = { view, user, userRole, viewAs };
   const here = (uid) => me.current.user?.uid === uid;
+  // Goes with what is sent: whose it is. On the web somebody else can have signed in to the portal in this browser; the
+  // portal then refuses it, and it waits for this person.
+  const forMe = () => IS_WEB && { for: me.current.user.uid };
 
   // `label` names the ticket in a message: it can be off the list by then.
   const labelOf = (t) => [t?.jtNo && `NetSuite# ${t.jtNo.replace(/^#/, '')}`, t?.customer].filter(Boolean).join(', ') || 'A ticket';
@@ -190,8 +194,8 @@ export const TicketProvider = ({ children }) => {
         Alert.alert('Keep the app open', 'Your update is not on the portal yet, and this phone could not keep it. Its storage may be full.\n\nKeep the app open: the update is sent by itself once it can be. Then free some space on this phone.');
       } else if (step && saves.now(uid).steps[ticketId]?.at === at) {
         Alert.alert('Saved on this phone', later.offline
-          ? "No internet, or the signal is too weak. This update is kept on this phone and sent by itself when you're back online."
-          : `${later.data?.error || 'The portal could not take it right now.'} This update is kept on this phone and sent again by itself.`);
+          ? 'No internet, or the signal is too weak. This update is kept on this phone. Keep the app open, or open it again when you have signal, and it is sent.'
+          : `${later.data?.error || 'The portal could not take it right now.'} This update is kept on this phone. Keep the app open, or open it again later, and it is sent.`);
       }
     });
   };
@@ -218,12 +222,13 @@ export const TicketProvider = ({ children }) => {
   };
   const sendAll = async () => {
     const { user, userRole, viewAs } = me.current;
-    if (!user || viewAs) return null;
+    // A browser tab behind another page leaves it to the app in front, which may be open on this phone too: both would send.
+    if (!user || viewAs || (!OWN_DEVICE && document.hidden)) return null;
     const { uid } = user;
     const refused = [];
     let outdated = false;
     const later = await sendRound(saves, uid, {
-      send: (body) => portalFetch('/api/scheduler/my-jobs', { method: 'PATCH', body }),
+      send: (body) => portalFetch('/api/scheduler/my-jobs', { method: 'PATCH', body: { ...body, ...forMe() } }),
       here: () => here(uid),
       ticketOf: getTicket,
       onAnswer: ({ id, step, report, was, notOn }, answer, error) => {
@@ -260,8 +265,18 @@ export const TicketProvider = ({ children }) => {
   };
   // A Done's report for the NetSuite case (kept with the job's details as `netsuiteReport`): sent once, again while
   // there is no signal; a refusal the portal explains (no access, locked case, NetSuite error) is told once, not retried.
+  // One open copy of the app at a time (a browser tab beside the installed app): the other one then finds it sent, or takes
+  // it next time. Two at once would both be added.
+  const sendNetsuite = () => (IS_WEB && navigator.locks
+    ? navigator.locks.request('fse-netsuite', { ifAvailable: true }, async (lock) => {
+        const uid = me.current.user?.uid;
+        if (!lock || !uid) return;
+        await saves.load(uid); // what the other copy sent meanwhile
+        if (here(uid)) await sendReports();
+      })
+    : sendReports());
   const sendingNetsuite = useRef(false);
-  const sendNetsuite = async () => {
+  const sendReports = async () => {
     const { uid } = me.current.user;
     if (sendingNetsuite.current) return;
     sendingNetsuite.current = true;
@@ -287,11 +302,15 @@ export const TicketProvider = ({ children }) => {
   };
 
   // By themselves: when the app comes back to the screen, when the browser is online again, and every minute. While the
-  // list on screen is an older one, a new one is asked for too.
+  // list on screen is an older one, a new one is asked for too. Also when an engineer comes back to a list of over 10
+  // minutes ago; in the installed web app each time: on an iPhone, tapping a notification only brings the app to the front.
   useEffect(() => {
     if (!PORTAL_URL || !user || viewAs) return undefined;
     const retry = () => { if (offline) loadJobs(); else sendWaiting(); };
-    const sub = AppState.addEventListener('change', (s) => { if (s === 'active') retry(); });
+    const recent = () => Date.now() - Date.parse((onScreen.current.at || '').replace(' ', 'T')) < 10 * 60 * 1000;
+    const sub = AppState.addEventListener('change', (s) => {
+      if (s === 'active') (userRole === 'fse' && (INSTALLED || !recent()) ? loadJobs : retry)();
+    });
     const timer = setInterval(retry, 60 * 1000);
     if (IS_WEB) window.addEventListener('online', retry);
     return () => {
@@ -337,6 +356,8 @@ export const TicketProvider = ({ children }) => {
       // Nothing on screen yet: worth the wait for a portal that is waking up (staging).
       const data = await portalFetch(userRole === 'fse' && !viewAs ? '/api/scheduler/my-jobs' : '/api/scheduler/team', onScreen.current.at ? {} : { limit: 90000 });
       if (overtaken()) return latest.current;
+      const whose = data.email || data.me?.email; // nothing from an older portal
+      if (IS_WEB && whose && whose.toLowerCase() !== uid.toLowerCase()) throw endSession();
       const onPortal = withSteps(data.jobs || [], Object.fromEntries(Object.entries(taken.current).filter(([, step]) => step.order > asked)));
       if (keeps) saves.changeCopy(jobsKeyOf(uid), () => ({ at: localStamp(), jobs: onPortal }));
       if (wait?.over) return undefined;
@@ -354,8 +375,10 @@ export const TicketProvider = ({ children }) => {
         else owner = null;
         setPortalNotice(userRole === 'support' && !viewAs && !data.me?.staffId ? NOT_ON_STAFF : '');
       }
-      // Each job's kept details on top; old copies, and what the portal has too, leave the phone.
-      const list = jobs.map(j => ticketFromJob(j, owner)).map(t => withReport(t, reports[t.id], before[t.id]));
+      // On top: each job's kept details (old copies, and what the portal has too, leave the phone), and its pictures when they
+      // changed after this list was asked for.
+      const list = jobs.map(j => ticketFromJob(j, owner)).map(t => withReport(t, reports[t.id], before[t.id]))
+        .map(t => (pictures.current[t.id]?.order > asked ? { ...t, photos: pictures.current[t.id].photos } : t));
       if (!viewAs && Object.keys(reports).length) saves.change(uid, s => ({ ...s, reports: afterLoad(s.reports, list, before) }));
       onScreen.current = { asked, at: localStamp() };
       setOffline(null);
@@ -496,7 +519,7 @@ export const TicketProvider = ({ children }) => {
   // The portal checks again that a technician is on a ticket with this case.
   const addCaseReport = async (caseNo, text, serviceReport) => {
     if (viewAs) throw new Error(viewOnlyMessage());
-    return portalFetch('/api/scheduler/netsuite-cases', { method: 'POST', body: { action: 'report', caseNo, text, serviceReport } });
+    return portalFetch('/api/scheduler/netsuite-cases', { method: 'POST', body: { action: 'report', caseNo, text, serviceReport, ...forMe() } });
   };
 
   const closeNetsuiteCase = async (ticket) => {
@@ -589,6 +612,7 @@ export const TicketProvider = ({ children }) => {
   const changePhotos = async (ticketId, path, options, demoPhotos) => {
     if (viewAs) throw new Error(viewOnlyMessage());
     const photos = PORTAL_URL ? (await portalFetch(path, options)).photos : demoPhotos(photosOf(getTicket(ticketId) || {}));
+    pictures.current[ticketId] = { photos, order: ++order.current };
     show(prev => prev.map(t => (t.id === ticketId ? { ...t, photos } : t)));
   };
   const addReportPhoto = (ticketId, kind, image) => changePhotos(ticketId, REPORT_API, { method: 'POST', body: { job_id: ticketId, kind, image } },
