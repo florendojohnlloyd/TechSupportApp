@@ -103,6 +103,8 @@ export const getStatusBg = (status) => {
 
 /** Nothing left to do on the ticket. */
 export const isDone = (status) => status === 'CLOSED' || status === 'CANCELLED';
+/** Canceled, or moved to another day (Rescheduled): off the list of work, but nobody completed it. */
+export const isCalledOff = (t) => t?.status === 'CANCELLED';
 
 // The Scheduler's status list, in its order (owner, 2026-12-22): the same words in the app, the Scheduler and the
 // NetSuite case's Service Status. The colours stay the app's own, by the ticket's app status.

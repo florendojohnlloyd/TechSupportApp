@@ -6,7 +6,7 @@ import { useTickets } from '../../context/TicketContext';
 import { useTheme } from '../../context/ThemeContext';
 import PortalHomeLink from '../../components/PortalHomeLink';
 import OfflineBar from '../../components/OfflineBar';
-import { getStatusColor, getStatusLabel, isDone, dayOf, fullDateOf, isoDay, daysOf, isAbsence, statusLabelOf, statusColorOf, statusBgOf } from '../../utils/ticketUtils';
+import { getStatusColor, getStatusLabel, isDone, dayOf, fullDateOf, isoDay, daysOf, isAbsence, isCalledOff, statusLabelOf, statusColorOf, statusBgOf } from '../../utils/ticketUtils';
 import { AnimatedCard, PressableScale, FadeIn } from '../../components/Animated';
 import { getRoleConfig } from './roleConfig';
 import { PORTAL_URL } from '../../utils/portal';
@@ -68,8 +68,8 @@ export default function HomeScreen({ navigation }) {
   const title = day === today ? "Today's Schedule" : day === 'all' ? 'All Days' : `Schedule · ${dayLabel(day)}`;
 
   const badgeFor = (t) => {
-    // A day off keeps its On Leave / Absent tag.
-    if (isAbsence(t)) return { text: statusLabelOf(t), bg: statusBgOf(t), color: statusColorOf(t) };
+    // A day off keeps its On Leave / Absent tag, a canceled or moved ticket its own word.
+    if (isAbsence(t) || isCalledOff(t)) return { text: statusLabelOf(t), bg: statusBgOf(t), color: statusColorOf(t) };
     const s = t.status;
     const b = bucketOf(t);
     if (b === 'done') return { text: 'Done', bg: colors.successBg, color: colors.success };
@@ -209,7 +209,7 @@ export default function HomeScreen({ navigation }) {
                   <View style={styles.timeCol}>
                     <Text style={styles.timeMain}>{dayOf(t)}</Text>
                     <Text style={[styles.timeTag, inProgress && { color: colors.info }]}>
-                      {bucket === 'done' ? 'Completed' : bucket === 'active' ? 'In Progress' : bucket === 'absence' ? '' : 'Next Up'}
+                      {isCalledOff(t) ? '' : bucket === 'done' ? 'Completed' : bucket === 'active' ? 'In Progress' : bucket === 'absence' ? '' : 'Next Up'}
                     </Text>
                   </View>
                   <View style={{ flex: 1 }}>

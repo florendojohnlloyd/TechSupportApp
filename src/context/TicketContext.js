@@ -312,17 +312,27 @@ export const TicketProvider = ({ children }) => {
   // each time: on an iPhone, tapping a notification only brings the app to the front.
   useEffect(() => {
     if (!PORTAL_URL || !user || viewAs) return undefined;
-    const retry = () => { if (offline) loadJobs(); else sendWaiting(); };
+    const retry = () => (offline ? loadJobs() : sendWaiting());
     const recent = () => Date.now() - Date.parse((onScreen.current.at || '').replace(' ', 'T')) < 10 * 60 * 1000;
     const sub = AppState.addEventListener('change', (s) => {
       if (s === 'active') ((userRole === 'fse' ? INSTALLED || !recent() : OWN_DEVICE && !recent()) ? loadJobs : retry)();
     });
     const timer = setInterval(retry, 60 * 1000);
-    if (IS_WEB) window.addEventListener('online', retry);
+    // A phone says it is online a moment before it can reach anything, so the first try can fail: again a few seconds later.
+    let over = false;
+    const online = async () => {
+      for (const ms of [0, 3000, 5000]) {
+        await new Promise((resolve) => { setTimeout(resolve, ms); });
+        if (over) return;
+        await retry();
+      }
+    };
+    if (IS_WEB) window.addEventListener('online', online);
     return () => {
+      over = true;
       sub.remove();
       clearInterval(timer);
-      if (IS_WEB) window.removeEventListener('online', retry);
+      if (IS_WEB) window.removeEventListener('online', online);
     };
   }, [user?.uid, userRole, viewAs, !!offline]);
 
