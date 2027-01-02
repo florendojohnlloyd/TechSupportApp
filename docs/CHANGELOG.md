@@ -4,7 +4,7 @@ Newest first. Add a line with every change to the app (and to the portal pieces 
 
 ## 2027-01-02
 
-- **Two fixes from the staging test below (branch `feat/web-app`; not on staging or on phones yet):**
+- **Two fixes from the staging test below (app `7d26ece`; on staging since 12:24 PM, Render deploy of `sandbox` `4d487174` by Claude on the owner's go, web build `3470be3d3131`; not in the Android app yet).** Checked there on the emulator: the update bar, the moved ticket reads *Rescheduled*, and after airplane mode the yellow strip left within 2 seconds, twice. Both times the first try worked; the later tries were checked on this PC's stand-in portal only (3.2 seconds).
   - **Signal comes back: the list and the kept steps go out after about 3 seconds, not 50.** A phone says it is online a moment before it can reach anything, so the one try at that moment failed and the next one waited for the minute timer. An engineer who closed the app in between had nothing sent. Now it tries again after 3 and 8 seconds (`TicketContext.js`; only the installed web app and browsers; the Android app has no such signal and keeps its minute timer).
   - **A moved or canceled ticket no longer reads "Completed · Done"** on the Home of the FSE, Support and Branch Manager. The card shows *Rescheduled* or *Canceled Service*, without the green *Completed* (`isCalledOff` in `ticketUtils.js`). It still counts under Done.
 - **Staging has the offline list for everyone:** Render deploy of `sandbox` `68ea4051` by Claude on the owner's go, live 11:32 AM (app `78486e3`, web build `2efc96a9760a`). **Tested there on the emulator, signed in as the test engineer, with tickets the owner's Admin account made:**
