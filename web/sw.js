@@ -37,7 +37,8 @@ self.addEventListener('activate', (e) => e.waitUntil((async () => {
 // No answer in time, no signal, or an error of the server or its host: the page in here.
 async function page(request) {
   const late = new Promise((resolve) => { setTimeout(resolve, PAGE_WAIT_MS); });
-  const res = await Promise.race([fetch(request), late]).catch(() => null);
+  // In airplane mode a phone's fetch can hang instead of failing: nothing to wait for then.
+  const res = navigator.onLine !== false && await Promise.race([fetch(request), late]).catch(() => null);
   if (res && res.status < 500) return res;
   return new Response(PAGE, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'X-Frame-Options': 'SAMEORIGIN' } });
 }

@@ -12,7 +12,7 @@ const code = fs.readFileSync(path.join(ROOT, 'web', 'sw.js'), 'utf8')
 const SITE = 'https://portal.test';
 
 // One worker. net: what the network answers; stores: the caches by name; windows: the addresses open in the browser.
-function start({ net = async () => new Response('from the portal'), stores = {}, windows = [] } = {}) {
+function start({ net = async () => new Response('from the portal'), stores = {}, windows = [], onLine = true } = {}) {
   const on = {}, did = [];
   const open = windows.map(url => ({ url: SITE + url, postMessage: m => did.push({ url, ...m }), focus: async () => { did.push(`focus ${url}`); } }));
   const self = {
@@ -31,7 +31,7 @@ function start({ net = async () => new Response('from the portal'), stores = {},
   };
   const clients = { matchAll: async () => open, claim: async () => { did.push('claim'); }, openWindow: async (url) => { did.push(`open ${url}`); } };
   const soon = (fn) => setTimeout(fn, 20); // the 4 seconds, shorter
-  new Function('self', 'caches', 'clients', 'fetch', 'location', 'setTimeout', code)(self, caches, clients, net, { origin: SITE }, soon);
+  new Function('self', 'caches', 'clients', 'fetch', 'location', 'setTimeout', 'navigator', code)(self, caches, clients, net, { origin: SITE }, soon, { onLine });
   const fire = async (type, event = {}) => {
     let answer; const waits = [];
     on[type]({ ...event, waitUntil: p => waits.push(p), respondWith: p => { answer = p; } });
@@ -56,6 +56,7 @@ assert.deepEqual(w.did, [], 'a file is missing: the version before stays');
 // Opening a page: the portal's answer, also a redirect to its login; the kept page when it does not answer in time, or with an error.
 const text = async (answer) => (await answer).text();
 assert.equal(await text(start().page()), 'from the portal');
+assert.equal(await text(start({ onLine: false }).page()), 'the kept page', 'airplane mode: at once');
 const redirect = { type: 'opaqueredirect', status: 0 };
 assert.equal(await start({ net: async () => redirect }).page(), redirect);
 assert.equal((await start({ net: async () => new Response('', { status: 404 }) }).page()).status, 404);

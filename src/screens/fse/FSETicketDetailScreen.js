@@ -252,7 +252,7 @@ export default function FSETicketDetailScreen({ route, navigation }) {
         <Text style={styles.headerTicketNo}>{ticket.ticketNo}{nsLabel(ticket) ? `\n${nsLabel(ticket)}` : ''}</Text>
       </LinearGradient>
 
-      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
         <CloseCaseButton ticket={ticket} />
 
         {/* Scheduled Visit Banner */}

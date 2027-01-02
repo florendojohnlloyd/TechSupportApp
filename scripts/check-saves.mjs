@@ -248,5 +248,12 @@ assert.match(afterAnswer(r, {}, { priceRefused: 'newer', pricing: null }, { serv
   await saves.changeCopy(jobsKeyOf('me'), () => ({ at: 'now', jobs: [] }));
   await saves.changeCopy(jobsKeyOf('me'), () => undefined);
   assert.equal((await saves.copy(jobsKeyOf('me'))).at, 'now');
+  // A copy too long to read back (Android, over 2 MB) does not stay for good: the next list takes its place.
+  const read = storage.getItem;
+  storage.getItem = async () => { throw new Error('Row too big'); };
+  assert.equal(await saves.copy(jobsKeyOf('me')), null);
+  await saves.changeCopy(jobsKeyOf('me'), () => ({ at: 'shorter', jobs: [] }));
+  storage.getItem = read;
+  assert.equal((await saves.copy(jobsKeyOf('me'))).at, 'shorter');
 }
 console.log('saves ok');

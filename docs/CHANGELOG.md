@@ -4,6 +4,13 @@ Newest first. Add a line with every change to the app (and to the portal pieces 
 
 ## 2027-01-02
 
+- **Without internet for everyone, not only FSEs** (owner's request after "Could not load the tickets" on his own phone; branch `feat/web-app`; **not on staging or on phones yet**). On their own device (the installed web app and the Android app), Support and Branch Managers now also keep the last list, with its people and branches: the app opens with it and a yellow strip says how old it is and what still works. Support can finish a call (kept and sent later); a Branch Manager can read. New, changed and moved tickets need signal. `TicketContext.js`, new `OfflineBar.js` (one strip for the three Home screens).
+  - The arrival signatures are left out of the office's kept list (only an engineer's screens show them): with them about 270 finished visits would pass the 2 MB that Android can read back. A kept list that cannot be read is replaced by the next one.
+  - The office's list gets 90 seconds to load instead of 25, with the kept list on screen meanwhile. Coming back to the app after more than 10 minutes loads it again, so an old list never looks current.
+  - *Close NetSuite case* is written to the kept list too. *View as* says it needs the portal when there is no signal. The strip does not speak of adding tickets to people with View Only.
+  - In airplane mode the installed web app opens at once instead of after 4 seconds (`web/sw.js`).
+- **Fixed, both found on 2026-12-29:** with the keyboard open, the first tap on a button of a ticket or of the Service Summary only closed the keyboard (`keyboardShouldPersistTaps`); a print with a tall picture ended with a page that had only the footer (the footer now comes before the pictures: 3 pages instead of 4 in the test).
+- **Tested on the emulator:** on staging, signed in as the test engineer: airplane mode, and a notification arriving after *Turn on*. On this PC's own build with a stand-in portal: the three roles without signal; an onsite job with GPS, where Arrival with signature, prices and Done were all done in airplane mode, the app was opened again, and everything reached the portal once there was signal; the print with two pictures. Not tested: a real phone, an iPhone, the Android app with these changes (also the keyboard fix there), a notification of a real schedule change, and the whole flow on staging.
 - **Staging has the web app:** Render deploy of `sandbox` `cfdd72d9` by Claude on the owner's go, live 5:46 AM (app `e0ff700`, web build `594992cfa9fe`). Checked there without a sign-in, in a browser set up as a phone: the installed app opens its own login, Chrome offers to install it, it opens again without signal, and the portal's routes refuse a caller who is not signed in. Not tried yet: signed in on staging, a real Android phone or iPhone, and a real notification.
 - **Tech Support as an app on the phone, notifications, 12 hours, and nine fixes (owner's go for staging; branch `feat/web-app` on top of `feat/sr2`; portal branch `feat/scheduler-web-app`). The Android app on phones is not updated yet.**
   - **Installable web app:** `/fse` can be installed on Android and iPhone, with its own icon, opens without signal with the last list, has its own login screen, and says when a new version is ready. New `web/` (manifest, icons, service worker), `src/utils/pwa.js`, `src/components/AppBar.js`; `scripts/publish-web.mjs` publishes them.
@@ -27,6 +34,13 @@ Newest first. Add a line with every change to the app (and to the portal pieces 
     - Print on an iPhone keeps the pages until the next print, and says what to do when nothing opens. A camera picture is no longer lost when the browser clears up meanwhile.
     - *Close NetSuite case* is hidden on a ticket of a branch the person may only look at. The words about saved updates now say to keep the app open, or to open it again: a phone cannot send while the app is closed.
     - Checks in `scripts/check-reports.mjs` and `scripts/check-location.mjs`.
+
+## 2026-12-29
+
+- **Fix: a picked picture was dropped in the Android app** (`src/utils/photo.js`; on `feat/web-app` since 2027-01-02, not on phones yet). *Add SR 2 picture* and *Add reference* opened the picker, then nothing happened and no message showed. `metro.config.js` turns live bindings off, so expo-file-system's `File` class fails on its circular import, and `File.pickFileAsync` reports any failure as "canceled". The picker is now called on the native module; a real failure shows its message, Cancel stays silent. The update of 2026-12-27 (`c6075105`) has the same code and settings, so pictures most likely do not work in the Android app until its next update. The web app has its own picker (`photo.web.js`).
+- **SR 2 tested on the emulator** (`feat/sr2` `d30735a` plus the fix above, staging): prices with VAT in and VAT ex, a missing price refused, Revise, prices and pictures kept after a restart, Remove, and the print with a picture. Not tested: Start Onsite to Done with SR 2, two phones, the sign email with prices, a print with prices, an iPhone, a real phone. Found (both fixed on 2027-01-02):
+  - With the keyboard open in *Final price check*, the first tap on a button only closes the keyboard (the ticket's `ScrollView` around it has no `keyboardShouldPersistTaps`).
+  - A print with a tall picture can end with a page that has only the footer.
 
 ## 2026-12-28
 

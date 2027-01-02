@@ -104,9 +104,10 @@ export const openSaves = (storage) => {
     load,
     /** A kept copy (jobsKeyOf, msgsKeyOf), or null. */
     copy: (key) => inTurn(async () => parse(await storage.getItem(key))).catch(() => null),
-    /** `change(copy or null)` returns the new copy, or nothing to leave it. A failure only means an older copy without signal. */
+    /** `change(copy or null)` returns the new copy, or nothing to leave it. A failure only means an older copy without signal.
+     *  One that cannot be read (too long for Android) counts as none, so the next list takes its place. */
     changeCopy: (key, change) => inTurn(async () => {
-      const next = change(parse(await storage.getItem(key)));
+      const next = change(parse(await storage.getItem(key).catch(() => null)));
       if (next) await storage.setItem(key, JSON.stringify(next));
     }).catch(() => {}),
     /** The client details kept for other people than `uid` (nobody signed in: for everyone) leave the device. What waits for the portal stays. */

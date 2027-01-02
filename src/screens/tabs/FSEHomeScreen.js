@@ -7,7 +7,7 @@ import { useTheme } from '../../context/ThemeContext';
 import PortalHomeLink from '../../components/PortalHomeLink';
 import { AnimatedCard, PressableScale, FadeIn } from '../../components/Animated';
 import JobDetailSheet from '../../components/JobDetailSheet';
-import { fmtMsgDate } from '../../components/CaseMessages';
+import OfflineBar from '../../components/OfflineBar';
 import { dayOf, fullDateOf, isDone, isAbsence, awaitsClose, statusLabelOf, statusColorOf, statusBgOf } from '../../utils/ticketUtils';
 
 const DUTY = {
@@ -28,7 +28,7 @@ const bucketOf = (job) => {
 export default function FSEHomeScreen({ navigation }) {
   const { colors, spacing, radius, shadow } = useTheme();
   const { user, dutyStatus, updateDutyStatus } = useAuth();
-  const { getTicketsByFSE, updateTicket, refreshJobs, portalNotice, offlineSince, offlineWhy, loadingJobs } = useTickets();
+  const { getTicketsByFSE, updateTicket, refreshJobs, portalNotice, loadingJobs } = useTickets();
   const [refreshing, setRefreshing] = useState(false);
   const onRefresh = async () => { setRefreshing(true); await refreshJobs(); setRefreshing(false); };
   const styles = React.useMemo(() => makeStyles(colors, spacing, radius, shadow), [colors]);
@@ -125,19 +125,7 @@ export default function FSEHomeScreen({ navigation }) {
           </View>
         </FadeIn>
 
-        {offlineSince ? (
-          <View style={styles.offlineBar} accessibilityRole="alert">
-            <Ionicons name="cloud-offline-outline" size={18} color={colors.warning} />
-            <Text style={styles.offlineText}>
-              {offlineWhy === 'portal' ? 'The portal is not answering right now.' : 'No internet, or the signal is too weak.'} Showing the list saved on {fmtMsgDate(offlineSince)}. You can keep working: your updates are kept on this phone. Keep the app open, or open it again when {offlineWhy === 'portal' ? 'the portal is back' : 'you have signal'}, and they are sent.
-            </Text>
-          </View>
-        ) : loadingJobs && jobs.length > 0 && (
-          <View style={styles.offlineBar} accessibilityLiveRegion="polite">
-            <ActivityIndicator size={18} color={colors.warning} />
-            <Text style={styles.offlineText}>Showing your last list. The newest one is loading…</Text>
-          </View>
-        )}
+        <OfflineBar />
 
         {/* Today's Schedule */}
         <View style={styles.sectionRow}>
@@ -327,6 +315,4 @@ const makeStyles = (colors, spacing, radius, shadow) => StyleSheet.create({
 
   empty: { alignItems: 'center', paddingVertical: 50, gap: 10 },
   emptyText: { fontSize: 14, color: colors.textLight },
-  offlineBar: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: colors.warningBg, borderRadius: 10, padding: 10, marginBottom: 12 },
-  offlineText: { flex: 1, color: colors.text, fontSize: 12, fontWeight: '600' },
 });

@@ -245,8 +245,8 @@ ${sigHtml}
   <tr><td>Arrival Location</td><td>${esc(ticket.arrivalLocation || '—')}</td></tr>
   <tr><td>Closed Location</td><td>${esc(ticket.closedLocation || '—')}</td></tr>
 </table>
-${picsHtml}
 <div class="doc-footer">ES PRINT Technical Support | Report generated ${new Date().toLocaleString('en-PH')}</div>
+${picsHtml}
 </body></html>`;
   };
 
@@ -761,7 +761,7 @@ export default function ServiceSummarySheet({ visible, ticket, onClose }) {
               </TouchableOpacity>
             </View>
 
-            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll} style={{ flex: 1 }}>
+            <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.scroll} style={{ flex: 1 }}>
 
               {/* Findings */}
               <SectionCard title="Service Findings" icon="document-text-outline" iconColor={blue} cardBg={cardBg} border={border} textMain={textMain}>

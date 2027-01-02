@@ -5,6 +5,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useTickets } from '../../context/TicketContext';
 import { useTheme } from '../../context/ThemeContext';
 import PortalHomeLink from '../../components/PortalHomeLink';
+import OfflineBar from '../../components/OfflineBar';
 import { getStatusColor, getStatusLabel, isDone, dayOf, fullDateOf, isoDay, daysOf, isAbsence, statusLabelOf, statusColorOf, statusBgOf } from '../../utils/ticketUtils';
 import { AnimatedCard, PressableScale, FadeIn } from '../../components/Animated';
 import { getRoleConfig } from './roleConfig';
@@ -125,6 +126,8 @@ export default function HomeScreen({ navigation }) {
             </View>
           </View>
         </FadeIn>
+
+        <OfflineBar />
 
         {/* Quick action: create (support) */}
         {cfg.canCreate && !user?.viewOnly && (

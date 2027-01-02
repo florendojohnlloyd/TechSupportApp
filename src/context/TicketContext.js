@@ -8,15 +8,20 @@ import { photosOf } from '../utils/pricing';
 import { withReport, afterLoad, keptOf, withKept, netsuiteReportText, portalStatusFor } from '../utils/reports';
 import { openSaves, sendRound, withUpdate, withSteps, netsuiteToSend, isRefusal, newId, jobsKeyOf, msgsKeyOf } from '../utils/saves';
 
-// Offline (an FSE on site without signal): their last jobs list and the case messages read are kept on their own device
-// (OWN_DEVICE; a browser can be a shared PC), so tickets, notes and client details still open. Per person; removed when
-// they sign out or their session ends. What they do waits on the phone until the portal has it, also after that (saves.js).
+// Offline (on site without signal): the last list is kept on the person's own device (OWN_DEVICE; a browser can be a shared
+// PC), so tickets, notes and client details still open; for an FSE the case messages too. Since 2027-01-02 also the list of
+// Support and Branch Managers, with its people and branches (`team`). Per person; removed when they sign out or their session ends.
+// What they do waits on the phone until the portal has it, also after that (saves.js).
+// shortcut: the office list is one entry, without the arrival signatures (only an engineer's screens show them; up to 60 KB
+// each); split it when it nears 2 MB (more cannot be read back on Android).
 const saves = openSaves(AsyncStorage);
 const pad = (n) => String(n).padStart(2, '0');
 /** "2026-12-08 14:05" in the phone's time (fmtMsgDate's input). */
 const localStamp = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 const OPEN_STATUSES = ['ASSIGNED_FSE', 'ONSITE', 'SERVICE_PENDING'];
 const caseOf = (t) => (t.jtNo || '').replace(/\D/g, '');
+const withoutArrivalSignature = (job) => (job.service_report?.arrivalSignature
+  ? { ...job, service_report: { ...job.service_report, arrivalSignature: undefined } } : job);
 // The client's contact person, number and concern, read from the case's intake message (the job has none).
 const withIntake = (t, messages) => (messages ? { ...t, ...intakeOf(messages) } : t);
 
@@ -302,14 +307,15 @@ export const TicketProvider = ({ children }) => {
   };
 
   // By themselves: when the app comes back to the screen, when the browser is online again, and every minute. While the
-  // list on screen is an older one, a new one is asked for too. Also when an engineer comes back to a list of over 10
-  // minutes ago; in the installed web app each time: on an iPhone, tapping a notification only brings the app to the front.
+  // list on screen is an older one, a new one is asked for too. Also when someone comes back on their own device to a list of
+  // over 10 minutes ago, so without signal the bar says how old it is. An engineer in the installed web app gets a new one
+  // each time: on an iPhone, tapping a notification only brings the app to the front.
   useEffect(() => {
     if (!PORTAL_URL || !user || viewAs) return undefined;
     const retry = () => { if (offline) loadJobs(); else sendWaiting(); };
     const recent = () => Date.now() - Date.parse((onScreen.current.at || '').replace(' ', 'T')) < 10 * 60 * 1000;
     const sub = AppState.addEventListener('change', (s) => {
-      if (s === 'active') (userRole === 'fse' && (INSTALLED || !recent()) ? loadJobs : retry)();
+      if (s === 'active') ((userRole === 'fse' ? INSTALLED || !recent() : OWN_DEVICE && !recent()) ? loadJobs : retry)();
     });
     const timer = setInterval(retry, 60 * 1000);
     if (IS_WEB) window.addEventListener('online', retry);
@@ -331,8 +337,9 @@ export const TicketProvider = ({ children }) => {
     try {
       const { statuses = {} } = await portalFetch(`/api/scheduler/netsuite-cases?status=${nos.join(',')}`);
       show(prev => prev.map(t => (statuses[caseOf(t)] ? { ...t, nsStatus: statuses[caseOf(t)] } : t)));
-      // Kept with the FSE's own list on the phone, so 🔒 Closed in NetSuite still shows without signal.
-      saves.changeCopy(jobsKeyOf(uid), (kept) => kept?.jobs && { ...kept, statuses });
+      // Kept with the list on the phone, so 🔒 Closed in NetSuite still shows without signal.
+      // Added to the kept ones: while viewing as someone, `list` is only a part of it.
+      saves.changeCopy(jobsKeyOf(uid), (kept) => kept?.jobs && { ...kept, statuses: { ...kept.statuses, ...statuses } });
     } catch { /* NetSuite not set up on this portal, or not reachable: the tickets show without it */ }
   };
 
@@ -347,19 +354,21 @@ export const TicketProvider = ({ children }) => {
     const { uid } = user;
     const asked = ++order.current;
     const overtaken = () => asked < onScreen.current.asked; // a newer list is on screen, or it is somebody else's screen now
-    const keeps = OWN_DEVICE && userRole === 'fse' && !viewAs; // their own list: kept for use without signal
+    const keeps = OWN_DEVICE && !viewAs; // kept for use without signal
     await saves.load(uid);
     sendWaiting(); // not waited for: a weak signal would hold up the list
-    if (keeps && !onScreen.current.at) await showKept(user, overtaken).catch(() => {});
+    if (keeps && !onScreen.current.at) await showKept(user, userRole, overtaken).catch(() => {});
     const before = saves.now(uid).reports; // these may reach the portal after it has answered the list below
     try {
-      // Nothing on screen yet: worth the wait for a portal that is waking up (staging).
-      const data = await portalFetch(userRole === 'fse' && !viewAs ? '/api/scheduler/my-jobs' : '/api/scheduler/team', onScreen.current.at ? {} : { limit: 90000 });
+      // Worth a long wait: nothing on screen yet (staging may be waking up), or the office's long list on a slow signal.
+      const own = userRole === 'fse' && !viewAs;
+      const data = await portalFetch(own ? '/api/scheduler/my-jobs' : '/api/scheduler/team', own && onScreen.current.at ? {} : { limit: 90000 });
       if (overtaken()) return latest.current;
       const whose = data.email || data.me?.email; // nothing from an older portal
       if (IS_WEB && whose && whose.toLowerCase() !== uid.toLowerCase()) throw endSession();
       const onPortal = withSteps(data.jobs || [], Object.fromEntries(Object.entries(taken.current).filter(([, step]) => step.order > asked)));
-      if (keeps) saves.changeCopy(jobsKeyOf(uid), () => ({ at: localStamp(), jobs: onPortal }));
+      const team = userRole !== 'fse' && { staff: data.staff || [], branches: data.branches || [], me: data.me || null };
+      if (keeps) saves.changeCopy(jobsKeyOf(uid), () => ({ at: localStamp(), ...(team ? { jobs: onPortal.map(withoutArrivalSignature), team } : { jobs: onPortal }) }));
       if (wait?.over) return undefined;
       const { steps, reports } = saves.now(uid);
       let jobs = withSteps(onPortal, steps);
@@ -391,7 +400,7 @@ export const TicketProvider = ({ children }) => {
     } catch (e) {
       if (overtaken()) return latest.current;
       if (e.sessionEnded) return undefined;
-      // No signal, or the portal is down: an engineer goes on with the list on screen, and a bar says how old it is.
+      // No signal, or the portal is down: they go on with the list on screen, and a bar says how old it is.
       const goesOn = keeps && onScreen.current.at && (e.offline || (e.status && !isRefusal(e)));
       setOffline(goesOn ? { at: onScreen.current.at, why: e.offline ? 'signal' : 'portal' } : null);
       if (e.data?.noAccess) {
@@ -405,14 +414,17 @@ export const TicketProvider = ({ children }) => {
   };
 
   // Nothing on screen yet: the list kept by the last load shows at once, with what waits for the portal on top, so a weak
-  // signal does not keep an engineer waiting. The new list takes its place.
-  const showKept = async (owner, overtaken) => {
-    const kept = await saves.copy(jobsKeyOf(owner.uid));
-    const messages = await saves.copy(msgsKeyOf(owner.uid)) || {};
-    if (!kept?.jobs || onScreen.current.at || overtaken()) return;
-    const { steps, reports } = saves.now(owner.uid);
+  // signal does not keep anyone waiting. The new list takes its place. One kept under another role (an FSE became a manager) is not theirs.
+  const showKept = async (user, role, overtaken) => {
+    const owner = role === 'fse' ? user : null;
+    const kept = await saves.copy(jobsKeyOf(user.uid));
+    const messages = await saves.copy(msgsKeyOf(user.uid)) || {};
+    if (!kept?.jobs || !kept.team !== !!owner || onScreen.current.at || overtaken()) return;
+    const { steps, reports } = saves.now(user.uid);
+    const jobs = withSteps(kept.jobs, steps);
     onScreen.current.at = kept.at;
-    show(() => withSteps(kept.jobs, steps).map(j => ticketFromJob(j, owner)).map(t => withIntake(t, messages[caseOf(t)]))
+    if (kept.team) setTeam({ ...kept.team, jobs });
+    show(() => jobs.map(j => ticketFromJob(j, owner)).map(t => withIntake(t, messages[caseOf(t)]))
       .map(t => (kept.statuses?.[caseOf(t)] ? { ...t, nsStatus: kept.statuses[caseOf(t)] } : t))
       .map(t => withReport(t, reports[t.id])));
   };
@@ -526,7 +538,10 @@ export const TicketProvider = ({ children }) => {
     if (viewAs) throw new Error(viewOnlyMessage());
     const caseNo = ticket.jtNo.replace(/\D/g, '');
     const result = await portalFetch('/api/scheduler/netsuite-cases', { method: 'POST', body: { action: 'close', caseNo } });
-    if (result.status) show(prev => prev.map(t => (caseOf(t) === caseNo ? { ...t, nsStatus: result.status } : t)));
+    if (result.status) {
+      show(prev => prev.map(t => (caseOf(t) === caseNo ? { ...t, nsStatus: result.status } : t)));
+      saves.changeCopy(jobsKeyOf(user.uid), (kept) => kept?.jobs && { ...kept, statuses: { ...kept.statuses, [caseNo]: result.status } });
+    }
     return result;
   };
 
